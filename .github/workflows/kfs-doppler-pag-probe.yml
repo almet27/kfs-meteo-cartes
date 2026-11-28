@@ -1,6 +1,8 @@
 name: KFS - diagnostic radar Doppler PAG
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '3,13,23,33,43,53 * * * *'
   push:
     paths:
       - '.github/workflows/kfs-doppler-pag-probe.yml'
@@ -28,7 +30,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p previous-doppler
-          gh run download 46169461013 --repo almet27/kfs-meteo-cartes --name kfs-pag-diagnostic --dir previous-doppler || echo 'Previous pilot report not available'
+          run_id=$(gh run list --repo almet27/kfs-meteo-cartes --workflow kfs-doppler-pag-probe.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
+          if [ -n "$run_id" ]; then
+            gh run download "$run_id" --repo almet27/kfs-meteo-cartes --name kfs-pag-diagnostic --dir previous-doppler || echo 'Previous pilot report not available'
+          fi
       - name: Fetch actual PAG station data
         env:
           METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_API_KEY }}
@@ -71,7 +76,12 @@ jobs:
           except Exception as exc:
               print('Official catalog unavailable',type(exc).__name__)
           # Test additional sites independently, without assuming their current PAG coverage.
-          stations+=['36','41','42','47','49','50','54','63']
+          # Full mainland inventory on manual or code-change runs; small pilot on schedule.
+          # Keep API consumption bounded until national acquisition has been tested.
+          if os.getenv('GITHUB_EVENT_NAME')!='schedule':
+              stations=list(dict.fromkeys(stations+[x for x in locals().get('ids',[]) if 30<=int(x)<80]))
+          else:
+              print('Scheduled diagnostic: four pilot stations, no public publication')
           records=[];availability=[]
           for station in stations:
               try:
@@ -87,7 +97,7 @@ jobs:
                       age=(datetime.now(timezone.utc)-stamp).total_seconds()
                       if not -60<=age<=2700 or (sweep,l['validity_time']) in [(c[0],c[1]) for c in chosen]:continue
                       chosen.append((sweep,l['validity_time'],url))
-                      if len(chosen)>=5:break
+                      if len(chosen)>=(3 if os.getenv('GITHUB_EVENT_NAME')=='schedule' else 5):break
                   for sweep,stamp,url in chosen:
                       try:
                           payload=get(url)
@@ -192,11 +202,19 @@ jobs:
                   report['scan_time_utc']=t.isoformat();report['elevation_deg']=elev
                   report['candidate_gate_indices']=candidates(vv,z,elev,alt)
                   report['candidate_coordinates_provisional']=[project_candidate(p,lon,lat,elev) for p in report['candidate_gate_indices']]
+                  report['orientation_documented']=True
                   report['orientation_validated']=False
                   if reference is not None and abs((reference[-1]-t).total_seconds())<=480:
                       report['orientation_check']=orientation_probe(z,lon,lat,elev,lambda x,y:sample_mosaic(reference,x,y))
                       print('Orientation result',inp['station'],inp['sweep'],json.dumps(report['orientation_check']))
                   report['publication_allowed']=False
+                  # Preserve small replay inputs only when a candidate exists; archive one
+                  # low-elevation scan per manual diagnostic as a reproducible control.
+                  control=not any(x.get('replay_file') for x in reports) and elev<=1 and os.getenv('GITHUB_EVENT_NAME')!='schedule'
+                  if report['candidate_gate_indices'] or control:
+                      name='replay-'+inp['name'].replace('.bufr','.npz')
+                      np.savez_compressed(root/name,velocity=vv.astype(np.float32),reflectivity=z.astype(np.float32),station=inp['station'],sweep=inp['sweep'],scan_time_utc=t.isoformat(),lon=lon,lat=lat,elevation_deg=elev,radar_alt_m=alt)
+                      report['replay_file']=name
                   reports.append(report)
                   print(json.dumps(report,ensure_ascii=False,indent=2))
               except Exception as exc:
@@ -210,7 +228,17 @@ jobs:
                   previous=prior.get('reports',[])
           except Exception:pass
           print('Prior scan reports',len(previous),'current successful',len(reports),'rejected',len(errors))
-          tracks=track_candidates(previous+reports)
+          # Keep only unique recent scan timestamps; repeated products cannot fake persistence.
+          now=datetime.now(timezone.utc)
+          unique={}
+          for scan in previous+reports:
+              try:
+                  stamp=datetime.fromisoformat(scan['scan_time_utc'])
+                  if -60<=(now-stamp).total_seconds()<=1800:
+                      unique[(scan['station'],scan['sweep'],scan['scan_time_utc'])]=scan
+              except (KeyError,ValueError,TypeError):pass
+          tracks=track_candidates(list(unique.values()))
+          print('Unique fresh scans used for persistence',len(unique))
           print('Persistent candidate tracks (provisional)',json.dumps(tracks))
           (root/'report.json').write_text(json.dumps({'source':'Météo-France PAG','schema':1,'stage':'experimental_shear_probe_only','validated':False,'reports':reports,'tracks':tracks,'rejected':errors,'previous_report_count':len(previous)},ensure_ascii=False,indent=2))
           PY
@@ -223,5 +251,6 @@ jobs:
             doppler-probe/availability.json
             doppler-probe/official-station-catalog.json
             doppler-probe/report.json
+            doppler-probe/replay-*.npz
           if-no-files-found: warn
           retention-days: 7
