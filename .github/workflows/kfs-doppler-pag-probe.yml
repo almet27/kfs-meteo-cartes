@@ -14,11 +14,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - name: Install diagnostic dependencies
         run: python -m pip install --disable-pip-version-check numpy 'pandas==2.2.3'
+      - name: Synthetic shear screening tests
+        run: python scripts/kfs_doppler_rotation.py
       - name: Fetch actual PAG station data
         env:
           METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_API_KEY }}
@@ -71,7 +74,10 @@ jobs:
         run: |
           set -euo pipefail
           python - <<'PY'
-          import contextlib, gzip, io, json, math, os, pathlib, urllib.request
+          import contextlib, gzip, io, json, math, os, pathlib, urllib.request, sys
+          from datetime import datetime, timezone
+          sys.path.insert(0,'scripts')
+          from kfs_doppler_rotation import candidates
           import numpy as np
           import pandas as pd
           root=pathlib.Path('doppler-probe')
@@ -120,9 +126,28 @@ jobs:
               if single(vel,'Longueur de la porte distance apres integration')!=1000:raise ValueError('Unexpected gate resolution')
               meta={k:str(val[:3]) for k,val in vel.items() if isinstance(val,list) and ('elev' in k.lower().replace('é','e') or k.lower() in ('year','month','day','hour','minute','second') or 'type' in k.lower())}
               report={**inp,'geometry':dims,'radar_lat':lat,'radar_lon':lon,'valid_fraction':float(valid.mean()),'missing_fraction':float(missing.mean()),'clipped_fraction':float(clipped.mean()),'velocity_min_mps':float(v.min()) if v.size else None,'velocity_max_mps':float(v.max()) if v.size else None,'metadata':meta,'publication_allowed':False}
+              if single(vel,'Picture type')!=14 or single(vel,'Co-ordinate grid type')!=1 or single(vel,"Increment de l'azimut entre chaque tir de l'image polaire")!=1:
+                  raise ValueError('Not a radial velocity polar image')
+              zraw=np.asarray(msgs[0]['Pixel value (4 bits)'],dtype=float)
+              print('Reflectivity raw length',zraw.size,'velocity raw length',a.size)
+              if zraw.size==720*256+80:zraw=zraw[80:]
+              if zraw.size!=720*256:raise ValueError('Unexpected reflectivity length')
+              zraw=zraw.reshape(360,2,256)
+              z=np.where((zraw>=2)&(zraw<=79),zraw-11,np.nan)
+              # Both half-degree rays must have precipitation support.
+              z=(z[:,0,:]+z[:,1,:])/2
+              vv=np.where(valid,a*.5-60,np.nan).reshape(360,256)
+              elev=single(vel,'Antenna elevation');alt=single(vel,'Height or altitude')
+              t=datetime(*(int(single(vel,k)) for k in ('Year','Month','Day','Hour','Minute','Second')),tzinfo=timezone.utc)
+              catalog=datetime.fromisoformat(inp['catalog_time'].replace('Z','+00:00'))
+              if abs((catalog-t).total_seconds())>600:raise ValueError('PAG timestamp mismatch')
+              report['scan_time_utc']=t.isoformat();report['elevation_deg']=elev
+              report['candidate_gate_indices']=candidates(vv,z,elev,alt)
+              report['orientation_validated']=False
+              report['publication_allowed']=False
               reports.append(report)
               print(json.dumps(report,ensure_ascii=False,indent=2))
-          (root/'report.json').write_text(json.dumps({'source':'Météo-France PAG','schema':1,'stage':'decoder_probe_only','validated':False,'reports':reports},ensure_ascii=False,indent=2))
+          (root/'report.json').write_text(json.dumps({'source':'Météo-France PAG','schema':1,'stage':'experimental_shear_probe_only','validated':False,'reports':reports},ensure_ascii=False,indent=2))
           PY
       - uses: actions/upload-artifact@v4
         if: always()
