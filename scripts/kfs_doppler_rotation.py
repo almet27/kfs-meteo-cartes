@@ -96,3 +96,31 @@ def geo_self_test():
     assert not track_candidates([a,{**b,"sweep":"B"}])
     assert not track_candidates([a,{**b,"scan_time_utc":a["scan_time_utc"]}])
     print("4 cardinal projection and 3 persistence tests passed")
+
+
+def orientation_probe(z,lon,lat,elevation,reference):
+    """Compare low-elevation PAG echo locations against independent MF ACRR mosaic.
+    ACRR is not reflectivity: agreement is supporting evidence only.
+    """
+    from pyproj import Geod
+    z=np.asarray(z,float)
+    if z.shape!=(360,256) or not 0<=elevation<=1.5:return {"state":"not_eligible"}
+    g=Geod(ellps="WGS84")
+    az,rr=np.meshgrid(np.arange(0,360,2),np.arange(10,85,2),indexing="ij")
+    target=z[az,rr]
+    ground=(rr+.5)*1000*np.cos(np.deg2rad(elevation))
+    scores=[]
+    for sense in (1,-1):
+        for offset in (0,90,180,270):
+            bearing=(sense*az+offset)%360
+            x,y,_=g.fwd(np.full(az.shape,lon),np.full(az.shape,lat),bearing,ground)
+            mm,q=reference(x,y)
+            good=np.isfinite(mm)&np.isfinite(target)&(q>=60)&(q<=100)
+            wet=(target>=20)&good
+            refwet=(mm>=.02)&good
+            union=int((wet|refwet).sum());hits=int((wet&refwet).sum())
+            if union<50 or good.sum()<250 or wet.sum()<30 or refwet.sum()<30:continue
+            scores.append({"sense":sense,"offset_deg":offset,"jaccard":round(hits/union,4),"wet_union":union,"valid_gates":int(good.sum())})
+    scores.sort(key=lambda p:p["jaccard"],reverse=True)
+    support=len(scores)>=2 and scores[0]["sense"]==1 and scores[0]["offset_deg"]==0 and scores[0]["jaccard"]>=.3 and scores[0]["jaccard"]-scores[1]["jaccard"]>=.08
+    return {"state":"orientation_supported" if support else "inconclusive","scores":scores,"publication_allowed":False}
