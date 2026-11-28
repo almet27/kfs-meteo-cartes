@@ -6,6 +6,7 @@ on:
   push:
     paths:
       - '.github/workflows/kfs-doppler-pag-probe.yml'
+      - 'scripts/kfs_doppler_rotation_v2.py'
 permissions:
   contents: read
   actions: read
@@ -24,7 +25,9 @@ jobs:
       - name: Install diagnostic dependencies
         run: python -m pip install --disable-pip-version-check numpy 'pandas==2.2.3' pyproj requests h5py pillow
       - name: Synthetic shear screening tests
-        run: python scripts/kfs_doppler_rotation.py
+        run: |
+          python scripts/kfs_doppler_rotation.py
+          python scripts/kfs_doppler_rotation_v2.py
       - name: Restore previous pilot report
         env:
           GH_TOKEN: ${{ github.token }}
@@ -126,6 +129,7 @@ jobs:
           from datetime import datetime, timezone
           sys.path.insert(0,'scripts')
           from kfs_doppler_rotation import candidates, project_candidate, track_candidates, geo_self_test, orientation_probe
+          from kfs_doppler_rotation_v2 import candidates_v2, vertical_support, v2_track_reports
           from kfs_mf_radar_hd import get as get_mosaic, parse as parse_mosaic, sample as sample_mosaic
           geo_self_test()
           import numpy as np
@@ -202,6 +206,7 @@ jobs:
                   report['scan_time_utc']=t.isoformat();report['elevation_deg']=elev
                   report['candidate_gate_indices']=candidates(vv,z,elev,alt)
                   report['candidate_coordinates_provisional']=[project_candidate(p,lon,lat,elev) for p in report['candidate_gate_indices']]
+                  report['v2_coordinates']=[project_candidate(p,lon,lat,elev) for p in candidates_v2(vv,z,elev,alt)]
                   report['orientation_documented']=True
                   report['orientation_validated']=False
                   if reference is not None and abs((reference[-1]-t).total_seconds())<=480:
@@ -211,7 +216,7 @@ jobs:
                   # Preserve small replay inputs only when a candidate exists; archive one
                   # low-elevation scan per manual diagnostic as a reproducible control.
                   control=not any(x.get('replay_file') for x in reports) and elev<=1 and os.getenv('GITHUB_EVENT_NAME')!='schedule'
-                  if report['candidate_gate_indices'] or control:
+                  if report['candidate_gate_indices'] or report['v2_coordinates'] or control:
                       name='replay-'+inp['name'].replace('.bufr','.npz')
                       np.savez_compressed(root/name,velocity=vv.astype(np.float32),reflectivity=z.astype(np.float32),station=inp['station'],sweep=inp['sweep'],scan_time_utc=t.isoformat(),lon=lon,lat=lat,elevation_deg=elev,radar_alt_m=alt)
                       report['replay_file']=name
@@ -238,9 +243,13 @@ jobs:
                       unique[(scan['station'],scan['sweep'],scan['scan_time_utc'])]=scan
               except (KeyError,ValueError,TypeError):pass
           tracks=track_candidates(list(unique.values()))
+          vertical_support(list(unique.values()))
+          tracks_v2=v2_track_reports(list(unique.values()))
+          comparison={'scans':len(reports),'v1_candidates':sum(len(x['candidate_gate_indices']) for x in reports),'v2_candidates':sum(len(x['v2_coordinates']) for x in reports),'v2_vertical_support':sum(p['vertical_support'] for x in reports for p in x['v2_coordinates']),'v1_tracks':len(tracks),'v2_tracks':len(tracks_v2),'publication_allowed':False}
+          print('V1 V2 comparison',json.dumps(comparison))
           print('Unique fresh scans used for persistence',len(unique))
           print('Persistent candidate tracks (provisional)',json.dumps(tracks))
-          (root/'report.json').write_text(json.dumps({'source':'Météo-France PAG','schema':1,'stage':'experimental_shear_probe_only','validated':False,'reports':reports,'tracks':tracks,'rejected':errors,'previous_report_count':len(previous)},ensure_ascii=False,indent=2))
+          (root/'report.json').write_text(json.dumps({'source':'Météo-France PAG','schema':1,'stage':'experimental_shear_probe_only','validated':False,'reports':reports,'tracks':tracks,'tracks_v2':tracks_v2,'comparison':comparison,'rejected':errors,'previous_report_count':len(previous)},ensure_ascii=False,indent=2))
           PY
       - uses: actions/upload-artifact@v4
         if: always()
