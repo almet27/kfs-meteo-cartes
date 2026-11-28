@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "status": "illustrative_model_maps",
-  "generated_utc": "2026-11-28T16:27:37.862580+00:00",
-  "source_generated_utc": "2026-11-28T16:25:03.860780+00:00",
-  "charts_generated_utc": "2026-11-28T12:29:06.354788+00:00",
+  "generated_utc": "2026-11-28T18:21:56.548846+00:00",
+  "source_generated_utc": "2026-11-28T18:18:49.672974+00:00",
+  "charts_generated_utc": "2026-11-28T17:28:51.688063+00:00",
   "source": "ECMWF Open Data (CC BY 4.0), NOAA GFS si disponible",
   "not_weekly_anomalies": true,
   "period_maps": [
@@ -12,10 +12,10 @@
       "step_h": 72,
       "path": "forecast-maps/tendance/tendance-carte-j3.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-j3.png",
-      "size_bytes": 832079,
+      "size_bytes": 830621,
       "run_utc": {
         "ifs": "2026-11-28T06:00:00+00:00",
-        "aifs": "2026-11-28T06:00:00+00:00",
+        "aifs": "2026-11-28T12:00:00+00:00",
         "gfs": "2026-11-28T12:00:00+00:00"
       },
       "valid_utc": "2026-12-01T06:00:00+00:00",
@@ -167,31 +167,14 @@
             },
             "weight": 0.5,
             "mae_msl_hpa": 0.703
-          },
-          "aifs-single": {
-            "name": "AIFS",
-            "run_utc": "2026-11-28T06:00Z",
-            "lead": 3.0,
-            "t850": 4.84,
-            "msl": 1025.28,
-            "z500": 571.46,
-            "flow": {
-              "u_mean_ms": 4.54,
-              "v_mean_ms": 2.13,
-              "vector_speed_ms": 5.0,
-              "from_deg": 245,
-              "note": "Vent vectoriel moyen à 850 hPa sur un domaine. Pas un vent de surface, ni une mesure directe d’advection."
-            },
-            "weight": 0.3,
-            "mae_msl_hpa": 0.722
           }
         },
         "valid_utc": "2026-12-01T06:00:00+00:00",
-        "t850_france": 4.52,
-        "msl_france": 1025.49,
-        "t850_spread": 0.63,
-        "msl_spread": 0.42,
-        "agreement": "accord relatif",
+        "t850_france": 4.21,
+        "msl_france": 1025.7,
+        "t850_spread": 0.0,
+        "msl_spread": 0.0,
+        "agreement": "comparaison impossible (un seul modèle)",
         "note": "Consensus régional indicatif ; fond et risques IFS, sans moyenne de grilles ni probabilité calibrée.",
         "effective_weights": {
           "ifs": 0.5,
@@ -212,16 +195,16 @@
           "gfs": 0.2
         },
         "bonus_model": null,
-        "normalized_spread": 0.251,
+        "normalized_spread": 0.243,
         "excluded": {},
         "valid_utc": "2026-12-01T06:00:00+00:00",
         "runs_utc": {
           "ifs": "2026-11-28T06:00:00+00:00",
-          "aifs": "2026-11-28T06:00:00+00:00",
+          "aifs": "2026-11-28T12:00:00+00:00",
           "gfs": "2026-11-28T12:00:00+00:00"
         },
-        "t850_france": 4.31,
-        "msl_france": 1026.32,
+        "t850_france": 4.27,
+        "msl_france": 1026.19,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -232,11 +215,11 @@
       "step_h": 168,
       "path": "forecast-maps/tendance/tendance-carte-j7.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-j7.png",
-      "size_bytes": 734815,
+      "size_bytes": 746728,
       "run_utc": {
         "ifs": "2026-11-28T00:00:00+00:00",
-        "aifs": "2026-11-28T06:00:00+00:00",
-        "gfs": "2026-11-28T06:00:00+00:00"
+        "aifs": "2026-11-28T12:00:00+00:00",
+        "gfs": "2026-11-28T12:00:00+00:00"
       },
       "valid_utc": "2026-12-05T00:00:00+00:00",
       "title": "J+7 — synthèse KFS",
@@ -366,9 +349,9 @@
         "description": "Température à 850 hPa modélisée, pas température au sol"
       },
       "style": "kfs-editorial-lambert-consensus-v14",
-      "summary": "Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+2.0 °C). Signaux possibles : rafales jusqu’à 74 km/h, gel jusqu’à -19 °C.",
+      "summary": "Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+2.3 °C). Signaux possibles : rafales jusqu’à 74 km/h, gel jusqu’à -19 °C.",
       "analysis": {
-        "summary": "Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+2.0 °C). Signaux possibles : rafales jusqu’à 74 km/h, gel jusqu’à -19 °C.",
+        "summary": "Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+2.3 °C). Signaux possibles : rafales jusqu’à 74 km/h, gel jusqu’à -19 °C.",
         "method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel",
         "models": {
           "ifs": {
@@ -415,16 +398,16 @@
           "gfs": 0.2
         },
         "bonus_model": null,
-        "normalized_spread": 0.565,
+        "normalized_spread": 0.532,
         "excluded": {},
         "valid_utc": "2026-12-05T00:00:00+00:00",
         "runs_utc": {
           "ifs": "2026-11-28T00:00:00+00:00",
-          "aifs": "2026-11-28T06:00:00+00:00",
-          "gfs": "2026-11-28T06:00:00+00:00"
+          "aifs": "2026-11-28T12:00:00+00:00",
+          "gfs": "2026-11-28T12:00:00+00:00"
         },
-        "t850_france": 2.05,
-        "msl_france": 1035.47,
+        "t850_france": 2.26,
+        "msl_france": 1035.91,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -435,11 +418,11 @@
       "step_h": 240,
       "path": "forecast-maps/tendance/tendance-carte-j10.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-j10.png",
-      "size_bytes": 704746,
+      "size_bytes": 734345,
       "run_utc": {
         "ifs": "2026-11-28T00:00:00+00:00",
-        "aifs": "2026-11-28T06:00:00+00:00",
-        "gfs": "2026-11-28T06:00:00+00:00"
+        "aifs": "2026-11-28T12:00:00+00:00",
+        "gfs": "2026-11-28T12:00:00+00:00"
       },
       "valid_utc": "2026-12-08T00:00:00+00:00",
       "title": "J+10 — synthèse KFS",
@@ -577,9 +560,9 @@
         "description": "Température à 850 hPa modélisée, pas température au sol"
       },
       "style": "kfs-editorial-lambert-consensus-v14",
-      "summary": "Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+4.6 °C). Signaux possibles : rafales jusqu’à 58 km/h, neige hors relief.",
+      "summary": "Une dominante anticyclonique se dessine sur la France, avec air relativement doux (+5.2 °C). Signaux possibles : rafales jusqu’à 58 km/h, neige hors relief.",
       "analysis": {
-        "summary": "Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+4.6 °C). Signaux possibles : rafales jusqu’à 58 km/h, neige hors relief.",
+        "summary": "Une dominante anticyclonique se dessine sur la France, avec air relativement doux (+5.2 °C). Signaux possibles : rafales jusqu’à 58 km/h, neige hors relief.",
         "method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel",
         "models": {
           "ifs": {
@@ -626,16 +609,16 @@
           "gfs": 0.3
         },
         "bonus_model": "ifs",
-        "normalized_spread": 0.918,
+        "normalized_spread": 0.761,
         "excluded": {},
         "valid_utc": "2026-12-08T00:00:00+00:00",
         "runs_utc": {
           "ifs": "2026-11-28T00:00:00+00:00",
-          "aifs": "2026-11-28T06:00:00+00:00",
-          "gfs": "2026-11-28T06:00:00+00:00"
+          "aifs": "2026-11-28T12:00:00+00:00",
+          "gfs": "2026-11-28T12:00:00+00:00"
         },
-        "t850_france": 4.61,
-        "msl_france": 1028.76,
+        "t850_france": 5.19,
+        "msl_france": 1029.56,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -646,17 +629,18 @@
       "step_h": 360,
       "path": "forecast-maps/tendance/tendance-carte-j15.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-j15.png",
-      "size_bytes": 749718,
+      "size_bytes": 750445,
       "run_utc": {
         "ifs": "2026-11-28T00:00:00+00:00",
-        "aifs": "2026-11-28T06:00:00+00:00",
-        "gfs": "2026-11-28T06:00:00+00:00"
+        "aifs": "2026-11-28T12:00:00+00:00",
+        "gfs": "2026-11-28T12:00:00+00:00"
       },
       "valid_utc": "2026-12-13T00:00:00+00:00",
       "title": "J+15 — synthèse KFS",
       "zone": "europe",
       "confidence_label": "Très limitée (indicative)",
       "marked_phenomena": [
+        "neige",
         "gel"
       ],
       "not_official_warning": true,
@@ -664,8 +648,15 @@
       "risk_status": "altitude_filtered_georeferenced",
       "risks": {
         "neige": {
-          "status": "indisponible",
-          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
+          "status": "marque",
+          "max": 3.2,
+          "unit": "mm équiv. eau/6h",
+          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 25 zones échantillonnées",
+          "mountain_signal": true,
+          "mountain_max": 4.9,
+          "lowland_sample_count": 76,
+          "highland_sample_count": 25,
+          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
         },
         "verglas": {
           "status": "indisponible",
@@ -711,6 +702,38 @@
           "kind": "gel"
         },
         {
+          "lon": 7.0,
+          "lat": 49.25,
+          "value": 3.2,
+          "kind": "neige",
+          "altitude_m": 221,
+          "terrain_context": "hors relief marqué"
+        },
+        {
+          "lon": 4.5,
+          "lat": 46.75,
+          "value": 3.2,
+          "kind": "neige",
+          "altitude_m": 311,
+          "terrain_context": "hors relief marqué"
+        },
+        {
+          "lon": 5.5,
+          "lat": 53.0,
+          "value": 1.5,
+          "kind": "neige",
+          "altitude_m": -1,
+          "terrain_context": "hors relief marqué"
+        },
+        {
+          "lon": 12.0,
+          "lat": 52.0,
+          "value": 1.2,
+          "kind": "neige",
+          "altitude_m": 78,
+          "terrain_context": "hors relief marqué"
+        },
+        {
           "lon": 5.75,
           "lat": 44.5,
           "value": -5.940649414062477,
@@ -739,30 +762,6 @@
           "lat": 42.75,
           "value": 58.4,
           "kind": "vent_fort"
-        },
-        {
-          "lon": -10.0,
-          "lat": 48.75,
-          "value": 58.2,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": -5.25,
-          "lat": 51.5,
-          "value": 55.9,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": 11.25,
-          "lat": 41.0,
-          "value": 55.7,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": -10.0,
-          "lat": 46.5,
-          "value": 53.0,
-          "kind": "vent_fort"
         }
       ],
       "t850_shading": {
@@ -778,9 +777,9 @@
         "description": "Température à 850 hPa modélisée, pas température au sol"
       },
       "style": "kfs-editorial-lambert-consensus-v14",
-      "summary": "Une dominante anticyclonique se dessine sur la France, avec air froid à 850 hpa (-2.8 °C). Signaux possibles : pluie jusqu’à 17 mm/6 h, rafales jusqu’à 59 km/h.",
+      "summary": "Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+2.3 °C). Signaux possibles : pluie jusqu’à 17 mm/6 h, rafales jusqu’à 59 km/h.",
       "analysis": {
-        "summary": "Une dominante anticyclonique se dessine sur la France, avec air froid à 850 hpa (-2.8 °C). Signaux possibles : pluie jusqu’à 17 mm/6 h, rafales jusqu’à 59 km/h.",
+        "summary": "Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+2.3 °C). Signaux possibles : pluie jusqu’à 17 mm/6 h, rafales jusqu’à 59 km/h.",
         "method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel",
         "models": {
           "ifs": {
@@ -827,16 +826,16 @@
           "gfs": 0.5
         },
         "bonus_model": "gfs",
-        "normalized_spread": 1.224,
+        "normalized_spread": 1.129,
         "excluded": {},
         "valid_utc": "2026-12-13T00:00:00+00:00",
         "runs_utc": {
           "ifs": "2026-11-28T00:00:00+00:00",
-          "aifs": "2026-11-28T06:00:00+00:00",
-          "gfs": "2026-11-28T06:00:00+00:00"
+          "aifs": "2026-11-28T12:00:00+00:00",
+          "gfs": "2026-11-28T12:00:00+00:00"
         },
-        "t850_france": -2.77,
-        "msl_france": 1022.8,
+        "t850_france": 2.3,
+        "msl_france": 1021.7,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -849,10 +848,10 @@
       "step_h": 72,
       "path": "forecast-maps/tendance/tendance-carte-france-j3.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-france-j3.png",
-      "size_bytes": 426871,
+      "size_bytes": 426334,
       "run_utc": {
         "ifs": "2026-11-28T06:00:00+00:00",
-        "aifs": "2026-11-28T06:00:00+00:00",
+        "aifs": "2026-11-28T12:00:00+00:00",
         "gfs": "2026-11-28T12:00:00+00:00"
       },
       "valid_utc": "2026-12-01T06:00:00+00:00",
@@ -986,31 +985,14 @@
             },
             "weight": 0.5,
             "mae_msl_hpa": 0.703
-          },
-          "aifs-single": {
-            "name": "AIFS",
-            "run_utc": "2026-11-28T06:00Z",
-            "lead": 3.0,
-            "t850": 4.84,
-            "msl": 1025.28,
-            "z500": 571.46,
-            "flow": {
-              "u_mean_ms": 4.54,
-              "v_mean_ms": 2.13,
-              "vector_speed_ms": 5.0,
-              "from_deg": 245,
-              "note": "Vent vectoriel moyen à 850 hPa sur un domaine. Pas un vent de surface, ni une mesure directe d’advection."
-            },
-            "weight": 0.3,
-            "mae_msl_hpa": 0.722
           }
         },
         "valid_utc": "2026-12-01T06:00:00+00:00",
-        "t850_france": 4.52,
-        "msl_france": 1025.49,
-        "t850_spread": 0.63,
-        "msl_spread": 0.42,
-        "agreement": "accord relatif",
+        "t850_france": 4.21,
+        "msl_france": 1025.7,
+        "t850_spread": 0.0,
+        "msl_spread": 0.0,
+        "agreement": "comparaison impossible (un seul modèle)",
         "note": "Consensus régional indicatif ; fond et risques IFS, sans moyenne de grilles ni probabilité calibrée.",
         "effective_weights": {
           "ifs": 0.5,
@@ -1031,16 +1013,16 @@
           "gfs": 0.2
         },
         "bonus_model": null,
-        "normalized_spread": 0.251,
+        "normalized_spread": 0.243,
         "excluded": {},
         "valid_utc": "2026-12-01T06:00:00+00:00",
         "runs_utc": {
           "ifs": "2026-11-28T06:00:00+00:00",
-          "aifs": "2026-11-28T06:00:00+00:00",
+          "aifs": "2026-11-28T12:00:00+00:00",
           "gfs": "2026-11-28T12:00:00+00:00"
         },
-        "t850_france": 4.31,
-        "msl_france": 1026.32,
+        "t850_france": 4.27,
+        "msl_france": 1026.19,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -1051,11 +1033,11 @@
       "step_h": 168,
       "path": "forecast-maps/tendance/tendance-carte-france-j7.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-france-j7.png",
-      "size_bytes": 414830,
+      "size_bytes": 407776,
       "run_utc": {
         "ifs": "2026-11-28T00:00:00+00:00",
-        "aifs": "2026-11-28T06:00:00+00:00",
-        "gfs": "2026-11-28T06:00:00+00:00"
+        "aifs": "2026-11-28T12:00:00+00:00",
+        "gfs": "2026-11-28T12:00:00+00:00"
       },
       "valid_utc": "2026-12-05T00:00:00+00:00",
       "title": "J+7 — France • synthèse KFS",
@@ -1191,9 +1173,9 @@
         "description": "Température à 850 hPa modélisée, pas température au sol"
       },
       "style": "kfs-editorial-lambert-consensus-v14",
-      "summary": "Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+2.0 °C). Signaux possibles : rafales jusqu’à 54 km/h, gel jusqu’à -18 °C.",
+      "summary": "Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+2.3 °C). Signaux possibles : rafales jusqu’à 54 km/h, gel jusqu’à -18 °C.",
       "analysis": {
-        "summary": "Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+2.0 °C). Signaux possibles : rafales jusqu’à 54 km/h, gel jusqu’à -18 °C.",
+        "summary": "Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+2.3 °C). Signaux possibles : rafales jusqu’à 54 km/h, gel jusqu’à -18 °C.",
         "method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel",
         "models": {
           "ifs": {
@@ -1240,16 +1222,16 @@
           "gfs": 0.2
         },
         "bonus_model": null,
-        "normalized_spread": 0.565,
+        "normalized_spread": 0.532,
         "excluded": {},
         "valid_utc": "2026-12-05T00:00:00+00:00",
         "runs_utc": {
           "ifs": "2026-11-28T00:00:00+00:00",
-          "aifs": "2026-11-28T06:00:00+00:00",
-          "gfs": "2026-11-28T06:00:00+00:00"
+          "aifs": "2026-11-28T12:00:00+00:00",
+          "gfs": "2026-11-28T12:00:00+00:00"
         },
-        "t850_france": 2.05,
-        "msl_france": 1035.47,
+        "t850_france": 2.26,
+        "msl_france": 1035.91,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -1260,11 +1242,11 @@
       "step_h": 240,
       "path": "forecast-maps/tendance/tendance-carte-france-j10.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-france-j10.png",
-      "size_bytes": 380214,
+      "size_bytes": 412422,
       "run_utc": {
         "ifs": "2026-11-28T00:00:00+00:00",
-        "aifs": "2026-11-28T06:00:00+00:00",
-        "gfs": "2026-11-28T06:00:00+00:00"
+        "aifs": "2026-11-28T12:00:00+00:00",
+        "gfs": "2026-11-28T12:00:00+00:00"
       },
       "valid_utc": "2026-12-08T00:00:00+00:00",
       "title": "J+10 — France • synthèse KFS",
@@ -1375,9 +1357,9 @@
         "description": "Température à 850 hPa modélisée, pas température au sol"
       },
       "style": "kfs-editorial-lambert-consensus-v14",
-      "summary": "Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+4.6 °C). Signaux possibles : rafales jusqu’à 57 km/h, gel jusqu’à -8 °C.",
+      "summary": "Une dominante anticyclonique se dessine sur la France, avec air relativement doux (+5.2 °C). Signaux possibles : rafales jusqu’à 57 km/h, gel jusqu’à -8 °C.",
       "analysis": {
-        "summary": "Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+4.6 °C). Signaux possibles : rafales jusqu’à 57 km/h, gel jusqu’à -8 °C.",
+        "summary": "Une dominante anticyclonique se dessine sur la France, avec air relativement doux (+5.2 °C). Signaux possibles : rafales jusqu’à 57 km/h, gel jusqu’à -8 °C.",
         "method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel",
         "models": {
           "ifs": {
@@ -1424,16 +1406,16 @@
           "gfs": 0.3
         },
         "bonus_model": "ifs",
-        "normalized_spread": 0.918,
+        "normalized_spread": 0.761,
         "excluded": {},
         "valid_utc": "2026-12-08T00:00:00+00:00",
         "runs_utc": {
           "ifs": "2026-11-28T00:00:00+00:00",
-          "aifs": "2026-11-28T06:00:00+00:00",
-          "gfs": "2026-11-28T06:00:00+00:00"
+          "aifs": "2026-11-28T12:00:00+00:00",
+          "gfs": "2026-11-28T12:00:00+00:00"
         },
-        "t850_france": 4.61,
-        "msl_france": 1028.76,
+        "t850_france": 5.19,
+        "msl_france": 1029.56,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -1444,17 +1426,18 @@
       "step_h": 360,
       "path": "forecast-maps/tendance/tendance-carte-france-j15.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-france-j15.png",
-      "size_bytes": 418201,
+      "size_bytes": 391380,
       "run_utc": {
         "ifs": "2026-11-28T00:00:00+00:00",
-        "aifs": "2026-11-28T06:00:00+00:00",
-        "gfs": "2026-11-28T06:00:00+00:00"
+        "aifs": "2026-11-28T12:00:00+00:00",
+        "gfs": "2026-11-28T12:00:00+00:00"
       },
       "valid_utc": "2026-12-13T00:00:00+00:00",
       "title": "J+15 — France • synthèse KFS",
       "zone": "france",
       "confidence_label": "Très limitée (indicative)",
       "marked_phenomena": [
+        "neige",
         "gel"
       ],
       "not_official_warning": true,
@@ -1462,8 +1445,15 @@
       "risk_status": "altitude_filtered_georeferenced",
       "risks": {
         "neige": {
-          "status": "indisponible",
-          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
+          "status": "marque",
+          "max": 3.2,
+          "unit": "mm équiv. eau/6h",
+          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 18 zones échantillonnées",
+          "mountain_signal": true,
+          "mountain_max": 4.6,
+          "lowland_sample_count": 33,
+          "highland_sample_count": 18,
+          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
         },
         "verglas": {
           "status": "indisponible",
@@ -1503,6 +1493,22 @@
       },
       "risk_markers": [
         {
+          "lon": 6.5,
+          "lat": 49.0,
+          "value": 3.2,
+          "kind": "neige",
+          "altitude_m": 270,
+          "terrain_context": "hors relief marqué"
+        },
+        {
+          "lon": 4.5,
+          "lat": 46.75,
+          "value": 3.2,
+          "kind": "neige",
+          "altitude_m": 311,
+          "terrain_context": "hors relief marqué"
+        },
+        {
           "lon": 7.0,
           "lat": 45.5,
           "value": -15.940649414062477,
@@ -1513,12 +1519,6 @@
           "lat": 42.75,
           "value": 58.4,
           "kind": "vent_fort"
-        },
-        {
-          "lon": 7.0,
-          "lat": 48.0,
-          "value": -4.690649414062477,
-          "kind": "gel"
         },
         {
           "lon": 1.75,
@@ -1545,12 +1545,6 @@
           "kind": "gel"
         },
         {
-          "lon": 4.0,
-          "lat": 47.25,
-          "value": -0.44064941406247726,
-          "kind": "gel"
-        },
-        {
           "lon": 5.0,
           "lat": 49.75,
           "value": -0.19064941406247726,
@@ -1570,9 +1564,9 @@
         "description": "Température à 850 hPa modélisée, pas température au sol"
       },
       "style": "kfs-editorial-lambert-consensus-v14",
-      "summary": "Une dominante anticyclonique se dessine sur la France, avec air froid à 850 hpa (-2.8 °C). Signaux possibles : rafales jusqu’à 58 km/h, gel jusqu’à -16 °C.",
+      "summary": "Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+2.3 °C). Signaux possibles : rafales jusqu’à 58 km/h, neige hors relief.",
       "analysis": {
-        "summary": "Une dominante anticyclonique se dessine sur la France, avec air froid à 850 hpa (-2.8 °C). Signaux possibles : rafales jusqu’à 58 km/h, gel jusqu’à -16 °C.",
+        "summary": "Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+2.3 °C). Signaux possibles : rafales jusqu’à 58 km/h, neige hors relief.",
         "method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel",
         "models": {
           "ifs": {
@@ -1619,16 +1613,16 @@
           "gfs": 0.5
         },
         "bonus_model": "gfs",
-        "normalized_spread": 1.224,
+        "normalized_spread": 1.129,
         "excluded": {},
         "valid_utc": "2026-12-13T00:00:00+00:00",
         "runs_utc": {
           "ifs": "2026-11-28T00:00:00+00:00",
-          "aifs": "2026-11-28T06:00:00+00:00",
-          "gfs": "2026-11-28T06:00:00+00:00"
+          "aifs": "2026-11-28T12:00:00+00:00",
+          "gfs": "2026-11-28T12:00:00+00:00"
         },
-        "t850_france": -2.77,
-        "msl_france": 1022.8,
+        "t850_france": 2.3,
+        "msl_france": 1021.7,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -1637,6 +1631,6 @@
   ],
   "public": true,
   "graphic_style": "KFS PREMIUM Lambert — consensus synoptique selon grilles disponibles ; risques IFS",
-  "analysis_summary": "J3 : Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+4.3 °C). Signaux possibles : pluie jusqu’à 13 mm/6 h, rafales jusqu’à 69 km/h. J7 : Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+2.0 °C). Signaux possibles : rafales jusqu’à 74 km/h, gel jusqu’à -19 °C. J10 : Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+4.6 °C). Signaux possibles : rafales jusqu’à 58 km/h, neige hors relief. J15 : Une dominante anticyclonique se dessine sur la France, avec air froid à 850 hpa (-2.8 °C). Signaux possibles : pluie jusqu’à 17 mm/6 h, rafales jusqu’à 59 km/h.",
+  "analysis_summary": "J3 : Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+4.3 °C). Signaux possibles : pluie jusqu’à 13 mm/6 h, rafales jusqu’à 69 km/h. J7 : Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+2.3 °C). Signaux possibles : rafales jusqu’à 74 km/h, gel jusqu’à -19 °C. J10 : Une dominante anticyclonique se dessine sur la France, avec air relativement doux (+5.2 °C). Signaux possibles : rafales jusqu’à 58 km/h, neige hors relief. J15 : Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+2.3 °C). Signaux possibles : pluie jusqu’à 17 mm/6 h, rafales jusqu’à 59 km/h.",
   "note": "Synthèse KFS pondérée de grilles alignées à validité identique ; bonus adaptatif de 10 points à J+10/J+15 selon accord des champs ; repli IFS explicite si grilles incomplètes. Risques IFS. Aucune probabilité calibrée."
 }
