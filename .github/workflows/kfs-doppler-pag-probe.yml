@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install diagnostic dependencies
-        run: python -m pip install --disable-pip-version-check numpy pandas
+        run: python -m pip install --disable-pip-version-check numpy 'pandas==2.2.3'
       - name: Fetch actual PAG station data
         env:
           METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_API_KEY }}
@@ -79,7 +79,7 @@ jobs:
           def get(path):
               with urllib.request.urlopen(decoder+path,timeout=30) as r:return r.read()
           tables=root/'tables';tables.mkdir()
-          for name in ['bufrtabb_16.csv','bufrtabd_16.csv','localtabb_85_14.csv','localtabd_85_14.csv']:
+          for name in [f'bufrtab{k}_{v}.csv' for k in ('b','d') for v in (11,13,16)]+[f'localtab{k}_85_{v}.csv' for k in ('b','d') for v in (12,14,20)]:
               (tables/name).write_bytes(get('tables/'+name))
           notebook=json.loads(get('MeteoFrance_Bufr_Decoder.ipynb'))
           reports=[]
@@ -87,12 +87,28 @@ jobs:
               ns={'os':os,'gzip':gzip,'math':math,'np':np,'pd':pd}
               for idx in (5,6,7,8,9,10,11):exec(''.join(notebook['cells'][idx]['source']),ns)
               ns.update(DIR_PATH=str(root),FILE_NAME=inp['name'],DIR_PATH_TABLE=str(tables),FIC_TAB_B='bufrtabb_{master}.csv',FIC_TAB_D='bufrtabd_{master}.csv',FIC_LOCAL_TAB_B='localtabb_{center}_{local}.csv',FIC_LOCAL_TAB_D='localtabd_{center}_{local}.csv',affiche_descriptors=False)
-              with contextlib.redirect_stdout(io.StringIO()):ns['deco_bufr']()
+              original=ns['descri']
+              def checked(desc, affiche):
+                  result=original(desc,affiche)
+                  if result=='UNKNOWN':raise ValueError(f'Unknown BUFR descriptor {desc}')
+                  return result
+              ns['descri']=checked
+              output=io.StringIO()
+              try:
+                  with contextlib.redirect_stdout(output):ns['deco_bufr']()
+              except Exception:
+                  print(output.getvalue()[:3500])
+                  print(output.getvalue()[-1800:])
+                  raise
+              print('\n'.join(l for l in output.getvalue().splitlines() if 'Version number' in l or 'centre' in l or 'UNABLE' in l or 'Bufr Edition' in l))
               msgs=ns.get('datas_messages',[])
               if len(msgs)!=3:raise ValueError(f'Expected three PAG messages; got {len(msgs)}')
               def single(m,key):return float(m[key][0])
               def shape(m):return (int(single(m,'Number of pixels per column')),int(single(m,'Number of pixels per row')))
               vel=msgs[2];dims=[shape(x) for x in msgs]
+              print('PAG dimensions',dims)
+              for i,m in enumerate(msgs):
+                  print('Message',i,'metadata',json.dumps({k:str(v[:3]) for k,v in m.items() if isinstance(v,list) and 'pixel value' not in k.lower()},ensure_ascii=False)[:2200])
               if dims!=[(720,256),(360,256),(360,256)]:raise ValueError(f'Unexpected polar geometry: {dims}')
               a=np.asarray(vel['Pixel value (4 bits)'],dtype=float)
               if a.size!=360*256 or np.any(~np.isfinite(a)) or np.any((a<0)|(a>255)|(a!=np.floor(a))):raise ValueError('Invalid velocity codes')
