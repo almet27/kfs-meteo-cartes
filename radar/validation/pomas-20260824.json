@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "id": "pomas-20260824",
+  "label": "Tornade de Pomas (Aude) — 24 août 2026",
+  "state": "awaiting_archived_input",
+  "source": "Météo-France PAG (AERIS)",
+  "requested_start_utc": "2026-08-24T13:30:00Z",
+  "requested_end_utc": "2026-08-24T16:30:00Z",
+  "radars": [
+    "Toulouse",
+    "Opoul",
+    "Montlaur"
+  ],
+  "reference_event": {
+    "classification": "EF3",
+    "location": "Pomas et Saint-Hilaire, Aude",
+    "local_time_approx": "avant 17 h CEST",
+    "utc_time_approx": "avant 15 h UTC",
+    "sources": [
+      "https://bsky.app/profile/keraunos.org/post/3mu4wlidegf2h",
+      "https://www.windshear.fr/analyses/tornade-de-pomas-24-aout-2026",
+      "https://www.windshear.fr/cell/WS-20260824-1674"
+    ]
+  },
+  "archive_request": {
+    "url": "https://radarsmf.aeris-data.fr/data-request-form-fr/",
+    "contact": "radarsmf@sedoo.fr",
+    "format_preference": "original PAG BUFR or NetCDF with geometry, timestamps, velocity units and reflectivity",
+    "all_elevations": true
+  },
+  "test_protocol": [
+    "Freeze current detector thresholds before replay; never use future scans for detection.",
+    "Verify per-scan metadata and coverage; retain invalid and unavailable scans explicitly.",
+    "Run unchanged detector and track candidates from distinct past scans only.",
+    "Compare candidate locations and times against independently documented storm rotation and ground track; do not equate storm-scale rotation with ground tornado.",
+    "Report misses, false-positive candidates, distance, elevation, beam height and lead time relative to independently verified onset where available.",
+    "Use non-tornadic storms and additional tornado cases before changing thresholds or enabling publication."
+  ],
+  "publication_allowed": false
+}
