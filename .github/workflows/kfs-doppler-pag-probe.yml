@@ -2,11 +2,12 @@ name: KFS - diagnostic radar Doppler PAG
 on:
   workflow_dispatch:
   schedule:
-    - cron: '3,13,23,33,43,53 * * * *'
+    - cron: '3-58/5 * * * *'
   push:
     paths:
       - '.github/workflows/kfs-doppler-pag-probe.yml'
       - 'scripts/kfs_doppler_rotation_v2.py'
+      - 'scripts/kfs_doppler_archive.py'
 permissions:
   contents: read
   actions: read
@@ -16,7 +17,7 @@ concurrency:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -59,7 +60,7 @@ jobs:
                   b=r.read(limit+1)
               if len(b)>limit:raise ValueError('Payload limit')
               return b
-          stations=['45','51','40','55']
+          stations=['45','51','40','55','57','52']
           try:
               station_doc=json.loads(get(base+'stations',2000000))
               # Extract only station identifiers from official catalog links; never save URLs or credentials.
@@ -84,7 +85,7 @@ jobs:
           if os.getenv('GITHUB_EVENT_NAME')!='schedule':
               stations=list(dict.fromkeys(stations+[x for x in locals().get('ids',[]) if 30<=int(x)<80]))
           else:
-              print('Scheduled diagnostic: four pilot stations, no public publication')
+              print('Scheduled diagnostic: six pilot stations, no public publication')
           records=[];availability=[]
           for station in stations:
               try:
@@ -204,6 +205,7 @@ jobs:
                   catalog=datetime.fromisoformat(inp['catalog_time'].replace('Z','+00:00'))
                   if abs((catalog-t).total_seconds())>600:raise ValueError('PAG timestamp mismatch')
                   report['scan_time_utc']=t.isoformat();report['elevation_deg']=elev
+                  report['reflectivity_ge40_count']=int(np.count_nonzero(z>=40))
                   report['candidate_gate_indices']=candidates(vv,z,elev,alt)
                   report['candidate_coordinates_provisional']=[project_candidate(p,lon,lat,elev) for p in report['candidate_gate_indices']]
                   report['v2_coordinates']=[project_candidate(p,lon,lat,elev) for p in candidates_v2(vv,z,elev,alt)]
@@ -251,6 +253,18 @@ jobs:
           print('Persistent candidate tracks (provisional)',json.dumps(tracks))
           (root/'report.json').write_text(json.dumps({'source':'Météo-France PAG','schema':1,'stage':'experimental_shear_probe_only','validated':False,'reports':reports,'tracks':tracks,'tracks_v2':tracks_v2,'comparison':comparison,'rejected':errors,'previous_report_count':len(previous)},ensure_ascii=False,indent=2))
           PY
+      - name: Select and archive raw Météo-France PAG and PAM
+        env:
+          METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_API_KEY }}
+        run: python scripts/kfs_doppler_archive.py
+      - name: Upload research archive (selected original BUFR)
+        uses: actions/upload-artifact@v4
+        with:
+          name: kfs-doppler-archive
+          path: doppler-probe/archive/
+          if-no-files-found: ignore
+          compression-level: 0
+          retention-days: 90
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -260,6 +274,8 @@ jobs:
             doppler-probe/availability.json
             doppler-probe/official-station-catalog.json
             doppler-probe/report.json
+            doppler-probe/archive-ledger.json
+            doppler-probe/archive-summary.json
             doppler-probe/replay-*.npz
           if-no-files-found: warn
           retention-days: 7
