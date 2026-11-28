@@ -40,6 +40,7 @@ def select(reports,now):
         if r.get("candidate_gate_indices") or r.get("v2_coordinates"):why.append("rotation_candidate_unvalidated")
         if r.get("reflectivity_ge40_count",0)>=12:why.append("strong_echo_independent")
         if t.hour==0 and t.minute<15:why.append("daily_control")
+        if os.getenv("GITHUB_EVENT_NAME") in ("push","workflow_dispatch") and r["station"]=="57":why.append("manual_control")
         if why:reasons.setdefault(r["station"],set()).update(why)
     result=[]
     for r in reports:
