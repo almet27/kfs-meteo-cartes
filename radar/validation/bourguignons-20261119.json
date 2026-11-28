@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "case_id": "bourguignons-20261119",
+  "event": "Tornade signalée à Bourguignons (Aube)",
+  "date": "2026-11-19",
+  "timezone": "Europe/Paris",
+  "target": {
+    "name": "Bourguignons",
+    "lat": 48.133,
+    "lon": 4.3664,
+    "position_kind": "approximate municipality, not damage track"
+  },
+  "window_utc": {
+    "start": "2026-11-19T15:30:00Z",
+    "end": "2026-11-19T17:00:00Z",
+    "cadence_minutes": 5,
+    "reason": "Broad search window: published event times differ; no precise touchdown time asserted."
+  },
+  "radar": {
+    "candidate": "Arcis-sur-Aube",
+    "station_id": null,
+    "station_id_verified": false,
+    "sweeps": "all available, prioritise lowest elevation"
+  },
+  "sources": [
+    {
+      "url": "https://www.windshear.fr/cell/WS-20261119-2602",
+      "kind": "visual archive; extended radar data reported; raw gates not obtained"
+    },
+    {
+      "url": "https://www.windshear.fr/reports",
+      "kind": "analysis in progress as checked 2026-11-28"
+    },
+    {
+      "url": "https://www.meteociel.fr/observations-meteo/radarzoom.php?expert=1&archive=1",
+      "kind": "expert visual radar archive, 12-day retention; access not verified for selected date"
+    },
+    {
+      "url": "https://www.canal32.fr/une-tornade-frappe-bourguignons-dimportants-degats-signales-2",
+      "kind": "local report; approximate 17:30 local"
+    }
+  ],
+  "state": "awaiting_raw_radar_data",
+  "observations": [],
+  "results": {
+    "v1": null,
+    "v2": null,
+    "lead_time_minutes": null
+  },
+  "validated": false,
+  "publication_allowed": false,
+  "required_input": [
+    "radial velocity gates in m/s",
+    "same-sweep reflectivity gates in dBZ",
+    "radar lat/lon/altitude, azimuth geometry, elevation, acquisition timestamp",
+    "independent event chronology and track"
+  ],
+  "notes": "Do not fabricate measured velocities or infer algorithm skill from a color screenshot. Record source and distinguish synthetic tests from historical replay. Include negative controls from same radar and neighboring periods."
+}
