@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install diagnostic dependencies
-        run: python -m pip install --disable-pip-version-check numpy 'pandas==2.2.3'
+        run: python -m pip install --disable-pip-version-check numpy 'pandas==2.2.3' pyproj
       - name: Synthetic shear screening tests
         run: python scripts/kfs_doppler_rotation.py
       - name: Fetch actual PAG station data
@@ -44,29 +44,38 @@ jobs:
                   b=r.read(limit+1)
               if len(b)>limit:raise ValueError('Payload limit')
               return b
-          catalog=json.loads(get(base+'stations/55/observations/PAG',1000000))
-          links=[l for l in catalog.get('links',[]) if l.get('rel','').endswith('/data') and '/produit' in l.get('href','') and l.get('validity_time')]
-          if not links:raise ValueError('No dated PAG product')
-          links.sort(key=lambda l:l['validity_time'],reverse=True)
-          chosen=[]
-          for l in links:
-              url=urllib.parse.urljoin(base,l['href'])
-              params=urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
-              sweep=params.get('tour_antenne',['unknown'])[0]
-              if sweep in [c[0] for c in chosen]:continue
-              stamp=datetime.fromisoformat(l['validity_time'].replace('Z','+00:00'))
-              age=(datetime.now(timezone.utc)-stamp).total_seconds()
-              if not -60<=age<=2700:continue
-              chosen.append((sweep,l['validity_time'],url))
-              if len(chosen)>=2:break
-          if not chosen:raise ValueError('No recent PAG product')
-          records=[]
-          for i,(sweep,stamp,url) in enumerate(chosen):
-              payload=get(url)
-              if payload[:2]==b'\x1f\x8b':payload=gzip.decompress(payload)
-              if not payload.startswith(b'BUFR') or len(payload)>15000000:raise ValueError('Invalid BUFR')
-              name=f'pag-{i}.bufr';(root/name).write_bytes(payload)
-              records.append({'station':'55','sweep':sweep,'catalog_time':stamp,'name':name,'bytes':len(payload)})
+          stations=['45','51','40','55']
+          records=[];availability=[]
+          for station in stations:
+              try:
+                  catalog=json.loads(get(base+'stations/'+station+'/observations/PAG',1000000))
+                  links=[l for l in catalog.get('links',[]) if l.get('rel','').endswith('/data') and '/produit' in l.get('href','') and l.get('validity_time')]
+                  links.sort(key=lambda l:l['validity_time'],reverse=True)
+                  chosen=[]
+                  for l in links:
+                      url=urllib.parse.urljoin(base,l['href'])
+                      params=urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+                      sweep=params.get('tour_antenne',['unknown'])[0]
+                      stamp=datetime.fromisoformat(l['validity_time'].replace('Z','+00:00'))
+                      age=(datetime.now(timezone.utc)-stamp).total_seconds()
+                      if not -60<=age<=2700 or (sweep,l['validity_time']) in [(c[0],c[1]) for c in chosen]:continue
+                      chosen.append((sweep,l['validity_time'],url))
+                      if len(chosen)>=5:break
+                  for sweep,stamp,url in chosen:
+                      try:
+                          payload=get(url)
+                          if payload[:2]==b'\x1f\x8b':payload=gzip.decompress(payload)
+                          if not payload.startswith(b'BUFR') or len(payload)>15000000:raise ValueError('Invalid BUFR')
+                          name=f'pag-{len(records)}.bufr';(root/name).write_bytes(payload)
+                          records.append({'station':station,'sweep':sweep,'catalog_time':stamp,'name':name,'bytes':len(payload)})
+                      except Exception as exc:
+                          print('Product unavailable',station,sweep,type(exc).__name__)
+                  availability.append({'station':station,'products':sum(p['station']==station for p in records)})
+              except Exception as exc:
+                  availability.append({'station':station,'products':0,'error':type(exc).__name__})
+          (root/'availability.json').write_text(json.dumps(availability))
+          print('Pilot coverage',json.dumps(availability))
+          if not records:raise ValueError('No recent PAG products')
           (root/'input.json').write_text(json.dumps(records))
           print(json.dumps(records,indent=2))
           PY
@@ -77,7 +86,8 @@ jobs:
           import contextlib, gzip, io, json, math, os, pathlib, urllib.request, sys
           from datetime import datetime, timezone
           sys.path.insert(0,'scripts')
-          from kfs_doppler_rotation import candidates
+          from kfs_doppler_rotation import candidates, project_candidate, track_candidates, geo_self_test
+          geo_self_test()
           import numpy as np
           import pandas as pd
           root=pathlib.Path('doppler-probe')
@@ -143,11 +153,14 @@ jobs:
               if abs((catalog-t).total_seconds())>600:raise ValueError('PAG timestamp mismatch')
               report['scan_time_utc']=t.isoformat();report['elevation_deg']=elev
               report['candidate_gate_indices']=candidates(vv,z,elev,alt)
+              report['candidate_coordinates_provisional']=[project_candidate(p,lon,lat,elev) for p in report['candidate_gate_indices']]
               report['orientation_validated']=False
               report['publication_allowed']=False
               reports.append(report)
               print(json.dumps(report,ensure_ascii=False,indent=2))
-          (root/'report.json').write_text(json.dumps({'source':'Météo-France PAG','schema':1,'stage':'experimental_shear_probe_only','validated':False,'reports':reports},ensure_ascii=False,indent=2))
+          tracks=track_candidates(reports)
+          print('Persistent candidate tracks (provisional)',json.dumps(tracks))
+          (root/'report.json').write_text(json.dumps({'source':'Météo-France PAG','schema':1,'stage':'experimental_shear_probe_only','validated':False,'reports':reports,'tracks':tracks},ensure_ascii=False,indent=2))
           PY
       - uses: actions/upload-artifact@v4
         if: always()
@@ -155,6 +168,7 @@ jobs:
           name: kfs-pag-diagnostic
           path: |
             doppler-probe/input.json
+            doppler-probe/availability.json
             doppler-probe/report.json
           if-no-files-found: warn
           retention-days: 7
