@@ -6,6 +6,7 @@ on:
       - '.github/workflows/kfs-doppler-pag-probe.yml'
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: kfs-doppler-pag-probe
   cancel-in-progress: false
@@ -19,9 +20,15 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install diagnostic dependencies
-        run: python -m pip install --disable-pip-version-check numpy 'pandas==2.2.3' pyproj
+        run: python -m pip install --disable-pip-version-check numpy 'pandas==2.2.3' pyproj requests h5py pillow
       - name: Synthetic shear screening tests
         run: python scripts/kfs_doppler_rotation.py
+      - name: Restore previous pilot report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p previous-doppler
+          gh run download 46169461013 --repo almet27/kfs-meteo-cartes --name kfs-pag-diagnostic --dir previous-doppler || echo 'Previous pilot report not available'
       - name: Fetch actual PAG station data
         env:
           METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_API_KEY }}
@@ -45,6 +52,26 @@ jobs:
               if len(b)>limit:raise ValueError('Payload limit')
               return b
           stations=['45','51','40','55']
+          try:
+              station_doc=json.loads(get(base+'stations',2000000))
+              # Extract only station identifiers from official catalog links; never save URLs or credentials.
+              import re
+              def walk(obj):
+                  if isinstance(obj,dict):
+                      for k,v in obj.items():
+                          if k=='href' and isinstance(v,str):
+                              m=re.search(r'/stations/(\d+)(?:/|$)',urllib.parse.urlparse(v).path)
+                              if m:yield m.group(1)
+                          else:yield from walk(v)
+                  elif isinstance(obj,list):
+                      for v in obj:yield from walk(v)
+              ids=sorted(set(walk(station_doc)),key=int)
+              (root/'official-station-catalog.json').write_text(json.dumps({'source':'Météo-France DPRadar','operational_station_ids':ids,'pag_verified_ids':[]}))
+              print('Official operational station ids',ids)
+          except Exception as exc:
+              print('Official catalog unavailable',type(exc).__name__)
+          # Test additional sites independently, without assuming their current PAG coverage.
+          stations+=['36','41','42','47','49','50','54','63']
           records=[];availability=[]
           for station in stations:
               try:
@@ -80,13 +107,16 @@ jobs:
           print(json.dumps(records,indent=2))
           PY
       - name: Decode pinned radar parser and validate geometry
+        env:
+          METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_API_KEY }}
         run: |
           set -euo pipefail
           python - <<'PY'
           import contextlib, gzip, io, json, math, os, pathlib, urllib.request, sys
           from datetime import datetime, timezone
           sys.path.insert(0,'scripts')
-          from kfs_doppler_rotation import candidates, project_candidate, track_candidates, geo_self_test
+          from kfs_doppler_rotation import candidates, project_candidate, track_candidates, geo_self_test, orientation_probe
+          from kfs_mf_radar_hd import get as get_mosaic, parse as parse_mosaic, sample as sample_mosaic
           geo_self_test()
           import numpy as np
           import pandas as pd
@@ -98,69 +128,91 @@ jobs:
           for name in [f'bufrtab{k}_{v}.csv' for k in ('b','d') for v in (11,13,16)]+[f'localtab{k}_85_{v}.csv' for k in ('b','d') for v in (12,14,20)]:
               (tables/name).write_bytes(get('tables/'+name))
           notebook=json.loads(get('MeteoFrance_Bufr_Decoder.ipynb'))
-          reports=[]
+          reports=[];errors=[]
+          reference=None
+          try:
+              b,stamp=get_mosaic()
+              reference=parse_mosaic(b,stamp)
+              print('Independent mosaic time',stamp.isoformat())
+          except Exception as exc:
+              print('Independent mosaic unavailable',type(exc).__name__)
           for inp in json.loads((root/'input.json').read_text()):
-              ns={'os':os,'gzip':gzip,'math':math,'np':np,'pd':pd}
-              for idx in (5,6,7,8,9,10,11):exec(''.join(notebook['cells'][idx]['source']),ns)
-              ns.update(DIR_PATH=str(root),FILE_NAME=inp['name'],DIR_PATH_TABLE=str(tables),FIC_TAB_B='bufrtabb_{master}.csv',FIC_TAB_D='bufrtabd_{master}.csv',FIC_LOCAL_TAB_B='localtabb_{center}_{local}.csv',FIC_LOCAL_TAB_D='localtabd_{center}_{local}.csv',affiche_descriptors=False)
-              original=ns['descri']
-              def checked(desc, affiche):
-                  result=original(desc,affiche)
-                  if result=='UNKNOWN':raise ValueError(f'Unknown BUFR descriptor {desc}')
-                  return result
-              ns['descri']=checked
-              output=io.StringIO()
               try:
-                  with contextlib.redirect_stdout(output):ns['deco_bufr']()
-              except Exception:
-                  print(output.getvalue()[:3500])
-                  print(output.getvalue()[-1800:])
-                  raise
-              print('\n'.join(l for l in output.getvalue().splitlines() if 'Version number' in l or 'centre' in l or 'UNABLE' in l or 'Bufr Edition' in l))
-              msgs=ns.get('datas_messages',[])
-              if len(msgs)!=3:raise ValueError(f'Expected three PAG messages; got {len(msgs)}')
-              def single(m,key):return float(m[key][0])
-              def shape(m):return (int(single(m,'Number of pixels per column')),int(single(m,'Number of pixels per row')))
-              vel=msgs[2];dims=[shape(x) for x in msgs]
-              print('PAG dimensions',dims)
-              for i,m in enumerate(msgs):
-                  print('Message',i,'metadata',json.dumps({k:str(v[:3]) for k,v in m.items() if isinstance(v,list) and 'pixel value' not in k.lower()},ensure_ascii=False)[:2200])
-              if dims!=[(720,256),(360,256),(360,256)]:raise ValueError(f'Unexpected polar geometry: {dims}')
-              a=np.asarray(vel['Pixel value (4 bits)'],dtype=float)
-              if a.size!=360*256 or np.any(~np.isfinite(a)) or np.any((a<0)|(a>255)|(a!=np.floor(a))):raise ValueError('Invalid velocity codes')
-              valid=(a>=1)&(a<=240);missing=a==255;clipped=(a==0)|(a==241)
-              if np.any(~(valid|missing|clipped)):raise ValueError('Unexpected velocity code')
-              v=a[valid]*.5-60.0
-              lat=single(vel,'Latitude (high accuracy)');lon=single(vel,'Longitude (high accuracy)')
-              if not (41<=lat<=52 and -6<=lon<=10):raise ValueError('Unexpected location')
-              if single(vel,'Longueur de la porte distance apres integration')!=1000:raise ValueError('Unexpected gate resolution')
-              meta={k:str(val[:3]) for k,val in vel.items() if isinstance(val,list) and ('elev' in k.lower().replace('é','e') or k.lower() in ('year','month','day','hour','minute','second') or 'type' in k.lower())}
-              report={**inp,'geometry':dims,'radar_lat':lat,'radar_lon':lon,'valid_fraction':float(valid.mean()),'missing_fraction':float(missing.mean()),'clipped_fraction':float(clipped.mean()),'velocity_min_mps':float(v.min()) if v.size else None,'velocity_max_mps':float(v.max()) if v.size else None,'metadata':meta,'publication_allowed':False}
-              if single(vel,'Picture type')!=14 or single(vel,'Co-ordinate grid type')!=1 or single(vel,"Increment de l'azimut entre chaque tir de l'image polaire")!=1:
-                  raise ValueError('Not a radial velocity polar image')
-              zraw=np.asarray(msgs[0]['Pixel value (4 bits)'],dtype=float)
-              print('Reflectivity raw length',zraw.size,'velocity raw length',a.size)
-              if zraw.size==720*256+80:zraw=zraw[80:]
-              if zraw.size!=720*256:raise ValueError('Unexpected reflectivity length')
-              zraw=zraw.reshape(360,2,256)
-              z=np.where((zraw>=2)&(zraw<=79),zraw-11,np.nan)
-              # Both half-degree rays must have precipitation support.
-              z=(z[:,0,:]+z[:,1,:])/2
-              vv=np.where(valid,a*.5-60,np.nan).reshape(360,256)
-              elev=single(vel,'Antenna elevation');alt=single(vel,'Height or altitude')
-              t=datetime(*(int(single(vel,k)) for k in ('Year','Month','Day','Hour','Minute','Second')),tzinfo=timezone.utc)
-              catalog=datetime.fromisoformat(inp['catalog_time'].replace('Z','+00:00'))
-              if abs((catalog-t).total_seconds())>600:raise ValueError('PAG timestamp mismatch')
-              report['scan_time_utc']=t.isoformat();report['elevation_deg']=elev
-              report['candidate_gate_indices']=candidates(vv,z,elev,alt)
-              report['candidate_coordinates_provisional']=[project_candidate(p,lon,lat,elev) for p in report['candidate_gate_indices']]
-              report['orientation_validated']=False
-              report['publication_allowed']=False
-              reports.append(report)
-              print(json.dumps(report,ensure_ascii=False,indent=2))
-          tracks=track_candidates(reports)
+                  ns={'os':os,'gzip':gzip,'math':math,'np':np,'pd':pd}
+                  for idx in (5,6,7,8,9,10,11):exec(''.join(notebook['cells'][idx]['source']),ns)
+                  ns.update(DIR_PATH=str(root),FILE_NAME=inp['name'],DIR_PATH_TABLE=str(tables),FIC_TAB_B='bufrtabb_{master}.csv',FIC_TAB_D='bufrtabd_{master}.csv',FIC_LOCAL_TAB_B='localtabb_{center}_{local}.csv',FIC_LOCAL_TAB_D='localtabd_{center}_{local}.csv',affiche_descriptors=False)
+                  original=ns['descri']
+                  def checked(desc, affiche):
+                      result=original(desc,affiche)
+                      if result=='UNKNOWN':raise ValueError(f'Unknown BUFR descriptor {desc}')
+                      return result
+                  ns['descri']=checked
+                  output=io.StringIO()
+                  try:
+                      with contextlib.redirect_stdout(output):ns['deco_bufr']()
+                  except Exception:
+                      print(output.getvalue()[:3500])
+                      print(output.getvalue()[-1800:])
+                      raise
+                  print('\n'.join(l for l in output.getvalue().splitlines() if 'Version number' in l or 'centre' in l or 'UNABLE' in l or 'Bufr Edition' in l))
+                  msgs=ns.get('datas_messages',[])
+                  if len(msgs)!=3:raise ValueError(f'Expected three PAG messages; got {len(msgs)}')
+                  def single(m,key):return float(m[key][0])
+                  def shape(m):return (int(single(m,'Number of pixels per column')),int(single(m,'Number of pixels per row')))
+                  vel=msgs[2];dims=[shape(x) for x in msgs]
+                  print('PAG dimensions',dims)
+                  for i,m in enumerate(msgs):
+                      print('Message',i,'metadata',json.dumps({k:str(v[:3]) for k,v in m.items() if isinstance(v,list) and 'pixel value' not in k.lower()},ensure_ascii=False)[:2200])
+                  if dims!=[(720,256),(360,256),(360,256)]:raise ValueError(f'Unexpected polar geometry: {dims}')
+                  a=np.asarray(vel['Pixel value (4 bits)'],dtype=float)
+                  if a.size!=360*256 or np.any(~np.isfinite(a)) or np.any((a<0)|(a>255)|(a!=np.floor(a))):raise ValueError('Invalid velocity codes')
+                  valid=(a>=1)&(a<=240);missing=a==255;clipped=(a==0)|(a==241)
+                  if np.any(~(valid|missing|clipped)):raise ValueError('Unexpected velocity code')
+                  v=a[valid]*.5-60.0
+                  lat=single(vel,'Latitude (high accuracy)');lon=single(vel,'Longitude (high accuracy)')
+                  if not (41<=lat<=52 and -6<=lon<=10):raise ValueError('Unexpected location')
+                  if single(vel,'Longueur de la porte distance apres integration')!=1000:raise ValueError('Unexpected gate resolution')
+                  meta={k:str(val[:3]) for k,val in vel.items() if isinstance(val,list) and ('elev' in k.lower().replace('é','e') or k.lower() in ('year','month','day','hour','minute','second') or 'type' in k.lower())}
+                  report={**inp,'geometry':dims,'radar_lat':lat,'radar_lon':lon,'valid_fraction':float(valid.mean()),'missing_fraction':float(missing.mean()),'clipped_fraction':float(clipped.mean()),'velocity_min_mps':float(v.min()) if v.size else None,'velocity_max_mps':float(v.max()) if v.size else None,'metadata':meta,'publication_allowed':False}
+                  if single(vel,'Picture type')!=14 or single(vel,'Co-ordinate grid type')!=1 or single(vel,"Increment de l'azimut entre chaque tir de l'image polaire")!=1:
+                      raise ValueError('Not a radial velocity polar image')
+                  zraw=np.asarray(msgs[0]['Pixel value (4 bits)'],dtype=float)
+                  print('Reflectivity raw length',zraw.size,'velocity raw length',a.size)
+                  if zraw.size==720*256+80:zraw=zraw[80:]
+                  if zraw.size!=720*256:raise ValueError('Unexpected reflectivity length')
+                  zraw=zraw.reshape(360,2,256)
+                  z=np.where((zraw>=2)&(zraw<=79),zraw-11,np.nan)
+                  # Both half-degree rays must have precipitation support.
+                  z=(z[:,0,:]+z[:,1,:])/2
+                  vv=np.where(valid,a*.5-60,np.nan).reshape(360,256)
+                  elev=single(vel,'Antenna elevation');alt=single(vel,'Height or altitude')
+                  t=datetime(*(int(single(vel,k)) for k in ('Year','Month','Day','Hour','Minute','Second')),tzinfo=timezone.utc)
+                  catalog=datetime.fromisoformat(inp['catalog_time'].replace('Z','+00:00'))
+                  if abs((catalog-t).total_seconds())>600:raise ValueError('PAG timestamp mismatch')
+                  report['scan_time_utc']=t.isoformat();report['elevation_deg']=elev
+                  report['candidate_gate_indices']=candidates(vv,z,elev,alt)
+                  report['candidate_coordinates_provisional']=[project_candidate(p,lon,lat,elev) for p in report['candidate_gate_indices']]
+                  report['orientation_validated']=False
+                  if reference is not None and abs((reference[-1]-t).total_seconds())<=480:
+                      report['orientation_check']=orientation_probe(z,lon,lat,elev,lambda x,y:sample_mosaic(reference,x,y))
+                      print('Orientation result',inp['station'],inp['sweep'],json.dumps(report['orientation_check']))
+                  report['publication_allowed']=False
+                  reports.append(report)
+                  print(json.dumps(report,ensure_ascii=False,indent=2))
+              except Exception as exc:
+                  errors.append({'station':inp['station'],'sweep':inp['sweep'],'error':str(exc)[:180]})
+                  print('Decode rejected',inp['station'],inp['sweep'],type(exc).__name__)
+          if not reports:raise ValueError('No successfully decoded scans')
+          previous=[]
+          try:
+              prior=json.loads(pathlib.Path('previous-doppler/report.json').read_text())
+              if prior.get('source')=='Météo-France PAG' and prior.get('schema')==1:
+                  previous=prior.get('reports',[])
+          except Exception:pass
+          print('Prior scan reports',len(previous),'current successful',len(reports),'rejected',len(errors))
+          tracks=track_candidates(previous+reports)
           print('Persistent candidate tracks (provisional)',json.dumps(tracks))
-          (root/'report.json').write_text(json.dumps({'source':'Météo-France PAG','schema':1,'stage':'experimental_shear_probe_only','validated':False,'reports':reports,'tracks':tracks},ensure_ascii=False,indent=2))
+          (root/'report.json').write_text(json.dumps({'source':'Météo-France PAG','schema':1,'stage':'experimental_shear_probe_only','validated':False,'reports':reports,'tracks':tracks,'rejected':errors,'previous_report_count':len(previous)},ensure_ascii=False,indent=2))
           PY
       - uses: actions/upload-artifact@v4
         if: always()
@@ -169,6 +221,7 @@ jobs:
           path: |
             doppler-probe/input.json
             doppler-probe/availability.json
+            doppler-probe/official-station-catalog.json
             doppler-probe/report.json
           if-no-files-found: warn
           retention-days: 7
