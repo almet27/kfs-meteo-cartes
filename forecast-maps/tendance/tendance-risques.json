@@ -1,15 +1,15 @@
 {
   "schema_version": 1,
-  "generated_utc": "2026-11-28T18:19:31.721883+00:00",
-  "atlas_generated_utc": "2026-11-28T17:28:51.688063+00:00",
+  "generated_utc": "2026-11-28T19:47:39.285840+00:00",
+  "atlas_generated_utc": "2026-11-28T19:38:58.915803+00:00",
   "reference": "ECMWF Open Data, Copernicus DEM GLO-90 via Open-Meteo — champs géoréférencés",
   "stages": [
     {
       "id": "j3",
       "step_h": 72,
       "model": "ifs",
-      "run_utc": "2026-11-28T06:00:00+00:00",
-      "valid_utc": "2026-12-01T06:00:00+00:00",
+      "run_utc": "2026-11-28T12:00:00+00:00",
+      "valid_utc": "2026-12-01T12:00:00+00:00",
       "background_path": "forecast-maps/tendance/tendance-risques-fond-j3.png",
       "risks": {
         "neige": {
@@ -28,14 +28,14 @@
         },
         "tempete": {
           "status": "possible",
-          "max": 68.8,
+          "max": 68.9,
           "unit": "km/h (rafales max 10 m/6 h)",
           "reason": "Rafales maximales ECMWF IFS des 6 h précédentes, pas une vigilance officielle"
         },
         "gel": {
           "status": "marque",
           "severity": "severe",
-          "min": -15.27,
+          "min": -15.46,
           "unit": "°C (Tmin 2 m/6 h)",
           "reason": "Minimum sur les 6 h précédentes, points terrestres"
         },
@@ -48,71 +48,71 @@
           "reason": "Crue non déductible d'un seul cumul de pluie de 6 h"
         },
         "pluie_forte": {
-          "status": "possible",
-          "max": 12.9,
+          "status": "marque",
+          "max": 21.0,
           "unit": "mm/6h",
           "reason": "Cumul des 6 heures précédant l'échéance"
         }
       },
       "markers": [
         {
-          "lon": 7.75,
-          "lat": 46.0,
-          "value": -15.265722656249977,
+          "lon": 6.75,
+          "lat": 45.0,
+          "value": -15.463110351562477,
           "kind": "gel"
         },
         {
-          "lon": 12.0,
-          "lat": 46.75,
-          "value": -12.965124511718727,
+          "lon": 9.5,
+          "lat": 46.5,
+          "value": -13.963110351562477,
           "kind": "gel"
         },
         {
           "lon": 0.25,
           "lat": 42.75,
-          "value": -10.015722656249977,
+          "value": -8.963110351562477,
           "kind": "gel"
-        },
-        {
-          "lon": -3.25,
-          "lat": 50.5,
-          "value": 68.8,
-          "kind": "vent_fort"
         },
         {
           "lon": 2.5,
-          "lat": 52.25,
-          "value": 64.8,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": 12.0,
-          "lat": 50.0,
-          "value": -6.465124511718727,
-          "kind": "gel"
-        },
-        {
-          "lon": -10.0,
-          "lat": 49.75,
-          "value": 64.4,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": -5.75,
           "lat": 53.0,
-          "value": 64.1,
+          "value": 68.9,
           "kind": "vent_fort"
         },
         {
-          "lon": -8.75,
-          "lat": 47.25,
-          "value": 63.6,
+          "lon": -2.0,
+          "lat": 50.5,
+          "value": 68.9,
           "kind": "vent_fort"
         },
         {
           "lon": -9.75,
+          "lat": 50.25,
+          "value": 67.4,
+          "kind": "vent_fort"
+        },
+        {
+          "lon": -4.0,
           "lat": 53.0,
-          "value": 57.8,
+          "value": 63.6,
+          "kind": "vent_fort"
+        },
+        {
+          "lon": 8.5,
+          "lat": 42.5,
+          "value": 56.0,
+          "kind": "vent_fort"
+        },
+        {
+          "lon": -9.5,
+          "lat": 46.0,
+          "value": 54.9,
+          "kind": "vent_fort"
+        },
+        {
+          "lon": -7.0,
+          "lat": 48.25,
+          "value": 53.8,
           "kind": "vent_fort"
         }
       ],
@@ -129,16 +129,16 @@
           "gfs": 0.2
         },
         "bonus_model": null,
-        "normalized_spread": 0.243,
+        "normalized_spread": 0.261,
         "excluded": {},
-        "valid_utc": "2026-12-01T06:00:00+00:00",
+        "valid_utc": "2026-12-01T12:00:00+00:00",
         "runs_utc": {
-          "ifs": "2026-11-28T06:00:00+00:00",
+          "ifs": "2026-11-28T12:00:00+00:00",
           "aifs": "2026-11-28T12:00:00+00:00",
           "gfs": "2026-11-28T12:00:00+00:00"
         },
-        "t850_france": 4.27,
-        "msl_france": 1026.19,
+        "t850_france": 4.96,
+        "msl_france": 1025.81,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -162,8 +162,8 @@
       "id": "j7",
       "step_h": 168,
       "model": "ifs",
-      "run_utc": "2026-11-28T00:00:00+00:00",
-      "valid_utc": "2026-12-05T00:00:00+00:00",
+      "run_utc": "2026-11-28T12:00:00+00:00",
+      "valid_utc": "2026-12-05T12:00:00+00:00",
       "background_path": "forecast-maps/tendance/tendance-risques-fond-j7.png",
       "risks": {
         "neige": {
@@ -182,14 +182,14 @@
         },
         "tempete": {
           "status": "possible",
-          "max": 74.3,
+          "max": 58.4,
           "unit": "km/h (rafales max 10 m/6 h)",
           "reason": "Rafales maximales ECMWF IFS des 6 h précédentes, pas une vigilance officielle"
         },
         "gel": {
           "status": "marque",
           "severity": "severe",
-          "min": -19.17,
+          "min": -14.89,
           "unit": "°C (Tmin 2 m/6 h)",
           "reason": "Minimum sur les 6 h précédentes, points terrestres"
         },
@@ -203,71 +203,71 @@
         },
         "pluie_forte": {
           "status": "absent",
-          "max": 3.2,
+          "max": 5.1,
           "unit": "mm/6h",
           "reason": "Cumul des 6 heures précédant l'échéance"
         }
       },
       "markers": [
         {
-          "lon": 10.25,
-          "lat": 46.75,
-          "value": -19.171331787109352,
-          "kind": "gel"
-        },
-        {
-          "lon": 7.0,
-          "lat": 44.25,
-          "value": -17.671331787109352,
-          "kind": "gel"
-        },
-        {
-          "lon": 7.5,
-          "lat": 41.75,
-          "value": 74.3,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": 0.0,
-          "lat": 42.75,
-          "value": -5.671331787109352,
-          "kind": "gel"
-        },
-        {
-          "lon": -5.75,
-          "lat": 53.0,
-          "value": 54.5,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": 11.5,
-          "lat": 44.0,
-          "value": 54.2,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": -8.75,
-          "lat": 43.75,
-          "value": 52.0,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": -1.75,
+          "lon": 7.75,
           "lat": 46.0,
-          "value": 51.8,
+          "value": -14.885626220703102,
+          "kind": "gel"
+        },
+        {
+          "lon": 0.25,
+          "lat": 42.75,
+          "value": -7.135626220703102,
+          "kind": "gel"
+        },
+        {
+          "lon": -9.25,
+          "lat": 43.75,
+          "value": 55.3,
           "kind": "vent_fort"
+        },
+        {
+          "lon": -4.75,
+          "lat": 44.0,
+          "value": 54.6,
+          "kind": "vent_fort"
+        },
+        {
+          "lon": 12.0,
+          "lat": 48.75,
+          "value": -4.635626220703102,
+          "kind": "gel"
+        },
+        {
+          "lon": -3.75,
+          "lat": 52.5,
+          "value": -3.8856262207031023,
+          "kind": "gel"
+        },
+        {
+          "lon": 6.5,
+          "lat": 50.25,
+          "value": -3.3856262207031023,
+          "kind": "gel"
+        },
+        {
+          "lon": 11.0,
+          "lat": 44.75,
+          "value": -3.1356262207031023,
+          "kind": "gel"
         },
         {
           "lon": 3.75,
-          "lat": 44.5,
-          "value": -5.171331787109352,
+          "lat": 45.25,
+          "value": -2.3856262207031023,
           "kind": "gel"
         },
         {
-          "lon": -10.0,
-          "lat": 53.0,
-          "value": 51.5,
-          "kind": "vent_fort"
+          "lon": -4.25,
+          "lat": 41.0,
+          "value": -2.3856262207031023,
+          "kind": "gel"
         }
       ],
       "synoptic_consensus": {
@@ -283,16 +283,16 @@
           "gfs": 0.2
         },
         "bonus_model": null,
-        "normalized_spread": 0.532,
+        "normalized_spread": 0.527,
         "excluded": {},
-        "valid_utc": "2026-12-05T00:00:00+00:00",
+        "valid_utc": "2026-12-05T12:00:00+00:00",
         "runs_utc": {
-          "ifs": "2026-11-28T00:00:00+00:00",
+          "ifs": "2026-11-28T12:00:00+00:00",
           "aifs": "2026-11-28T12:00:00+00:00",
           "gfs": "2026-11-28T12:00:00+00:00"
         },
-        "t850_france": 2.26,
-        "msl_france": 1035.91,
+        "t850_france": 3.45,
+        "msl_france": 1034.95,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -316,19 +316,19 @@
       "id": "j10",
       "step_h": 240,
       "model": "ifs",
-      "run_utc": "2026-11-28T00:00:00+00:00",
-      "valid_utc": "2026-12-08T00:00:00+00:00",
+      "run_utc": "2026-11-28T12:00:00+00:00",
+      "valid_utc": "2026-12-08T12:00:00+00:00",
       "background_path": "forecast-maps/tendance/tendance-risques-fond-j10.png",
       "risks": {
         "neige": {
-          "status": "marque",
-          "max": 3.7,
+          "status": "possible",
+          "max": 1.5,
           "unit": "mm équiv. eau/6h",
-          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 8 zones échantillonnées",
+          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 9 zones échantillonnées",
           "mountain_signal": true,
-          "mountain_max": 2.4,
-          "lowland_sample_count": 31,
-          "highland_sample_count": 8,
+          "mountain_max": 2.9,
+          "lowland_sample_count": 12,
+          "highland_sample_count": 9,
           "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
         },
         "verglas": {
@@ -348,7 +348,7 @@
         "gel": {
           "status": "marque",
           "severity": "severe",
-          "min": -11.58,
+          "min": -15.12,
           "unit": "°C (Tmin 2 m/6 h)",
           "reason": "Minimum sur les 6 h précédentes, points terrestres"
         },
@@ -362,72 +362,72 @@
         },
         "pluie_forte": {
           "status": "absent",
-          "max": 7.1,
+          "max": 2.7,
           "unit": "mm/6h",
           "reason": "Cumul des 6 heures précédant l'échéance"
         }
       },
       "markers": [
         {
-          "lon": 8.25,
-          "lat": 51.0,
-          "value": 3.7,
-          "kind": "neige",
-          "altitude_m": 495,
-          "terrain_context": "hors relief marqué"
-        },
-        {
           "lon": 7.75,
           "lat": 46.0,
-          "value": -11.581396484374977,
-          "kind": "gel"
-        },
-        {
-          "lon": 11.0,
-          "lat": 47.0,
-          "value": -10.331396484374977,
-          "kind": "gel"
-        },
-        {
-          "lon": 8.75,
-          "lat": 42.75,
-          "value": 58.0,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": 3.25,
-          "lat": 43.75,
-          "value": 56.6,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": -5.75,
-          "lat": 53.0,
-          "value": 53.5,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": 12.0,
-          "lat": 44.75,
-          "value": -3.5813964843749773,
-          "kind": "gel"
-        },
-        {
-          "lon": 12.0,
-          "lat": 49.5,
-          "value": -3.3313964843749773,
+          "value": -15.116552734374977,
           "kind": "gel"
         },
         {
           "lon": 0.25,
           "lat": 42.75,
-          "value": -2.8313964843749773,
+          "value": -8.116552734374977,
           "kind": "gel"
         },
         {
-          "lon": -4.25,
-          "lat": 42.0,
-          "value": -2.8313964843749773,
+          "lon": 11.0,
+          "lat": 50.0,
+          "value": 1.5,
+          "kind": "neige",
+          "altitude_m": 347,
+          "terrain_context": "hors relief marqué"
+        },
+        {
+          "lon": 9.75,
+          "lat": 41.5,
+          "value": 58.0,
+          "kind": "vent_fort"
+        },
+        {
+          "lon": 4.0,
+          "lat": 53.0,
+          "value": 54.2,
+          "kind": "vent_fort"
+        },
+        {
+          "lon": -10.0,
+          "lat": 41.0,
+          "value": 50.6,
+          "kind": "vent_fort"
+        },
+        {
+          "lon": 4.5,
+          "lat": 47.0,
+          "value": -4.366552734374977,
+          "kind": "gel"
+        },
+        {
+          "lon": -6.0,
+          "lat": 43.0,
+          "value": -4.116552734374977,
+          "kind": "gel"
+        },
+        {
+          "lon": -2.0,
+          "lat": 48.25,
+          "value": -3.6165527343749773,
+          "kind": "gel"
+        },
+        {
+          "lon": 11.0,
+          "lat": 44.25,
+          "value": -3.3665527343749773,
           "kind": "gel"
         }
       ],
@@ -444,16 +444,16 @@
           "gfs": 0.3
         },
         "bonus_model": "ifs",
-        "normalized_spread": 0.761,
+        "normalized_spread": 0.764,
         "excluded": {},
-        "valid_utc": "2026-12-08T00:00:00+00:00",
+        "valid_utc": "2026-12-08T12:00:00+00:00",
         "runs_utc": {
-          "ifs": "2026-11-28T00:00:00+00:00",
+          "ifs": "2026-11-28T12:00:00+00:00",
           "aifs": "2026-11-28T12:00:00+00:00",
           "gfs": "2026-11-28T12:00:00+00:00"
         },
-        "t850_france": 5.19,
-        "msl_france": 1029.56,
+        "t850_france": 4.89,
+        "msl_france": 1027.35,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -477,19 +477,19 @@
       "id": "j15",
       "step_h": 360,
       "model": "ifs",
-      "run_utc": "2026-11-28T00:00:00+00:00",
-      "valid_utc": "2026-12-13T00:00:00+00:00",
+      "run_utc": "2026-11-28T12:00:00+00:00",
+      "valid_utc": "2026-12-13T12:00:00+00:00",
       "background_path": "forecast-maps/tendance/tendance-risques-fond-j15.png",
       "risks": {
         "neige": {
           "status": "marque",
-          "max": 3.2,
+          "max": 26.4,
           "unit": "mm équiv. eau/6h",
-          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 25 zones échantillonnées",
+          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 33 zones échantillonnées",
           "mountain_signal": true,
-          "mountain_max": 4.9,
-          "lowland_sample_count": 76,
-          "highland_sample_count": 25,
+          "mountain_max": 26.9,
+          "lowland_sample_count": 39,
+          "highland_sample_count": 33,
           "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
         },
         "verglas": {
@@ -501,15 +501,15 @@
           "reason": "Champs spécifiques non disponibles"
         },
         "tempete": {
-          "status": "possible",
-          "max": 59.1,
+          "status": "marque",
+          "max": 128.4,
           "unit": "km/h (rafales max 10 m/6 h)",
           "reason": "Rafales maximales ECMWF IFS des 6 h précédentes, pas une vigilance officielle"
         },
         "gel": {
           "status": "marque",
           "severity": "severe",
-          "min": -20.44,
+          "min": -25.48,
           "unit": "°C (Tmin 2 m/6 h)",
           "reason": "Minimum sur les 6 h précédentes, points terrestres"
         },
@@ -523,79 +523,73 @@
         },
         "pluie_forte": {
           "status": "possible",
-          "max": 16.8,
+          "max": 16.6,
           "unit": "mm/6h",
           "reason": "Cumul des 6 heures précédant l'échéance"
         }
       },
       "markers": [
         {
-          "lon": 10.25,
-          "lat": 46.75,
-          "value": -20.440634155273415,
+          "lon": 11.75,
+          "lat": 44.0,
+          "value": 26.4,
+          "kind": "neige",
+          "altitude_m": 498,
+          "terrain_context": "hors relief marqué"
+        },
+        {
+          "lon": 7.75,
+          "lat": 46.0,
+          "value": -25.482870483398415,
           "kind": "gel"
-        },
-        {
-          "lon": 7.0,
-          "lat": 49.25,
-          "value": 3.2,
-          "kind": "neige",
-          "altitude_m": 221,
-          "terrain_context": "hors relief marqué"
-        },
-        {
-          "lon": 4.5,
-          "lat": 46.75,
-          "value": 3.2,
-          "kind": "neige",
-          "altitude_m": 311,
-          "terrain_context": "hors relief marqué"
-        },
-        {
-          "lon": 5.5,
-          "lat": 53.0,
-          "value": 1.5,
-          "kind": "neige",
-          "altitude_m": -1,
-          "terrain_context": "hors relief marqué"
-        },
-        {
-          "lon": 12.0,
-          "lat": 52.0,
-          "value": 1.2,
-          "kind": "neige",
-          "altitude_m": 78,
-          "terrain_context": "hors relief marqué"
-        },
-        {
-          "lon": 5.75,
-          "lat": 44.5,
-          "value": -5.940649414062477,
-          "kind": "gel"
-        },
-        {
-          "lon": -10.0,
-          "lat": 51.25,
-          "value": 59.1,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": 4.5,
-          "lat": 41.25,
-          "value": 58.6,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": -3.75,
-          "lat": 44.75,
-          "value": 58.6,
-          "kind": "vent_fort"
         },
         {
           "lon": 0.0,
           "lat": 42.75,
-          "value": 58.4,
+          "value": -16.482885742187477,
+          "kind": "gel"
+        },
+        {
+          "lon": 3.0,
+          "lat": 44.5,
+          "value": -13.482885742187477,
+          "kind": "gel"
+        },
+        {
+          "lon": 8.5,
+          "lat": 42.75,
+          "value": 128.4,
           "kind": "vent_fort"
+        },
+        {
+          "lon": 11.25,
+          "lat": 48.75,
+          "value": -11.982885742187477,
+          "kind": "gel"
+        },
+        {
+          "lon": 3.75,
+          "lat": 42.25,
+          "value": 112.6,
+          "kind": "vent_fort"
+        },
+        {
+          "lon": 9.5,
+          "lat": 53.0,
+          "value": -10.232885742187477,
+          "kind": "gel"
+        },
+        {
+          "lon": 5.5,
+          "lat": 49.25,
+          "value": -8.482885742187477,
+          "kind": "gel"
+        },
+        {
+          "lon": 6.5,
+          "lat": 51.5,
+          "value": -7.732885742187477,
+          "kind": "gel"
         }
       ],
       "synoptic_consensus": {
@@ -611,16 +605,16 @@
           "gfs": 0.5
         },
         "bonus_model": "gfs",
-        "normalized_spread": 1.129,
+        "normalized_spread": 1.312,
         "excluded": {},
-        "valid_utc": "2026-12-13T00:00:00+00:00",
+        "valid_utc": "2026-12-13T12:00:00+00:00",
         "runs_utc": {
-          "ifs": "2026-11-28T00:00:00+00:00",
+          "ifs": "2026-11-28T12:00:00+00:00",
           "aifs": "2026-11-28T12:00:00+00:00",
           "gfs": "2026-11-28T12:00:00+00:00"
         },
-        "t850_france": 2.3,
-        "msl_france": 1021.7,
+        "t850_france": 1.3,
+        "msl_france": 1022.52,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -646,8 +640,8 @@
       "id": "j3",
       "step_h": 72,
       "model": "ifs",
-      "run_utc": "2026-11-28T06:00:00+00:00",
-      "valid_utc": "2026-12-01T06:00:00+00:00",
+      "run_utc": "2026-11-28T12:00:00+00:00",
+      "valid_utc": "2026-12-01T12:00:00+00:00",
       "background_path": "forecast-maps/tendance/tendance-risques-fond-france-j3.png",
       "risks": {
         "neige": {
@@ -666,14 +660,14 @@
         },
         "tempete": {
           "status": "possible",
-          "max": 55.5,
+          "max": 57.8,
           "unit": "km/h (rafales max 10 m/6 h)",
           "reason": "Rafales maximales ECMWF IFS des 6 h précédentes, pas une vigilance officielle"
         },
         "gel": {
           "status": "marque",
           "severity": "severe",
-          "min": -12.47,
+          "min": -13.96,
           "unit": "°C (Tmin 2 m/6 h)",
           "reason": "Minimum sur les 6 h précédentes, points terrestres"
         },
@@ -687,52 +681,58 @@
         },
         "pluie_forte": {
           "status": "absent",
-          "max": 2.2,
+          "max": 6.0,
           "unit": "mm/6h",
           "reason": "Cumul des 6 heures précédant l'échéance"
         }
       },
       "markers": [
         {
-          "lon": 7.0,
-          "lat": 44.25,
-          "value": -12.465124511718727,
+          "lon": 6.5,
+          "lat": 45.25,
+          "value": -13.963110351562477,
           "kind": "gel"
         },
         {
           "lon": 0.25,
           "lat": 42.75,
-          "value": -10.015722656249977,
+          "value": -8.963110351562477,
           "kind": "gel"
         },
         {
           "lon": -4.5,
           "lat": 48.25,
-          "value": 55.5,
+          "value": 57.8,
+          "kind": "vent_fort"
+        },
+        {
+          "lon": -1.75,
+          "lat": 49.5,
+          "value": 52.7,
           "kind": "vent_fort"
         },
         {
           "lon": 3.5,
-          "lat": 44.75,
-          "value": -4.515722656249977,
-          "kind": "gel"
-        },
-        {
-          "lon": 6.75,
-          "lat": 46.25,
-          "value": -4.015722656249977,
+          "lat": 45.0,
+          "value": -2.9631103515624773,
           "kind": "gel"
         },
         {
           "lon": 9.0,
           "lat": 42.25,
-          "value": -1.9651245117187273,
+          "value": -1.7131103515624773,
           "kind": "gel"
         },
         {
-          "lon": 4.5,
-          "lat": 48.5,
-          "value": -1.7657226562499773,
+          "lon": 4.25,
+          "lat": 47.25,
+          "value": -1.4631103515624773,
+          "kind": "gel"
+        },
+        {
+          "lon": 4.0,
+          "lat": 50.0,
+          "value": -0.21311035156247726,
           "kind": "gel"
         }
       ],
@@ -749,16 +749,16 @@
           "gfs": 0.2
         },
         "bonus_model": null,
-        "normalized_spread": 0.243,
+        "normalized_spread": 0.261,
         "excluded": {},
-        "valid_utc": "2026-12-01T06:00:00+00:00",
+        "valid_utc": "2026-12-01T12:00:00+00:00",
         "runs_utc": {
-          "ifs": "2026-11-28T06:00:00+00:00",
+          "ifs": "2026-11-28T12:00:00+00:00",
           "aifs": "2026-11-28T12:00:00+00:00",
           "gfs": "2026-11-28T12:00:00+00:00"
         },
-        "t850_france": 4.27,
-        "msl_france": 1026.19,
+        "t850_france": 4.96,
+        "msl_france": 1025.81,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -782,8 +782,8 @@
       "id": "j7",
       "step_h": 168,
       "model": "ifs",
-      "run_utc": "2026-11-28T00:00:00+00:00",
-      "valid_utc": "2026-12-05T00:00:00+00:00",
+      "run_utc": "2026-11-28T12:00:00+00:00",
+      "valid_utc": "2026-12-05T12:00:00+00:00",
       "background_path": "forecast-maps/tendance/tendance-risques-fond-france-j7.png",
       "risks": {
         "neige": {
@@ -801,15 +801,15 @@
           "reason": "Champs spécifiques non disponibles"
         },
         "tempete": {
-          "status": "possible",
-          "max": 54.2,
+          "status": "absent",
+          "max": 45.4,
           "unit": "km/h (rafales max 10 m/6 h)",
           "reason": "Rafales maximales ECMWF IFS des 6 h précédentes, pas une vigilance officielle"
         },
         "gel": {
           "status": "marque",
           "severity": "severe",
-          "min": -17.67,
+          "min": -12.89,
           "unit": "°C (Tmin 2 m/6 h)",
           "reason": "Minimum sur les 6 h précédentes, points terrestres"
         },
@@ -823,76 +823,64 @@
         },
         "pluie_forte": {
           "status": "absent",
-          "max": 2.0,
+          "max": 0.5,
           "unit": "mm/6h",
           "reason": "Cumul des 6 heures précédant l'échéance"
         }
       },
       "markers": [
         {
-          "lon": 7.0,
+          "lon": 6.75,
           "lat": 44.25,
-          "value": -17.671331787109352,
+          "value": -12.885626220703102,
+          "kind": "gel"
+        },
+        {
+          "lon": 0.25,
+          "lat": 42.75,
+          "value": -7.135626220703102,
           "kind": "gel"
         },
         {
           "lon": 6.75,
           "lat": 46.25,
-          "value": -8.671331787109352,
+          "value": -4.635626220703102,
           "kind": "gel"
         },
         {
-          "lon": 0.0,
-          "lat": 42.75,
-          "value": -5.671331787109352,
+          "lon": 4.0,
+          "lat": 50.25,
+          "value": -3.1356262207031023,
+          "kind": "gel"
+        },
+        {
+          "lon": 7.5,
+          "lat": 48.75,
+          "value": -2.3856262207031023,
+          "kind": "gel"
+        },
+        {
+          "lon": 3.75,
+          "lat": 45.25,
+          "value": -2.3856262207031023,
+          "kind": "gel"
+        },
+        {
+          "lon": 1.0,
+          "lat": 49.75,
+          "value": -2.1356262207031023,
+          "kind": "gel"
+        },
+        {
+          "lon": 3.5,
+          "lat": 47.25,
+          "value": -0.8856262207031023,
           "kind": "gel"
         },
         {
           "lon": 9.25,
-          "lat": 41.5,
-          "value": 54.2,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": 3.75,
-          "lat": 44.5,
-          "value": -5.171331787109352,
-          "kind": "gel"
-        },
-        {
-          "lon": 7.25,
-          "lat": 48.5,
-          "value": -2.6713317871093523,
-          "kind": "gel"
-        },
-        {
-          "lon": 4.25,
-          "lat": 47.25,
-          "value": -2.4213317871093523,
-          "kind": "gel"
-        },
-        {
-          "lon": 2.0,
-          "lat": 46.0,
-          "value": -2.1713317871093523,
-          "kind": "gel"
-        },
-        {
-          "lon": 3.75,
-          "lat": 49.5,
-          "value": -1.1713317871093523,
-          "kind": "gel"
-        },
-        {
-          "lon": 0.75,
-          "lat": 48.75,
-          "value": -0.9213317871093523,
-          "kind": "gel"
-        },
-        {
-          "lon": -2.25,
-          "lat": 48.5,
-          "value": -0.42133178710935226,
+          "lat": 42.25,
+          "value": -0.13562622070310226,
           "kind": "gel"
         }
       ],
@@ -909,16 +897,16 @@
           "gfs": 0.2
         },
         "bonus_model": null,
-        "normalized_spread": 0.532,
+        "normalized_spread": 0.527,
         "excluded": {},
-        "valid_utc": "2026-12-05T00:00:00+00:00",
+        "valid_utc": "2026-12-05T12:00:00+00:00",
         "runs_utc": {
-          "ifs": "2026-11-28T00:00:00+00:00",
+          "ifs": "2026-11-28T12:00:00+00:00",
           "aifs": "2026-11-28T12:00:00+00:00",
           "gfs": "2026-11-28T12:00:00+00:00"
         },
-        "t850_france": 2.26,
-        "msl_france": 1035.91,
+        "t850_france": 3.45,
+        "msl_france": 1034.95,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -942,20 +930,15 @@
       "id": "j10",
       "step_h": 240,
       "model": "ifs",
-      "run_utc": "2026-11-28T00:00:00+00:00",
-      "valid_utc": "2026-12-08T00:00:00+00:00",
+      "run_utc": "2026-11-28T12:00:00+00:00",
+      "valid_utc": "2026-12-08T12:00:00+00:00",
       "background_path": "forecast-maps/tendance/tendance-risques-fond-france-j10.png",
       "risks": {
         "neige": {
-          "status": "relief_uniquement",
-          "max": 0,
+          "status": "absent",
+          "max": 0.0,
           "unit": "mm équiv. eau/6h",
-          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 1 zones échantillonnées",
-          "mountain_signal": true,
-          "mountain_max": 1.0,
-          "lowland_sample_count": 0,
-          "highland_sample_count": 1,
-          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
+          "reason": "Pas de neige ≥ 0,5 mm/6h sur le domaine terrestre"
         },
         "verglas": {
           "status": "indisponible",
@@ -967,14 +950,14 @@
         },
         "tempete": {
           "status": "possible",
-          "max": 56.6,
+          "max": 54.6,
           "unit": "km/h (rafales max 10 m/6 h)",
           "reason": "Rafales maximales ECMWF IFS des 6 h précédentes, pas une vigilance officielle"
         },
         "gel": {
           "status": "marque",
-          "severity": "marque",
-          "min": -8.08,
+          "severity": "severe",
+          "min": -11.12,
           "unit": "°C (Tmin 2 m/6 h)",
           "reason": "Minimum sur les 6 h précédentes, points terrestres"
         },
@@ -988,7 +971,7 @@
         },
         "pluie_forte": {
           "status": "absent",
-          "max": 7.1,
+          "max": 0.7,
           "unit": "mm/6h",
           "reason": "Cumul des 6 heures précédant l'échéance"
         }
@@ -997,37 +980,67 @@
         {
           "lon": 7.0,
           "lat": 45.5,
-          "value": -8.081396484374977,
+          "value": -11.116552734374977,
           "kind": "gel"
-        },
-        {
-          "lon": 3.25,
-          "lat": 43.75,
-          "value": 56.6,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": 8.75,
-          "lat": 42.5,
-          "value": 53.9,
-          "kind": "vent_fort"
         },
         {
           "lon": 0.25,
           "lat": 42.75,
-          "value": -2.8313964843749773,
+          "value": -8.116552734374977,
+          "kind": "gel"
+        },
+        {
+          "lon": 8.75,
+          "lat": 42.5,
+          "value": 54.6,
+          "kind": "vent_fort"
+        },
+        {
+          "lon": 4.5,
+          "lat": 47.0,
+          "value": -4.366552734374977,
           "kind": "gel"
         },
         {
           "lon": 5.0,
-          "lat": 49.75,
-          "value": -1.0813964843749773,
+          "lat": 49.0,
+          "value": -3.8665527343749773,
           "kind": "gel"
         },
         {
-          "lon": 7.75,
-          "lat": 48.75,
-          "value": -0.8313964843749773,
+          "lon": 7.25,
+          "lat": 47.75,
+          "value": -3.6165527343749773,
+          "kind": "gel"
+        },
+        {
+          "lon": -2.0,
+          "lat": 48.25,
+          "value": -3.6165527343749773,
+          "kind": "gel"
+        },
+        {
+          "lon": 3.25,
+          "lat": 44.5,
+          "value": -3.1165527343749773,
+          "kind": "gel"
+        },
+        {
+          "lon": 2.25,
+          "lat": 48.25,
+          "value": -2.6165527343749773,
+          "kind": "gel"
+        },
+        {
+          "lon": 1.5,
+          "lat": 46.0,
+          "value": -1.3665527343749773,
+          "kind": "gel"
+        },
+        {
+          "lon": 6.75,
+          "lat": 43.5,
+          "value": -0.11655273437497726,
           "kind": "gel"
         }
       ],
@@ -1044,16 +1057,16 @@
           "gfs": 0.3
         },
         "bonus_model": "ifs",
-        "normalized_spread": 0.761,
+        "normalized_spread": 0.764,
         "excluded": {},
-        "valid_utc": "2026-12-08T00:00:00+00:00",
+        "valid_utc": "2026-12-08T12:00:00+00:00",
         "runs_utc": {
-          "ifs": "2026-11-28T00:00:00+00:00",
+          "ifs": "2026-11-28T12:00:00+00:00",
           "aifs": "2026-11-28T12:00:00+00:00",
           "gfs": "2026-11-28T12:00:00+00:00"
         },
-        "t850_france": 5.19,
-        "msl_france": 1029.56,
+        "t850_france": 4.89,
+        "msl_france": 1027.35,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -1077,19 +1090,19 @@
       "id": "j15",
       "step_h": 360,
       "model": "ifs",
-      "run_utc": "2026-11-28T00:00:00+00:00",
-      "valid_utc": "2026-12-13T00:00:00+00:00",
+      "run_utc": "2026-11-28T12:00:00+00:00",
+      "valid_utc": "2026-12-13T12:00:00+00:00",
       "background_path": "forecast-maps/tendance/tendance-risques-fond-france-j15.png",
       "risks": {
         "neige": {
-          "status": "marque",
-          "max": 3.2,
+          "status": "possible",
+          "max": 1.2,
           "unit": "mm équiv. eau/6h",
-          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 18 zones échantillonnées",
+          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 14 zones échantillonnées",
           "mountain_signal": true,
-          "mountain_max": 4.6,
-          "lowland_sample_count": 33,
-          "highland_sample_count": 18,
+          "mountain_max": 14.4,
+          "lowland_sample_count": 11,
+          "highland_sample_count": 14,
           "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
         },
         "verglas": {
@@ -1101,15 +1114,15 @@
           "reason": "Champs spécifiques non disponibles"
         },
         "tempete": {
-          "status": "possible",
-          "max": 58.4,
+          "status": "marque",
+          "max": 112.6,
           "unit": "km/h (rafales max 10 m/6 h)",
           "reason": "Rafales maximales ECMWF IFS des 6 h précédentes, pas une vigilance officielle"
         },
         "gel": {
           "status": "marque",
           "severity": "severe",
-          "min": -15.94,
+          "min": -23.23,
           "unit": "°C (Tmin 2 m/6 h)",
           "reason": "Minimum sur les 6 h précédentes, points terrestres"
         },
@@ -1123,68 +1136,112 @@
         },
         "pluie_forte": {
           "status": "absent",
-          "max": 8.5,
+          "max": 6.6,
           "unit": "mm/6h",
           "reason": "Cumul des 6 heures précédant l'échéance"
         }
       },
       "markers": [
         {
-          "lon": 6.5,
-          "lat": 49.0,
-          "value": 3.2,
-          "kind": "neige",
-          "altitude_m": 270,
-          "terrain_context": "hors relief marqué"
-        },
-        {
-          "lon": 4.5,
-          "lat": 46.75,
-          "value": 3.2,
-          "kind": "neige",
-          "altitude_m": 311,
-          "terrain_context": "hors relief marqué"
-        },
-        {
-          "lon": 7.0,
-          "lat": 45.5,
-          "value": -15.940649414062477,
+          "lon": 6.75,
+          "lat": 45.25,
+          "value": -23.232870483398415,
           "kind": "gel"
         },
         {
           "lon": 0.0,
           "lat": 42.75,
-          "value": 58.4,
+          "value": -16.482885742187477,
+          "kind": "gel"
+        },
+        {
+          "lon": 3.0,
+          "lat": 44.5,
+          "value": -13.482885742187477,
+          "kind": "gel"
+        },
+        {
+          "lon": 3.0,
+          "lat": 42.5,
+          "value": 112.6,
           "kind": "vent_fort"
         },
         {
-          "lon": 1.75,
+          "lon": 6.75,
+          "lat": 47.25,
+          "value": -10.982885742187477,
+          "kind": "gel"
+        },
+        {
+          "lon": 8.75,
           "lat": 42.5,
-          "value": -4.440649414062477,
+          "value": 91.3,
+          "kind": "vent_fort"
+        },
+        {
+          "lon": 5.0,
+          "lat": 44.5,
+          "value": 86.8,
+          "kind": "vent_fort"
+        },
+        {
+          "lon": 5.5,
+          "lat": 49.25,
+          "value": -8.482885742187477,
           "kind": "gel"
         },
         {
-          "lon": 5.25,
-          "lat": 43.75,
-          "value": -3.4406494140624773,
-          "kind": "gel"
-        },
-        {
-          "lon": 9.0,
-          "lat": 42.25,
-          "value": -3.1906494140624773,
+          "lon": 1.75,
+          "lat": 50.5,
+          "value": -6.482885742187477,
           "kind": "gel"
         },
         {
           "lon": 3.25,
+          "lat": 45.75,
+          "value": 1.2,
+          "kind": "neige",
+          "altitude_m": 401,
+          "terrain_context": "hors relief marqué"
+        },
+        {
+          "lon": 1.0,
+          "lat": 46.5,
+          "value": 1.0,
+          "kind": "neige",
+          "altitude_m": 131,
+          "terrain_context": "hors relief marqué"
+        },
+        {
+          "lon": 4.0,
+          "lat": 47.5,
+          "value": 0.7,
+          "kind": "neige",
+          "altitude_m": 272,
+          "terrain_context": "hors relief marqué"
+        },
+        {
+          "lon": 0.25,
           "lat": 45.0,
-          "value": -1.9406494140624773,
+          "value": -3.4828857421874773,
           "kind": "gel"
         },
         {
-          "lon": 5.0,
-          "lat": 49.75,
-          "value": -0.19064941406247726,
+          "lon": -1.25,
+          "lat": 46.75,
+          "value": -1.2328857421874773,
+          "kind": "gel"
+        },
+        {
+          "lon": 0.25,
+          "lat": 48.75,
+          "value": -0.9828857421874773,
+          "kind": "gel"
+        },
+        {
+          "lon": -3.5,
+          "lat": 48.25,
+          "value": -0.23288574218747726,
           "kind": "gel"
         }
       ],
@@ -1201,16 +1258,16 @@
           "gfs": 0.5
         },
         "bonus_model": "gfs",
-        "normalized_spread": 1.129,
+        "normalized_spread": 1.312,
         "excluded": {},
-        "valid_utc": "2026-12-13T00:00:00+00:00",
+        "valid_utc": "2026-12-13T12:00:00+00:00",
         "runs_utc": {
-          "ifs": "2026-11-28T00:00:00+00:00",
+          "ifs": "2026-11-28T12:00:00+00:00",
           "aifs": "2026-11-28T12:00:00+00:00",
           "gfs": "2026-11-28T12:00:00+00:00"
         },
-        "t850_france": 2.3,
-        "msl_france": 1021.7,
+        "t850_france": 1.3,
+        "msl_france": 1022.52,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
