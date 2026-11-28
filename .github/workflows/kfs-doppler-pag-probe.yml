@@ -1,0 +1,119 @@
+name: KFS - diagnostic radar Doppler PAG
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/kfs-doppler-pag-probe.yml'
+permissions:
+  contents: read
+concurrency:
+  group: kfs-doppler-pag-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install diagnostic dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas
+      - name: Fetch actual PAG station data
+        env:
+          METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_API_KEY }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import gzip, json, os, pathlib, urllib.request, urllib.parse
+          from datetime import datetime, timezone
+          root=pathlib.Path('doppler-probe'); root.mkdir(exist_ok=True)
+          base='https://public-api.meteofrance.fr/public/DPRadar/v1/'
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          opener=urllib.request.build_opener(NoRedirect())
+          def get(url, limit=15000000):
+              u=urllib.parse.urlparse(url)
+              if u.scheme!='https' or u.hostname!='public-api.meteofrance.fr':raise ValueError('Unexpected upstream')
+              req=urllib.request.Request(url,headers={'apikey':os.environ['METEOFRANCE_API_KEY'],'User-Agent':'KFS-Meteo-Doppler-Probe'})
+              with opener.open(req,timeout=40) as r:
+                  b=r.read(limit+1)
+              if len(b)>limit:raise ValueError('Payload limit')
+              return b
+          catalog=json.loads(get(base+'stations/55/observations/PAG',1000000))
+          links=[l for l in catalog.get('links',[]) if l.get('rel','').endswith('/data') and '/produit' in l.get('href','') and l.get('validity_time')]
+          if not links:raise ValueError('No dated PAG product')
+          links.sort(key=lambda l:l['validity_time'],reverse=True)
+          chosen=[]
+          for l in links:
+              url=urllib.parse.urljoin(base,l['href'])
+              params=urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+              sweep=params.get('tour_antenne',['unknown'])[0]
+              if sweep in [c[0] for c in chosen]:continue
+              stamp=datetime.fromisoformat(l['validity_time'].replace('Z','+00:00'))
+              age=(datetime.now(timezone.utc)-stamp).total_seconds()
+              if not -60<=age<=2700:continue
+              chosen.append((sweep,l['validity_time'],url))
+              if len(chosen)>=2:break
+          if not chosen:raise ValueError('No recent PAG product')
+          records=[]
+          for i,(sweep,stamp,url) in enumerate(chosen):
+              payload=get(url)
+              if payload[:2]==b'\x1f\x8b':payload=gzip.decompress(payload)
+              if not payload.startswith(b'BUFR') or len(payload)>15000000:raise ValueError('Invalid BUFR')
+              name=f'pag-{i}.bufr';(root/name).write_bytes(payload)
+              records.append({'station':'55','sweep':sweep,'catalog_time':stamp,'name':name,'bytes':len(payload)})
+          (root/'input.json').write_text(json.dumps(records))
+          print(json.dumps(records,indent=2))
+          PY
+      - name: Decode pinned radar parser and validate geometry
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import contextlib, gzip, io, json, math, os, pathlib, urllib.request
+          import numpy as np
+          import pandas as pd
+          root=pathlib.Path('doppler-probe')
+          decoder='https://raw.githubusercontent.com/theperk08/Meteo_France_Radars/a89383b435b26625909a70a16f7be5b75ce54ba5/'
+          def get(path):
+              with urllib.request.urlopen(decoder+path,timeout=30) as r:return r.read()
+          tables=root/'tables';tables.mkdir()
+          for name in ['bufrtabb_16.csv','bufrtabd_16.csv','localtabb_85_14.csv','localtabd_85_14.csv']:
+              (tables/name).write_bytes(get('tables/'+name))
+          notebook=json.loads(get('MeteoFrance_Bufr_Decoder.ipynb'))
+          reports=[]
+          for inp in json.loads((root/'input.json').read_text()):
+              ns={'os':os,'gzip':gzip,'math':math,'np':np,'pd':pd}
+              for idx in (5,6,7,8,9,10,11):exec(''.join(notebook['cells'][idx]['source']),ns)
+              ns.update(DIR_PATH=str(root),FILE_NAME=inp['name'],DIR_PATH_TABLE=str(tables),FIC_TAB_B='bufrtabb_{master}.csv',FIC_TAB_D='bufrtabd_{master}.csv',FIC_LOCAL_TAB_B='localtabb_{center}_{local}.csv',FIC_LOCAL_TAB_D='localtabd_{center}_{local}.csv',affiche_descriptors=False)
+              with contextlib.redirect_stdout(io.StringIO()):ns['deco_bufr']()
+              msgs=ns.get('datas_messages',[])
+              if len(msgs)!=3:raise ValueError(f'Expected three PAG messages; got {len(msgs)}')
+              def single(m,key):return float(m[key][0])
+              def shape(m):return (int(single(m,'Number of pixels per column')),int(single(m,'Number of pixels per row')))
+              vel=msgs[2];dims=[shape(x) for x in msgs]
+              if dims!=[(720,256),(360,256),(360,256)]:raise ValueError(f'Unexpected polar geometry: {dims}')
+              a=np.asarray(vel['Pixel value (4 bits)'],dtype=float)
+              if a.size!=360*256 or np.any(~np.isfinite(a)) or np.any((a<0)|(a>255)|(a!=np.floor(a))):raise ValueError('Invalid velocity codes')
+              valid=(a>=1)&(a<=240);missing=a==255;clipped=(a==0)|(a==241)
+              if np.any(~(valid|missing|clipped)):raise ValueError('Unexpected velocity code')
+              v=a[valid]*.5-60.0
+              lat=single(vel,'Latitude (high accuracy)');lon=single(vel,'Longitude (high accuracy)')
+              if not (41<=lat<=52 and -6<=lon<=10):raise ValueError('Unexpected location')
+              if single(vel,'Longueur de la porte distance apres integration')!=1000:raise ValueError('Unexpected gate resolution')
+              meta={k:str(val[:3]) for k,val in vel.items() if isinstance(val,list) and ('elev' in k.lower().replace('é','e') or k.lower() in ('year','month','day','hour','minute','second') or 'type' in k.lower())}
+              report={**inp,'geometry':dims,'radar_lat':lat,'radar_lon':lon,'valid_fraction':float(valid.mean()),'missing_fraction':float(missing.mean()),'clipped_fraction':float(clipped.mean()),'velocity_min_mps':float(v.min()) if v.size else None,'velocity_max_mps':float(v.max()) if v.size else None,'metadata':meta,'publication_allowed':False}
+              reports.append(report)
+              print(json.dumps(report,ensure_ascii=False,indent=2))
+          (root/'report.json').write_text(json.dumps({'source':'Météo-France PAG','schema':1,'stage':'decoder_probe_only','validated':False,'reports':reports},ensure_ascii=False,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kfs-pag-diagnostic
+          path: |
+            doppler-probe/input.json
+            doppler-probe/report.json
+          if-no-files-found: warn
+          retention-days: 7
