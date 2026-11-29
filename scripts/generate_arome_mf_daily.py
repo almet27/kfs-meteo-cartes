@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Cartes ARÔME direct Météo-France, paquets SP1 0,025°, via data.gouv.fr.
-Publication atomique uniquement après décodage et validation du cycle complet.
+Publication atomique après validation des échéances contiguës du run récent.
 """
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -56,7 +56,8 @@ def get_catalog():
         except Exception as exc:
             print("KFS_AROME_SLOT_PENDING",run.isoformat(),bounds,str(exc)[:110],flush=True)
         return bounds,None
-    partial=[]
+    # Prefer freshness over maximum range. Require contiguous H+0..H+18
+    # and at least 12 hours of future coverage; never mix different runs.
     for run in recent:
         with ThreadPoolExecutor(max_workers=4) as pool:
             files=dict(pool.map(lambda b:probe(run,b),GROUPS))
@@ -64,13 +65,12 @@ def get_catalog():
         for b in GROUPS:
             if not files.get(b):break
             contiguous[b]=files[b]
-        if len(contiguous)==len(GROUPS):
+        horizon=max((b for a,b in contiguous),default=0)
+        future_hours=(run+timedelta(hours=horizon)-now).total_seconds()/3600
+        print("KFS_AROME_CYCLE_COVERAGE",run.isoformat(),horizon,round(future_hours,1),flush=True)
+        if horizon>=18 and future_hours>=12:
+            print("KFS_AROME_SELECTED_NEWEST",run.isoformat(),horizon,flush=True)
             return run,contiguous
-        if len(contiguous)>=3:partial.append((run,contiguous))
-    if partial:
-        run,files=max(partial,key=lambda x:x[0])
-        print("KFS_AROME_PARTIAL_CYCLE",run.isoformat(),max(b for a,b in files),flush=True)
-        return run,files
     print("KFS_AROME_CATALOG_CYCLES",[(r.isoformat(),sorted(g)) for r,g in cycles.items()],flush=True)
     raise RuntimeError("No recent coherent SP1 cycle available")
 
@@ -224,6 +224,12 @@ def main():
     run,files=get_catalog()
     horizon=max(b for a,b in files)
     old=doc.get("models",{}).get("arome",{})
+    # Never regress to an older cycle after transient upstream errors.
+    if old.get("run_utc"):
+        old_run=datetime.fromisoformat(old["run_utc"].replace("Z","+00:00"))
+        if run<old_run or (run==old_run and old.get("horizon_hours",0)>horizon):
+            print("KFS_AROME_KEEP_PUBLISHED",old_run.isoformat(),old.get("horizon_hours"),flush=True)
+            return
     if (OUT/"hourly-arome-sky.json").exists() and old.get("source")=="Météo-France Open Data" and old.get("run_utc")==run.isoformat() and old.get("horizon_hours",0)>=horizon and os.getenv("KFS_FORCE")!="1" and all((v.get("maps",{}).get("tmin",{}).get("detail",{}).get("weather") or {}).get("count",0)>0 for v in old.get("days",{}).values()) and all(v.get("maps",{}).get(k,{}).get("detail",{}).get("count",0)>0 for v in old.get("days",{}).values() for k in ("gust","precip")):
         print("KFS_AROME_NO_NEW_RUN",run.isoformat());return
     rows={};grid=None
