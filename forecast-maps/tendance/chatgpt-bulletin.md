@@ -74,7 +74,7 @@ Le manifeste ECMWF OpenCharts du 28 novembre référence les anomalies de tempé
 
 ### Semaine 4 : du 21 au 28 décembre
 
-Même cycle ECMWF, période hebdomadaire distincte. Les cartes sont référencées et la licence est confirmée ; leur interprétation visuelle indépendante reste indisponible. Anomalies et probabilités interprétables : non disponible. Aucun scénario de Noël ne peut être déduit de ces métadonnées.
+Même cycle ECMWF, période hebdomadaire distincte. Les cartes sont référencées et la licence est confirmée ; leur interprétation visuelle indépendante reste indisponible. Aucune interprétation chiffrée indépendante confirmée. Aucun scénario de Noël ne peut être déduit de ces métadonnées.
 
 ![ECMWF semaine 4 — anomalie température à 2 m](https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/weekly-week4-t2m.png)
 [Produit officiel](https://charts.ecmwf.int/opencharts-api/v1/products/extended-anomaly-2t/?base_time=2026-11-26T00%3A00%3A00Z&valid_time=2026-12-28T00%3A00%3A00Z&projection=opencharts_eurasia)
@@ -83,6 +83,8 @@ Même cycle ECMWF, période hebdomadaire distincte. Les cartes sont référencé
 [Produit officiel](https://charts.ecmwf.int/opencharts-api/v1/products/extended-anomaly-tp/?base_time=2026-11-26T00%3A00%3A00Z&valid_time=2026-12-28T00%3A00%3A00Z&projection=opencharts_eurasia)
 
 © 2026 ECMWF — [OpenCharts](https://charts.ecmwf.int/), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cartes originales référencées sans modification annoncée ; ECMWF décline toute responsabilité liée à leur utilisation. Analyse KFS indépendante.
+
+Contrôle de diffusion : provenance, périodes et empreintes SHA-256 renseignées dans le manifeste ECMWF validé ; contrôle visuel indépendant non effectué.
 
 ## 6. Divergences et incertitudes
 
@@ -112,6 +114,6 @@ Pour la seconde moitié de décembre, deux trajectoires méritent surveillance :
 
 ### Perspectives hebdomadaires
 
-Du 14 au 21 décembre : signal frais à l'entrée de période dans les sorties déterministes, sans confirmation d'une anomalie sur la semaine entière. Du 21 au 28 décembre puis jusqu'au 10 janvier : tendance régionale non disponible. Les champs européens CFSv2 Weekly et saisonniers n'ont pas été vérifiés pour le cycle actuel ; aucune anomalie thermique ou pluviométrique ne leur est attribuée. Les cartes ECMWF hebdomadaires référencées restent en attente de validation. Confiance faible au-delà de mi-décembre ; aucune prévision de Noël blanc n'est justifiée.
+Du 14 au 21 décembre : signal frais à l'entrée de période dans les sorties déterministes, sans confirmation d'une anomalie sur la semaine entière. Du 21 au 28 décembre puis jusqu'au 10 janvier : tendance régionale non disponible. Les champs européens CFSv2 Weekly et saisonniers n'ont pas été vérifiés pour le cycle actuel ; aucune anomalie thermique ou pluviométrique ne leur est attribuée. Les cartes ECMWF hebdomadaires sont validées par le manifeste automatique ; leur interprétation visuelle indépendante reste indisponible. Confiance faible au-delà de mi-décembre ; aucune prévision de Noël blanc n'est justifiée.
 
 Sources : [NWS, bulletin du 19 novembre](https://www.weather.gov/media/arx/winter/Winter%20Outlook%202026-27%20-%20November%2019%2C%202026.pdf) ; [Observatoire des phénomènes naturels, diagnostics MERRA-2 et GEFS](https://observatory.lelama.digital/en/weather/polar-vortex) ; [Milton Climate, diagnostics GEFS et ECMWF ENS du 29 novembre](https://miltonclimate.com/teleconnections/). Analyse KFS originale, sources secondaires explicitement distinguées des données primaires.
