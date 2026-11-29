@@ -22,7 +22,7 @@ Les champs dédiés de la carte KFS signalent ponctuellement des précipitations
 
 La tendance à retenir pour cette première partie de semaine est donc celle d'une masse d'air relativement douce en altitude, avec une influence anticyclonique déjà présente. L'évolution quotidienne entre les échéances échantillonnées n'est pas confirmée.
 
-![Carte synoptique européenne J+3 : IFS et AIFS](https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-j3.png)
+![Carte synoptique européenne J+3 : synthèse KFS IFS/AIFS/GFS](https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-j3.png)
 
 ## 3. De J+6 à J+10 — du 5 au 9 décembre
 
@@ -36,7 +36,7 @@ Le Nord et l'Est pourraient être sensibles à ce changement si la circulation c
 
 Le renforcement anticyclonique est mieux partagé que l'intensité du refroidissement. La position de l'axe des hautes pressions sera essentielle pour départager ces options.
 
-![Carte synoptique européenne J+7 : IFS et AIFS](https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-j7.png)
+![Carte synoptique européenne J+7 : synthèse KFS IFS/AIFS/GFS](https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-j7.png)
 
 ### Mercredi 9 décembre : trois évolutions concurrentes
 
@@ -48,7 +48,7 @@ GFS maintient quant à lui des pressions plus élevées que ses concurrents et u
 
 Pour le Nord et l'Est, la distinction entre ces scénarios est importante : une influence continentale et une circulation maritime de nord-ouest n'impliquent pas les mêmes conditions d'humidité ni les mêmes profils thermiques. L'Ouest serait particulièrement sensible à un éventuel retour de l'influence atlantique. Le Sud dépendrait de l'extension réelle de l'air frais et des circulations locales. Aucun calendrier de précipitations ni risque neigeux généralisé ne peut être confirmé.
 
-![Carte synoptique européenne J+10 : IFS et AIFS](https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-j10.png)
+![Carte synoptique européenne J+10 : synthèse KFS IFS/AIFS/GFS](https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-j10.png)
 
 ## 4. De J+11 à J+15 — du 10 au 14 décembre
 
@@ -62,11 +62,27 @@ Il ne s'agit ni d'une annonce de vague de froid ni d'une prévision de neige. Le
 
 ### Semaine 3 : du 14 au 21 décembre
 
-Le manifeste ECMWF OpenCharts du 28 novembre référence les anomalies de température à 2 m et de précipitations du cycle du 26 novembre à 00 UTC. Interprétation visuelle indépendante et droits de réutilisation non confirmés : anomalies exploitables pour publication, non disponible.
+Le manifeste ECMWF OpenCharts du 28 novembre référence les anomalies de température à 2 m et de précipitations du cycle du 26 novembre à 00 UTC. Licence confirmée ; interprétation visuelle indépendante non disponible.
+
+![ECMWF semaine 3 — anomalie température à 2 m](https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/weekly-week3-t2m.png)
+[Produit officiel](https://charts.ecmwf.int/opencharts-api/v1/products/extended-anomaly-2t/?base_time=2026-11-26T00%3A00%3A00Z&valid_time=2026-12-21T00%3A00%3A00Z&projection=opencharts_eurasia)
+
+![ECMWF semaine 3 — anomalie précipitations](https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/weekly-week3-precip.png)
+[Produit officiel](https://charts.ecmwf.int/opencharts-api/v1/products/extended-anomaly-tp/?base_time=2026-11-26T00%3A00%3A00Z&valid_time=2026-12-21T00%3A00%3A00Z&projection=opencharts_eurasia)
+
+© 2026 ECMWF — [OpenCharts](https://charts.ecmwf.int/), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cartes originales référencées sans modification annoncée ; ECMWF décline toute responsabilité liée à leur utilisation. Analyse KFS indépendante.
 
 ### Semaine 4 : du 21 au 28 décembre
 
-Même cycle ECMWF, période hebdomadaire distincte. Les cartes sont référencées mais leur validation indépendante reste incomplète. Anomalies et probabilités interprétables : non disponible. Aucun scénario de Noël ne peut être déduit de ces métadonnées.
+Même cycle ECMWF, période hebdomadaire distincte. Les cartes sont référencées et la licence est confirmée ; leur interprétation visuelle indépendante reste indisponible. Anomalies et probabilités interprétables : non disponible. Aucun scénario de Noël ne peut être déduit de ces métadonnées.
+
+![ECMWF semaine 4 — anomalie température à 2 m](https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/weekly-week4-t2m.png)
+[Produit officiel](https://charts.ecmwf.int/opencharts-api/v1/products/extended-anomaly-2t/?base_time=2026-11-26T00%3A00%3A00Z&valid_time=2026-12-28T00%3A00%3A00Z&projection=opencharts_eurasia)
+
+![ECMWF semaine 4 — anomalie précipitations](https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/weekly-week4-precip.png)
+[Produit officiel](https://charts.ecmwf.int/opencharts-api/v1/products/extended-anomaly-tp/?base_time=2026-11-26T00%3A00%3A00Z&valid_time=2026-12-28T00%3A00%3A00Z&projection=opencharts_eurasia)
+
+© 2026 ECMWF — [OpenCharts](https://charts.ecmwf.int/), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cartes originales référencées sans modification annoncée ; ECMWF décline toute responsabilité liée à leur utilisation. Analyse KFS indépendante.
 
 ## 6. Divergences et incertitudes
 
