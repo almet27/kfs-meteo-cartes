@@ -1,0 +1,99 @@
+name: Pilote archives quotidiennes Puzeaux
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/puzeaux-daily-pilot.yml
+permissions:
+  contents: write
+concurrency:
+  group: infoclimat-puzeaux-daily
+  cancel-in-progress: false
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collecte limitée à une station et validation
+        run: |
+          python - <<'PY'
+          import datetime as dt, json, math, pathlib, time, urllib.parse, urllib.request, urllib.error
+          sid = "STATIC0064"
+          today = dt.datetime.now(dt.timezone.utc).date()
+          root = pathlib.Path("climato/infoclimat/daily") / sid
+          meta = json.loads(pathlib.Path("climato/infoclimat/history/STATIC0064.json").read_text())["station"]
+          def get(url, args):
+              req = urllib.request.Request(url+"?"+urllib.parse.urlencode(args), headers={"Accept":"application/json","User-Agent":"KFS-METEO-StatIC-daily-pilot/1.0"})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  raw = r.read(15_000_001)
+              if len(raw)>15_000_000: raise ValueError("Response too large")
+              return json.loads(raw)
+          cat = get("https://www.infoclimat.fr/opendata/stations_xhr.php", {"format":"geojson"})
+          st = next(f["properties"] for f in cat["features"] if str(f["properties"].get("id")) == sid)
+          lic = st.get("license") or {}
+          if lic.get("source")!="infoclimat.fr" or str(lic.get("code")) not in ("0","1"):
+              raise ValueError("Open licence not confirmed")
+          meta["license"] = str(lic["code"])
+          station = {k:meta[k] for k in ("id","name","lat","lon","license")}
+          def valid(v,lo,hi):
+              return isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v) and lo<=v<=hi
+          # First try one month. Respect truncation and do not retry denied/rate-limited requests.
+          ranges = [(dt.date(2026,10,1),dt.date(2026,11,1))]
+          ranges += [(dt.date(y,1,1) if y>2022 else dt.date(2022,6,1), min(dt.date(y+1,1,1),today)) for y in range(2022,2027)]
+          collected = {}
+          for start,end in ranges:
+              if start>=end: continue
+              time.sleep(4)
+              try:
+                  data=get("https://climato.chom.engineering/statIC/journaliere",{"station":sid,"from":str(start),"to":str(end)})
+              except urllib.error.HTTPError as exc:
+                  print("HTTP",exc.code,"for",start,end,flush=True)
+                  if exc.code in (401,403,429): break
+                  continue
+              except Exception as exc:
+                  print(type(exc).__name__,"for",start,end,flush=True)
+                  continue
+              rows=data.get("mesures")
+              if data.get("tronque") or data.get("suite") or not isinstance(rows,list) or "Etalab" not in str(data.get("licence")):
+                  print("Unexpected or truncated response",start,end,"keys",list(data),flush=True)
+                  continue
+              accepted={}
+              for r in rows:
+                  if not isinstance(r,dict) or r.get("ic_id")!=sid: continue
+                  try: day=dt.date.fromisoformat(r["date"])
+                  except (KeyError,TypeError,ValueError): continue
+                  if not start<=day<end or day>=today: continue
+                  n=r.get("n_obs"); rejected=r.get("n_obs_rejetees",0) or 0; qc=r.get("taux_qc_valide")
+                  tn=r.get("tn"); tx=r.get("tx"); tm=r.get("tm")
+                  if tm is None: tm=r.get("tntxm")
+                  if not (valid(n,24,1000000) and int(n)==n and valid(rejected,0,n) and n-rejected>=24 and valid(qc,.99,1) and valid(tn,-50,55) and valid(tx,tn,55)): continue
+                  if not valid(tm,tn,tx): tm=(tn+tx)/2
+                  rr=r.get("rr")
+                  accepted[str(day)]={"date":str(day),"tn":tn,"tx":tx,"tm":tm,"rr":rr if valid(rr,0,2000) else None,"n_obs":int(n),"wind":None,"gust":None,"source":"StatIC via chom.engineering","taux_qc_valide":qc}
+              print(start,end,"returned",len(rows),"accepted",len(accepted),"first",min(accepted,default=None),"last",max(accepted,default=None),flush=True)
+              for day,r in accepted.items(): collected.setdefault(day[:4],{})[day]=r
+          if not collected:
+              print("No valid daily archive. Nothing published.")
+          for year,rows in sorted(collected.items()):
+              path=root/(year+".json")
+              previous=json.loads(path.read_text()) if path.exists() else None
+              if previous and (previous.get("schema")!=1 or previous.get("station",{}).get("id")!=sid or previous.get("timezone")!="UTC"): raise ValueError("Incompatible existing archive")
+              # Do not overwrite manually imported CSV dates. Daily coverage remains explicit.
+              merged={r["date"]:r for r in (previous or {}).get("days",[])}
+              for day,r in rows.items(): merged.setdefault(day,r)
+              if len(merged)==len((previous or {}).get("days",[])): continue
+              out={"schema":1,"station":station,"year":int(year),"timezone":"UTC","source":"Infoclimat / StatIC — archives journalières (API et CSV Open Data le cas échéant)","source_url":meta["source_url"],"method":"Mesures quotidiennes non certifiées; jours absents non extrapolés; provenance et qualité par jour quand disponibles.","days":[merged[k] for k in sorted(merged)]}
+              root.mkdir(parents=True,exist_ok=True)
+              path.write_text(json.dumps(out,ensure_ascii=False,allow_nan=False,separators=(",",":"))+"\n")
+              print("Published candidate",year,len(merged),flush=True)
+          PY
+      - name: Publier uniquement les fichiers journaliers de Puzeaux
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add climato/infoclimat/daily/STATIC0064/
+          if git diff --cached --quiet; then echo "Aucune nouvelle archive"; exit 0; fi
+          git commit -m "Compléter les archives journalières validées de Puzeaux"
+          git pull --rebase origin main
+          git push origin HEAD:main
