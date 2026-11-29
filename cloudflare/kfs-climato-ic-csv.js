@@ -27,7 +27,9 @@ async function kfsWebIcCsvV1(city,year,month,rubrique,base){
  const byLabel=new Map(series.rows.filter(r=>r.days>0).map(r=>[r.label,r]));
  for(const row of base.series.rows){const added=byLabel.get(row.label);if(added&&row.tn==null&&row.tm==null&&row.tx==null&&row.rr==null)Object.assign(row,added);}
  }
- base.fields=[...(base.fields||[]),{name:label,value:cover+" T° min. "+fmt(a.mostCold?.tn," °C")+", max. "+fmt(a.mostHot?.tx," °C")+", pluie observée "+fmt(a.rainSum," mm")+".",inline:false}];
+ base.description=(base.description||"")+"\nComplément CSV : "+days[0].date+" au "+days[days.length-1].date+" · "+days.length+" jours supplémentaires importés (distincts du bilan mensuel).";
+ if(!base.series&&["mensuel","journalier","diagrammes","temperature","pluie","vent"].includes(rubrique)&&ym)base.series=series;
+ base.fields=[...(base.fields||[]),{name:label,value:cover+" T° min. "+fmt(a.mostCold?.tn," °C")+", max. "+fmt(a.mostHot?.tx," °C")+", pluie observée "+fmt(a.rainSum," mm")+", "+a.frost+" jours de gel observés. Non inclus dans les moyennes des mois historiques.",inline:false}];
  base.footer={text:(base.footer?.text||"Infoclimat")+" · Complément CSV Open Data / bilans partiels UTC."};return base;
  }
  const field=(name,v)=>({name,value:v,inline:true});
