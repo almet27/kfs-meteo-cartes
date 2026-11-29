@@ -43,13 +43,15 @@ def fetch_batch(model,points_):
     # Un seul appel batch pour les valeurs + code WMO du jour.
     # Si le modèle ne produit pas weather_code, on conserve les cartes numériques.
     code_available=True
+    snow_available=True
     error=None
     for attempt in range(4):
         qs=urlencode({"latitude":",".join(str(p[0]) for p in points_),
                       "longitude":",".join(str(p[1]) for p in points_),
                       "models":SOURCE[model],
                       "daily":",".join([x[0] for x in FIELDS.values()]+
-                                       (["weather_code"] if code_available else [])),
+                                       (["weather_code"] if code_available else [])+
+                                       (["snowfall_sum"] if snow_available else [])),
                       "forecast_days":7,"timezone":"Europe/Paris"})
         url="https://api.open-meteo.com/v1/forecast?"+qs
         try:
@@ -66,6 +68,10 @@ def fetch_batch(model,points_):
                 code_available=False
                 print("KFS_J5_WMO_UNSUPPORTED",model,flush=True)
                 continue
+            if isinstance(exc,HTTPError) and exc.code==400 and snow_available:
+                snow_available=False
+                print("KFS_J5_SNOW_UNSUPPORTED",model,flush=True)
+                continue
             if isinstance(exc,HTTPError) and exc.code in (400,401,403):raise
             if attempt<3:time.sleep(2+2*min(attempt,2))
     raise RuntimeError("API "+model+" indisponible : "+str(error)[:180])
@@ -75,7 +81,7 @@ def fetch_all(model,coords,window,offline=False):
     for i in range(0,len(coords),18):
         chunk=coords[i:i+18]
         ident={"model":SOURCE[model],"window":window,"coords":chunk,
-               "fields":[x[0] for x in FIELDS.values()]+["weather_code"],"days":7}
+               "fields":[x[0] for x in FIELDS.values()]+["weather_code","snowfall_sum"],"days":7}
         if offline:
             with gzip.open(cache_key("global-daily-v1",ident),"rt",encoding="utf-8") as fp:
                 result=json.load(fp)
@@ -157,12 +163,19 @@ def main():
     except (OSError,ValueError,KeyError):
         all_models={}
     completed=[]
+    snow_dest=dest/'snow-daily.json'
+    try:
+        snow_models=json.loads(snow_dest.read_text())['models']
+    except (OSError,ValueError,KeyError):
+        snow_models={}
+    snow_changed=False
     for model in SOURCE:
         if os.getenv('KFS_DETAIL_BACKFILL_ONLY')=='1':
             old=all_models.get(model,{})
             days=old.get('days',{})
             bydate={v.get('date'):v for v in days.values()}
-            if all(all(bydate.get((date+timedelta(days=n)).isoformat(),{}).get('maps',{}).get(k,{}).get('detail',{}).get('count',0)>0 for k in ('tmin','tmax','gust','precip')) for n in range(6)):
+            snow_days=snow_models.get(model,{}).get('days',{})
+            if all((date+timedelta(days=n)).isoformat() in snow_days for n in range(6)) and all(all(bydate.get((date+timedelta(days=n)).isoformat(),{}).get('maps',{}).get(k,{}).get('detail',{}).get('count',0)>0 for k in ('tmin','tmax','gust','precip')) for n in range(6)):
                 print('KFS_DETAIL_BACKFILL_ALREADY_PRESENT',model,flush=True)
                 continue
         try:
@@ -183,6 +196,25 @@ def main():
                         break
                     except (OSError,ValueError,RuntimeError):continue
                 if records is None:raise RuntimeError("No complete recent cached model")
+            # Independent compact snowfall catalogue; preserve true zeros, reject missing values.
+            snow_days={}
+            for n in range(6):
+                target=(date+timedelta(days=n)).isoformat()
+                samples=[]
+                for (lat,lon),record in zip(coords,records):
+                    daily=record.get('daily',{})
+                    try:
+                        value=daily['snowfall_sum'][daily['time'].index(target)]
+                    except (ValueError,IndexError,KeyError,TypeError):
+                        continue
+                    if record.get('daily_units',{}).get('snowfall_sum')=='cm' and isinstance(value,(int,float)) and not isinstance(value,bool) and math.isfinite(value) and value>=0:
+                        samples.append([lon,lat,round(value,2)])
+                if len(samples)>=len(coords)*.8:
+                    snow_days[target]=samples
+            if snow_days:
+                snow_models[model]={'generated_utc':data_window+':00+00:00','days':snow_days,'coverage_points':len(coords)}
+                snow_changed=True
+                print('KFS_J5_SNOW_OK',model,len(snow_days),flush=True)
             with TemporaryDirectory() as tmp:
                 OUT=Path(tmp)
                 maps={}
@@ -227,6 +259,10 @@ def main():
             "sampling":"0.38° longitude, 0.32° latitude, points terrestres uniquement",
             "not_native_grib":True,"models":all_models}
         (OUT/"latest.json").write_text(json.dumps(doc,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    if snow_changed:
+        tmp=snow_dest.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"schema":1,"unit":"cm","timezone":"Europe/Paris","models":snow_models},separators=(",",":"),allow_nan=False),encoding="utf-8")
+        tmp.replace(snow_dest)
     print("KFS_FRANCE_J5_PUBLISHED",completed,flush=True)
 
 if __name__=="__main__":
