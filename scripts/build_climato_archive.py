@@ -44,7 +44,7 @@ def download(dep,typ,period,ids,years):
                             t=v(row,"TM")
                             if t is None:t=v(row,"TNTXM")
                             tn=v(row,"TN")
-                            data={"temp":t,"rain":v(row,"RR"),"frost":None if tn is None else int(tn<=0),"gust":core.gust_kmh(row) if y==YEAR else None}
+                            wind=v(row,"FFM");data={"temp":t,"rain":v(row,"RR"),"frost":None if tn is None else int(tn<=0),"gust":core.gust_kmh(row) if y==YEAR else None,"tn":tn if y==YEAR else None,"tx":v(row,"TX") if y==YEAR else None,"wind":wind*3.6 if y==YEAR and wind is not None and 0<=wind<=100 else None}
                         else:
                             sun=v(row,"INST");data={"sun":None if sun is None else sun/60,"snow":v(row,"NEIGETOTX")}
                         for k,value in data.items():
@@ -76,7 +76,7 @@ def metric(ag,sid,y,months,key):
     if any(v is None for v in seq):return None
     if key in ("snow","gust"):return max(seq)
     total=sum(seq)
-    return total/sum(calendar.monthrange(y,m)[1] for m in months) if key=="temp" else total
+    return total/sum(calendar.monthrange(y,m)[1] for m in months) if key in ("temp","tn","tx","wind") else total
 
 def snow_station_map(points,bounds,filename,period):
     import matplotlib.pyplot as plt
@@ -109,6 +109,34 @@ def snow_station_map(points,bounds,filename,period):
     fig.text(.5,.015,"Mesures ponctuelles uniquement • pas de zonage estimé ni de validation satellite historique",ha="center",fontsize=9)
     fig.savefig(filename,dpi=150,bbox_inches="tight",pad_inches=.2);plt.close(fig)
 
+def interactive_archive(ag,catalog,valid_sids,tag,months,end):
+    """Same complete observation/reference periods as legacy maps, no imputation."""
+    metrics=["temperature-observee.png","pluie-observee.png","gel-observe.png","rafales-max.png","temperature-anomalie.png","pluie-anomalie.png","gel-anomalie.png","tmin-observee.png","tmax-observee.png","vent-moyen.png","soleil-anomalie.png","neige-sol-max.png"]
+    result=[]
+    for sid in sorted(valid_sids):
+        if sid not in catalog:continue
+        lon,lat,name=catalog[sid][:3]
+        if not (-5.8<=lon<=10.1 and 41<=lat<=51.6):continue
+        obs={k:metric(ag,sid,YEAR,months,k) for k in ("temp","rain","frost","gust","tn","tx","wind","sun","snow")}
+        def anomaly(k,relative=False):
+            if obs[k] is None:return None
+            vals=[metric(ag,sid,y,months,k) for y in range(1991,2021)]
+            vals=[v for v in vals if v is not None]
+            if len(vals)<24:return None
+            normal=statistics.mean(vals)
+            if relative:return 100*(obs[k]/normal-1) if normal>0 else None
+            return obs[k]-normal
+        values=[obs["temp"],obs["rain"],obs["frost"],obs["gust"],anomaly("temp"),anomaly("rain",True),anomaly("frost"),obs["tn"],obs["tx"],obs["wind"],anomaly("sun",True),obs["snow"]]
+        if any(v is not None for v in values):result.append([sid,name,lon,lat,*[round(v,2) if v is not None and math.isfinite(v) else None for v in values]])
+    counts={k:sum(r[4+i] is not None for r in result) for i,k in enumerate(metrics)}
+    if counts["temperature-observee.png"]<400 or counts["pluie-observee.png"]<400:
+        raise ValueError(f"Insufficient coverage {YEAR}-{tag}: {counts}")
+    doc={"schema":1,"month":f"{YEAR}-{tag}","end":end.isoformat(),"generated_at":datetime.now(ZoneInfo("Europe/Paris")).isoformat(),"source":"Météo-France, archives quotidiennes","reference":"1991-2020","metrics":metrics,"counts":counts,"stations":result}
+    out=Path("climato/mf-web-history")/(f"{YEAR}-{tag}.json")
+    out.parent.mkdir(parents=True,exist_ok=True)
+    tmp=out.with_suffix(".tmp");tmp.write_text(json.dumps(doc,ensure_ascii=False,separators=(",",":"),allow_nan=False));tmp.replace(out)
+    logging.info("Interactive %s : %s",doc["month"],counts)
+
 def main():
     if LAST<1:return
     catalog=core.station_catalog()
@@ -116,11 +144,13 @@ def main():
     with ThreadPoolExecutor(max_workers=6) as pool:
         for job in as_completed([pool.submit(dept,d,catalog) for d in DEPS]):
             ag.update(job.result())
-    bounds=core.fetch_json("https://raw.githubusercontent.com/gregoiredavid/france-geojson/master/departements-version-simplifiee.geojson")
+    bounds=None if "--interactive-only" in sys.argv else core.fetch_json("https://raw.githubusercontent.com/gregoiredavid/france-geojson/master/departements-version-simplifiee.geojson")
     valid_sids={k[0] for k in ag if k[1]==YEAR}
     for tag,months in [(f"{m:02d}",[m]) for m in range(1,LAST+1)]+([("annee",list(range(1,13)))] if LAST==12 else []):
         folder=ROOT/tag;folder.mkdir(parents=True,exist_ok=True)
         start=date(YEAR,months[0],1);end=date(YEAR,months[-1],calendar.monthrange(YEAR,months[-1])[1])
+        interactive_archive(ag,catalog,valid_sids,tag,months,end)
+        if "--interactive-only" in sys.argv:continue
         period=f"{start:%d/%m/%Y} – {end:%d/%m/%Y}"
         manifest={"schema":1,"month":f"{YEAR}-{tag}","period":period,"start":start.isoformat(),"generated_at":datetime.now(ZoneInfo("Europe/Paris")).isoformat(),"source":"Météo-France, archives quotidiennes","maps":[]}
         core.OUT=folder
