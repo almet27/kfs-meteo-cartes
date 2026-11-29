@@ -1,0 +1,72 @@
+name: KFS - archives climatologiques interactives
+on:
+  workflow_dispatch:
+    inputs:
+      year:
+        description: Année à générer (2022 à 2026)
+        required: false
+        type: string
+  push:
+    paths:
+      - .github/workflows/climato-interactive-history.yml
+  schedule:
+    - cron: '20 2 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: climato-interactive-history
+  cancel-in-progress: false
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - id: choose
+        env:
+          REQUESTED: ${{ inputs.year }}
+        run: |
+          python - <<'PY'
+          import os,datetime
+          from pathlib import Path
+          year=datetime.date.today().year
+          req=os.environ.get("REQUESTED","")
+          if req:
+              if not req.isdigit() or not 2022<=int(req)<=year:raise SystemExit("Invalid year")
+              selected=int(req)
+          else:
+              selected=next((y for y in [year-1,year,*range(year-2,2021,-1)] if not all(Path(f"climato/mf-web-history/{y}-{m}.json").is_file() for m in ([f"{i:02d}" for i in range(1,datetime.date.today().month)] if y==year else [*[f"{i:02d}" for i in range(1,13)],"annee"]))),0)
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write(f"year={selected}\n")
+          print("Selected year",selected)
+          PY
+      - if: steps.choose.outputs.year != '0'
+        run: pip install matplotlib requests pyproj rasterio
+      - if: steps.choose.outputs.year != '0'
+        env:
+          YEAR: ${{ steps.choose.outputs.year }}
+        run: python scripts/build_climato_archive.py "$YEAR" --interactive-only
+      - if: steps.choose.outputs.year != '0'
+        env:
+          YEAR: ${{ steps.choose.outputs.year }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          backup="$(mktemp -d)"
+          cp climato/mf-web-history/"$YEAR"-*.json "$backup/"
+          for i in 1 2 3 4 5 6; do
+            git fetch origin main
+            git reset --hard origin/main
+            mkdir -p climato/mf-web-history
+            cp "$backup/"*.json climato/mf-web-history/
+            git add climato/mf-web-history
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "Publier cartes climatologiques interactives $YEAR"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 5
+          done
+          exit 1
