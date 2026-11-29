@@ -1,0 +1,31 @@
+name: Diagnostic climatologie L'Aigle
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/laigle-climato-check.yml
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Tester la station et la recherche automatique
+        run: |
+          python - <<'PY'
+          import json, urllib.parse, urllib.request, concurrent.futures
+          def get(url):
+              with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"KFS-archive-check/1.0","Accept":"application/json"}),timeout=65) as r:
+                  return json.load(r)
+          def test(t):
+              y,mode,rub=t
+              q={"code":"61214","annee":y,"mois":"annee","rubrique":rub}
+              if mode=="explicit":q["station"]="61214002"
+              try:
+                  d=get("https://kfs-meteo.fr/api/climato-city?"+urllib.parse.urlencode(q))
+                  print("RESULT",y,mode,rub,json.dumps([{"title":e.get("title"),"description":e.get("description"),"rows":len([x for x in (e.get("series") or {}).get("rows",[]) if x.get("tn") is not None]),"fields":[f for f in e.get("fields",[]) if "couverture" in f.get("name","").lower() or "température moyenne" in f.get("name","").lower()]} for e in d.get("embeds",[])],ensure_ascii=False),d.get("error",""),flush=True)
+              except Exception as e: print("RESULT",y,mode,rub,str(e),flush=True)
+          with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+              list(pool.map(test,[(y,m,"diagrammes") for y in (2023,2024,2025,2026) for m in ("explicit","auto")]+[(2026,"explicit","bilan"),(2026,"auto","bilan")]))
+          PY
