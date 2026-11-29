@@ -64,7 +64,18 @@ function observations(m){
  const testSites=[...sites.values()];
  return {rows:rows.filter(r=>!testSites.some(s=>kfsNowDist(r.lon,r.lat,s.lon,s.lat)<1.5)),actuals,sites:testSites};
 }
+// Keep each available model and pair of models on their own matched samples.
+// Pairwise MAE is only comparable on the exact same station, valid time and lead.
+function scoreModelSample(lead,p,actual,keys){
+ const vals=Object.fromEntries(keys.filter(k=>Number.isFinite(p.models?.[k])).map(k=>[k,p.models[k]]));
+ if(!Number.isFinite(actual))return;
+ const stats=lead.models??={},pairs=lead.pairs??={},names=Object.keys(vals).sort();
+ for(const k of names){const e=vals[k]-actual,v=stats[k]??={n:0,absSum:0,biasSum:0,sqSum:0};v.n++;v.absSum+=Math.abs(e);v.biasSum+=e;v.sqSum+=e*e;}
+ for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++){const a=names[i],b=names[j],v=pairs[a+"|"+b]??={n:0,sums:{[a]:0,[b]:0}};v.n++;v.sums[a]+=Math.abs(vals[a]-actual);v.sums[b]+=Math.abs(vals[b]-actual);}
+}
 function test(){
+ const stats={};scoreModelSample(stats,{models:{arome:5,ifs:7}},6,["arome","ifs","gfs"]);scoreModelSample(stats,{models:{arome:8}},6,["arome","ifs","gfs"]);assert.equal(stats.models.arome.n,2);assert.equal(stats.models.arome.absSum,3);assert.equal(stats.models.arome.biasSum,1);assert.equal(stats.models.arome.sqSum,5);assert.equal(stats.models.ifs.n,1);assert.equal(stats.models.gfs,undefined);assert.deepEqual(stats.pairs["arome|ifs"],{n:1,sums:{arome:1,ifs:1}});
+
  const t=Math.floor(Date.now()/H)*H;
  const docs=["arome","ifs"].map(model=>({model,fetched_utc:new Date().toISOString(),points:[[1,48]],times:[t,t+H,t+2*H,t+3*H].map(x=>new Date(x).toISOString()),rows:[[[10],[10],[10],[10]]]}));
  const rows=[{lon:1,lat:48,t,kind:"temp",v:7,source:"MF",alt:100},{lon:1.04,lat:48,t,kind:"temp",v:7,source:"MF",alt:100}];
@@ -81,9 +92,9 @@ console.log("Fresh model grids:",docs.map(d=>d.model+":"+d.fetched_utc).join(", 
 const obs=observations(manifest);fs.mkdirSync(root,{recursive:true});let state=read(statePath,{schema:1,lastIssue:null,pending:[]}),skill=read(skillPath,{schema:1,method:"KFS v1 · stations Météo-France exclues de la correction · MAE appariée · horizon horaire",months:{}});
 if(state.schema!==1||skill.schema!==1)throw Error("Incompatible archive");
 const comparisonModels=["arome","icon-d2","ifs","gfs"];
-skill.daily??={};skill.comparison_method="MAE quotidienne, stations de contrôle MF, prévisions archivées avant échéance. Comparatif modèles sur échantillon commun aux quatre modèles et aux deux KFS; KFS seul sur toutes ses paires. Journées UTC.";
+skill.daily??={};skill.individual_method="MAE, biais et RMSE par modèle disponible; comparaison deux à deux sur les mêmes stations de contrôle, heures valides et échéances; prévisions archivées avant observation; données absentes exclues.";skill.comparison_method="MAE quotidienne, stations de contrôle MF, prévisions archivées avant échéance. Comparatif modèles sur échantillon commun aux quatre modèles et aux deux KFS; KFS seul sur toutes ses paires. Journées UTC.";
 let scored=0,remaining=[];
-for(const p of state.pending){const a=obs.actuals.get(p.key+"|"+p.kind+"|"+p.valid);if(a&&p.valid<=now&&a.t>=p.issued){const month=new Date(p.valid).toISOString().slice(0,7),b=skill.months[month]??={},f=b[p.kind]??={},v=f[p.lead]??={n:0,rawSum:0,correctedSum:0};v.n++;v.rawSum+=Math.abs(a.v-p.raw);v.correctedSum+=Math.abs(a.v-p.corrected);const day=new Date(p.valid).toISOString().slice(0,10),daily=skill.daily[day]??={},kind=daily[p.kind]??={},lead=kind[p.lead]??={n:0,rawSum:0,correctedSum:0,common:{n:0,sums:{}}};lead.n++;lead.rawSum+=Math.abs(a.v-p.raw);lead.correctedSum+=Math.abs(a.v-p.corrected);if(comparisonModels.every(k=>Number.isFinite(p.models?.[k]))){const c=lead.common;c.n++;for(const [k,val] of Object.entries({kfs_raw:p.raw,kfs_corrected:p.corrected,...p.models}))c.sums[k]=(c.sums[k]||0)+Math.abs(a.v-val);}scored++;}else if(now-p.valid<30*H)remaining.push(p);}
+for(const p of state.pending){const a=obs.actuals.get(p.key+"|"+p.kind+"|"+p.valid);if(a&&p.valid<=now&&a.t>=p.issued){const month=new Date(p.valid).toISOString().slice(0,7),b=skill.months[month]??={},f=b[p.kind]??={},v=f[p.lead]??={n:0,rawSum:0,correctedSum:0};v.n++;v.rawSum+=Math.abs(a.v-p.raw);v.correctedSum+=Math.abs(a.v-p.corrected);const day=new Date(p.valid).toISOString().slice(0,10),daily=skill.daily[day]??={},kind=daily[p.kind]??={},lead=kind[p.lead]??={n:0,rawSum:0,correctedSum:0,common:{n:0,sums:{}}};scoreModelSample(lead,p,a.v,comparisonModels);lead.n++;lead.rawSum+=Math.abs(a.v-p.raw);lead.correctedSum+=Math.abs(a.v-p.corrected);if(comparisonModels.every(k=>Number.isFinite(p.models?.[k]))){const c=lead.common;c.n++;for(const [k,val] of Object.entries({kfs_raw:p.raw,kfs_corrected:p.corrected,...p.models}))c.sums[k]=(c.sums[k]||0)+Math.abs(a.v-val);}scored++;}else if(now-p.valid<30*H)remaining.push(p);}
 state.pending=remaining;
 const issue=Math.floor(now/H)*H;
 if(state.lastIssue!==issue&&docs.length>=2){
