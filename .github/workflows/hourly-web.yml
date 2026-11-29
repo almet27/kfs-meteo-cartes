@@ -24,17 +24,22 @@ jobs:
         with:
           python-version: '3.12'
       - uses: actions/cache/restore@v4
+        id: weathercache
         with:
           path: .kfs-weather-cache
           key: kfs-hourly-web-${{ github.run_id }}
           restore-keys: kfs-hourly-web-
       - name: Build forecast snapshots
         run: python scripts/build_hourly_web.py
+      - name: Prune expired temporary weather cache
+        id: prune
+        if: always() && steps.weathercache.outcome == 'success'
+        run: python -c "import sys; sys.path.insert(0, 'scripts'); from kfs_weather_cache import prune; prune()"
       - uses: actions/cache/save@v4
-        if: always()
+        if: always() && steps.prune.outcome == 'success' && hashFiles('.kfs-weather-cache/**') != '' && steps.weathercache.outputs.cache-matched-key != format('kfs-hourly-web-content-{0}', hashFiles('.kfs-weather-cache/**'))
         with:
           path: .kfs-weather-cache
-          key: kfs-hourly-web-${{ github.run_id }}
+          key: kfs-hourly-web-content-${{ hashFiles('.kfs-weather-cache/**') }}
       - name: Publish available models
         run: |
           git config user.name "KFS METEO Bot"
