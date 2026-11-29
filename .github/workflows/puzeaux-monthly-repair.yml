@@ -1,0 +1,78 @@
+name: Rattrapage mensuel Puzeaux
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/puzeaux-monthly-repair.yml
+permissions:
+  contents: write
+concurrency:
+  group: infoclimat-historical-batch
+  cancel-in-progress: false
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rattrapage ciblé et contrôlé
+        run: |
+          python - <<'PY'
+          import datetime as dt, json, pathlib, time, urllib.parse, urllib.request
+          sid="STATIC0064"
+          directory=pathlib.Path("climato/infoclimat/history")
+          target=directory/(sid+".json")
+          indexpath=directory/"_index.json"
+          def get(url, params):
+              req=urllib.request.Request(url+"?"+urllib.parse.urlencode(params),headers={"Accept":"application/json","User-Agent":"KFS-METEO-Puzeaux-repair/1.0"})
+              with urllib.request.urlopen(req,timeout=25) as response:
+                  raw=response.read(15_000_001)
+              if len(raw)>15_000_000: raise ValueError("Response too large")
+              return json.loads(raw)
+          archive=json.loads(target.read_text())
+          index=json.loads(indexpath.read_text())
+          cat=get("https://www.infoclimat.fr/opendata/stations_xhr.php",{"format":"geojson"})
+          props=next(f["properties"] for f in cat["features"] if str(f["properties"].get("id"))==sid)
+          license=props.get("license") or {}
+          if license.get("source")!="infoclimat.fr" or str(license.get("code")) not in ("0","1"):
+              raise ValueError("Open station licence not confirmed by API catalogue")
+          time.sleep(3)
+          start="2026-08-01"
+          end="2026-11-01"
+          data=get("https://climato.chom.engineering/statIC/mensuelle",{"station":sid,"from":start,"to":end})
+          if data.get("tronque") or data.get("suite") or "Etalab" not in str(data.get("licence")): raise ValueError("Unexpected source response")
+          rows=data.get("mesures")
+          if not isinstance(rows,list): raise ValueError("Missing records")
+          merged={r["mois"]:r for r in archive["months"]}
+          received=set()
+          for row in rows:
+              month=row["mois"]
+              date=dt.date.fromisoformat(month+"-01")
+              if row.get("ic_id")!=sid or not start<=str(date)<end or month in received:
+                  raise ValueError("Unexpected station or month")
+              received.add(month)
+              previous=merged.get(month)
+              if not isinstance(row.get("n_obs"),int) or row["n_obs"]<=0: continue
+              if previous and row["n_obs"]<previous.get("n_obs",0): continue
+              if previous and any(previous.get(k) is not None and row.get(k) is None for k in ("tnm","txm","tmm","rr","tnn","txx")): continue
+              merged[month]=row
+          archive["months"]=[merged[m] for m in sorted(merged)]
+          st=archive["station"]
+          st.update(license=str(license["code"]),usage="open",license_label="CC BY")
+          archive["dataset_licence"]="CC BY (station); "+str(data["licence"])+" (source)"
+          archive["requested_end_exclusive"]=end
+          entry=next(s for s in index["stations"] if s["id"]==sid)
+          entry.update(st,first=min(merged),last=max(merged),months=sorted(merged))
+          for path,obj in ((target,archive),(indexpath,index)):
+              path.write_text(json.dumps(obj,ensure_ascii=False,separators=(",",":"),allow_nan=False)+"\n")
+          print("Returned months:",sorted(received),"archive:",len(merged),"latest:",max(merged))
+          PY
+      - name: Publier uniquement Puzeaux et son index
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add climato/infoclimat/history/STATIC0064.json climato/infoclimat/history/_index.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Actualiser uniquement les bilans de Puzeaux"
+          git pull --rebase origin main
+          git push origin HEAD:main
