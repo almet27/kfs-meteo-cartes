@@ -16,7 +16,7 @@ async function kfsWebIcCsvV1(city,year,month,rubrique,base){
  days.push({date:d.date,tn:d.tn,tx:d.tx,tm:d.tm,rr:val(d.rr,0,2000)?d.rr:null,wind:null,gust:null});
  }
  if(!days.length)return base;days.sort((a,b)=>a.date.localeCompare(b.date));
- const expected=ym?new Date(Date.UTC(year,Number(ym.slice(5)),0)).getUTCDate()):(Date.UTC(year+1,0,1)-Date.UTC(year,0,1))/86400000;
+ const expected=ym?new Date(Date.UTC(year,Number(ym.slice(5)),0)).getUTCDate():(Date.UTC(year+1,0,1)-Date.UTC(year,0,1))/86400000;
  const a=kfsQAggregate(days),series=kfsWebSeries(days,year,ym?Number(ym.slice(5)):0);
  const cover=days.length+"/"+expected+" jours du calendrier · bilan partiel, UTC, sans extrapolation.";
  const label="Complément CSV Infoclimat — "+(ym||year);
