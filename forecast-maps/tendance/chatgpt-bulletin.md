@@ -79,3 +79,23 @@ Les cycles ne sont pas synchronisés : IFS et AIFS coïncident à J+3, mais diff
 Le signal le plus cohérent est le renforcement des hautes pressions autour du 6 décembre, accompagné d'une réorientation du flux moyen vers l'est et d'un rafraîchissement de la basse troposphère. La suite demeure ouverte entre prolongement continental, retour océanique et circulation plus fraîche de nord-ouest. Le Nord et l'Est méritent une attention particulière concernant l'expression éventuelle du refroidissement, tandis que l'Ouest dépendra de la reprise ou non des circulations atlantiques.
 
 Les prochains cycles devront préciser la position des hautes pressions, les profils thermiques de basses couches et la répétition du signal froid à mi-décembre. En l'état, aucune vague de froid ni neige généralisée ne peut être annoncée.
+
+## 8. Étude KFS — Perspectives à 3–6 semaines et dynamique stratosphérique
+
+### Un vortex en reconstruction après une perturbation précoce
+
+Le bulletin hivernal du National Weather Service du 19 novembre confirme un événement de réchauffement stratosphérique soudain le 10 novembre. Cette perturbation exceptionnellement précoce mérite une attention particulière, mais le vortex se reconstitue. Les diagnostics secondaires consultés le 29 novembre, issus de MERRA-2, situent le vent zonal à 60° N et 10 hPa à +26,1 m/s le 26 novembre, pour une normale annoncée de 29,4 m/s. Le flux de chaleur ondulatoire à 100 hPa atteint 18,8 K·m/s, proche de sa référence de 16,9. Ces valeurs ne témoignent pas d'une nouvelle rupture imminente.
+
+Les diagnostics secondaires des ensembles du 29 novembre à 00 UTC indiquent une poursuite du renforcement : vers la mi-décembre, les moyennes GEFS et ECMWF ENS atteindraient respectivement environ 42 et 38 m/s. Aucun des membres recensés dans ces diagnostics ne prévoit de nouvelle inversion à cette échéance. Les champs primaires n'ont pas été contrôlés indépendamment ; ces chiffres restent indicatifs. Les profils complets à 30 et 50 hPa ne sont pas disponibles.
+
+### Interprétation KFS pour la France
+
+La reconstruction du vortex supérieur n'efface pas nécessairement les anomalies déjà installées plus bas. Un effet différé de la perturbation de novembre pourrait encore contribuer à des régimes méridiens en décembre, si un couplage descendant persiste. Toutefois, sa confirmation observationnelle reste insuffisante. Le flux continental prévu autour du 6 décembre dans les trois modèles du bulletin est compatible avec un tel contexte, mais ne démontre pas une causalité stratosphérique.
+
+Pour la seconde moitié de décembre, deux trajectoires méritent surveillance : la persistance de blocages favorisant des incursions fraîches selon leur position, ou une reprise de la circulation océanique si le vortex renforcé se couple à la troposphère. Aucune ne peut être privilégiée sur la seule base du vent à 10 hPa. L'intensité du refroidissement français restera liée à la position des centres d'action et à la provenance réelle des masses d'air.
+
+### Perspectives hebdomadaires
+
+Du 14 au 21 décembre : signal frais à l'entrée de période dans les sorties déterministes, sans confirmation d'une anomalie sur la semaine entière. Du 21 au 28 décembre puis jusqu'au 10 janvier : tendance régionale non disponible. Les champs européens CFSv2 Weekly et saisonniers n'ont pas été vérifiés pour le cycle actuel ; aucune anomalie thermique ou pluviométrique ne leur est attribuée. Les cartes ECMWF hebdomadaires référencées restent en attente de validation. Confiance faible au-delà de mi-décembre ; aucune prévision de Noël blanc n'est justifiée.
+
+Sources : [NWS, bulletin du 19 novembre](https://www.weather.gov/media/arx/winter/Winter%20Outlook%202026-27%20-%20November%2019%2C%202026.pdf) ; [Observatoire des phénomènes naturels, diagnostics MERRA-2 et GEFS](https://observatory.lelama.digital/en/weather/polar-vortex) ; [Milton Climate, diagnostics GEFS et ECMWF ENS du 29 novembre](https://miltonclimate.com/teleconnections/). Analyse KFS originale, sources secondaires explicitement distinguées des données primaires.
