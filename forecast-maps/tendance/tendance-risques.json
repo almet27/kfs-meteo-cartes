@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_utc": "2026-11-29T13:15:15.493244+00:00",
+  "generated_utc": "2026-11-29T16:32:27.814905+00:00",
   "atlas_generated_utc": "2026-11-29T12:29:07.968688+00:00",
   "reference": "ECMWF Open Data, Copernicus DEM GLO-90 via Open-Meteo — champs géoréférencés",
   "stages": [
@@ -129,16 +129,16 @@
           "gfs": 0.2
         },
         "bonus_model": null,
-        "normalized_spread": 0.239,
+        "normalized_spread": 0.231,
         "excluded": {},
         "valid_utc": "2026-12-02T06:00:00+00:00",
         "runs_utc": {
           "ifs": "2026-11-29T06:00:00+00:00",
           "aifs": "2026-11-29T06:00:00+00:00",
-          "gfs": "2026-11-29T06:00:00+00:00"
+          "gfs": "2026-11-29T12:00:00+00:00"
         },
-        "t850_france": 5.49,
-        "msl_france": 1026.45,
+        "t850_france": 5.62,
+        "msl_france": 1026.7,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -288,16 +288,16 @@
           "gfs": 0.2
         },
         "bonus_model": null,
-        "normalized_spread": 0.549,
+        "normalized_spread": 0.545,
         "excluded": {},
         "valid_utc": "2026-12-06T00:00:00+00:00",
         "runs_utc": {
           "ifs": "2026-11-29T00:00:00+00:00",
           "aifs": "2026-11-29T06:00:00+00:00",
-          "gfs": "2026-11-29T06:00:00+00:00"
+          "gfs": "2026-11-29T12:00:00+00:00"
         },
-        "t850_france": 2.37,
-        "msl_france": 1033.41,
+        "t850_france": 3.04,
+        "msl_france": 1033.87,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -741,16 +741,16 @@
           "gfs": 0.2
         },
         "bonus_model": null,
-        "normalized_spread": 0.239,
+        "normalized_spread": 0.231,
         "excluded": {},
         "valid_utc": "2026-12-02T06:00:00+00:00",
         "runs_utc": {
           "ifs": "2026-11-29T06:00:00+00:00",
           "aifs": "2026-11-29T06:00:00+00:00",
-          "gfs": "2026-11-29T06:00:00+00:00"
+          "gfs": "2026-11-29T12:00:00+00:00"
         },
-        "t850_france": 5.49,
-        "msl_france": 1026.45,
+        "t850_france": 5.62,
+        "msl_france": 1026.7,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -888,16 +888,16 @@
           "gfs": 0.2
         },
         "bonus_model": null,
-        "normalized_spread": 0.549,
+        "normalized_spread": 0.545,
         "excluded": {},
         "valid_utc": "2026-12-06T00:00:00+00:00",
         "runs_utc": {
           "ifs": "2026-11-29T00:00:00+00:00",
           "aifs": "2026-11-29T06:00:00+00:00",
-          "gfs": "2026-11-29T06:00:00+00:00"
+          "gfs": "2026-11-29T12:00:00+00:00"
         },
-        "t850_france": 2.37,
-        "msl_france": 1033.41,
+        "t850_france": 3.04,
+        "msl_france": 1033.87,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -1080,15 +1080,8 @@
       "background_path": "forecast-maps/tendance/tendance-risques-fond-france-j15.png",
       "risks": {
         "neige": {
-          "status": "marque",
-          "max": 2.2,
-          "unit": "mm équiv. eau/6h",
-          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 35 zones échantillonnées",
-          "mountain_signal": true,
-          "mountain_max": 9.5,
-          "lowland_sample_count": 16,
-          "highland_sample_count": 35,
-          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
+          "status": "indisponible",
+          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
         },
         "verglas": {
           "status": "indisponible",
@@ -1140,48 +1133,16 @@
           "kind": "gel"
         },
         {
-          "lon": 7.5,
-          "lat": 47.75,
-          "value": 2.2,
-          "kind": "neige",
-          "altitude_m": 230,
-          "terrain_context": "hors relief marqué"
-        },
-        {
           "lon": 9.0,
           "lat": 42.25,
           "value": 86.1,
           "kind": "vent_fort"
         },
         {
-          "lon": 2.75,
-          "lat": 43.5,
-          "value": 1.2,
-          "kind": "neige",
-          "altitude_m": 421,
-          "terrain_context": "hors relief marqué"
-        },
-        {
-          "lon": 1.25,
-          "lat": 49.75,
-          "value": 1.2,
-          "kind": "neige",
-          "altitude_m": 185,
-          "terrain_context": "hors relief marqué"
-        },
-        {
           "lon": 5.0,
           "lat": 49.75,
           "value": -5.030310058593727,
           "kind": "gel"
-        },
-        {
-          "lon": 5.0,
-          "lat": 47.75,
-          "value": 1.0,
-          "kind": "neige",
-          "altitude_m": 447,
-          "terrain_context": "hors relief marqué"
         },
         {
           "lon": 6.75,
@@ -1196,12 +1157,22 @@
           "kind": "gel"
         },
         {
-          "lon": 5.0,
-          "lat": 45.25,
-          "value": 0.7,
-          "kind": "neige",
-          "altitude_m": 305,
-          "terrain_context": "hors relief marqué"
+          "lon": 4.0,
+          "lat": 44.75,
+          "value": -1.2803100585937273,
+          "kind": "gel"
+        },
+        {
+          "lon": 3.75,
+          "lat": 48.0,
+          "value": -1.2803100585937273,
+          "kind": "gel"
+        },
+        {
+          "lon": 2.0,
+          "lat": 49.5,
+          "value": -1.2803100585937273,
+          "kind": "gel"
         }
       ],
       "synoptic_consensus": {
