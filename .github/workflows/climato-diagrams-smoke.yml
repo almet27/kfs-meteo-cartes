@@ -1,0 +1,42 @@
+name: Vérification diagrammes climatologie
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/climato-diagrams-smoke.yml
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Vérification API publique (lecture seule)
+        run: |
+          python - <<'PY'
+          import json, urllib.request, urllib.parse, concurrent.futures
+          tests=[("Puzeaux juillet 2025","80647","2025","7","ic_station","STATIC0064",31),("Puzeaux novembre 2026","80647","2026","11","ic_station","STATIC0064",20),("Puzeaux année 2026","80647","2026","annee","ic_station","STATIC0064",11),("Bernay année 2026","27056","2026","annee","station","27056003",11)]
+          def test(t):
+              label,code,year,month,key,sid,minimum=t
+              q=urllib.parse.urlencode({"code":code,"annee":year,"mois":month,"rubrique":"diagrammes",key:sid})
+              url="https://kfs-meteo.fr/api/climato-city?"+q
+              try:
+                  req=urllib.request.Request(url,headers={"Accept":"application/json","User-Agent":"KFS-climato-validation/1.0"})
+                  with urllib.request.urlopen(req,timeout=40) as r:
+                      d=json.load(r)
+                  summaries=[]
+                  ok=False
+                  for e in d.get("embeds",[]):
+                      s=e.get("series") or {};rows=s.get("rows") or []
+                      count=sum(isinstance(r.get("tn"),(float,int)) and isinstance(r.get("tx"),(float,int)) for r in rows)
+                      rain=sum(isinstance(r.get("rr"),(float,int)) for r in rows)
+                      summaries.append((e.get("title"),e.get("description"),s.get("kind"),count,rain))
+                      if sid in str(e.get("description")) and s.get("kind")==("monthly" if month=="annee" else "daily") and count>=minimum and rain>=minimum: ok=True
+                  print(label, "PASS" if ok else "FAIL",json.dumps(summaries,ensure_ascii=False),d.get("error",""),flush=True)
+                  return ok
+              except Exception as exc:
+                  print(label,"FAIL",str(exc),flush=True);return False
+          with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+              results=list(pool.map(test,tests))
+          if not all(results): raise SystemExit(1)
+          PY
