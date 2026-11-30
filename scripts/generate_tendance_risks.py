@@ -521,7 +521,23 @@ def synoptic_consensus(fields, step, run):
         v=np.array(original[2],copy=True,dtype=float)
         v[np.ix_(iy,ix)]=chosen[name]
         result[name]=(original[0],original[1],v,original[3],original[4])
-    return result,{"method":method,"models":list(active),"weights":weights,
+    # Preserve the actual issued fields at fixed grid nodes for out-of-sample verification.
+    # Snap to the reference grid, and store exact coordinates (no land downscaling).
+    sites = [(48.3904,-4.4861),(50.6292,3.0573),(48.8566,2.3522),
+             (48.5734,7.7521),(47.2184,-1.5536),(47.3220,5.0415),
+             (45.7772,3.0870),(45.7640,4.8357),(44.8378,-0.5792),
+             (43.6047,1.4442),(43.2965,5.3698),(41.9192,8.7386),
+             (63,-42),(65,-20),(38,-28),(52,-26),(62,16),(61,34),(55,-5),(42,-10)]
+    samples=[]
+    for slat,slon in sites:
+        i=int(np.argmin(abs(target_lat-slat))); j=int(np.argmin(abs(target_lon-slon)))
+        sample={"lat":float(target_lat[i]),"lon":float(target_lon[j]),"fields":{}}
+        for key,grid in {**active,"kfs":chosen}.items():
+            sample["fields"][key]={"pressure_msl":round(float(grid["msl"][i,j])/100,4),
+                                   "temperature_850hpa":round(float(grid["t850"][i,j])-273.15,4),
+                                   "geopotential_height_500hpa":round(float(grid["gh"][i,j]),4)}
+        samples.append(sample)
+    return result,{"method":method,"verification_samples":samples,"models":list(active),"weights":weights,
                    "bonus_model":bonus,"normalized_spread":round(spread,3),
                    "excluded":excluded,"valid_utc":valid.isoformat(),
                    "runs_utc":{"aifs" if k=="aifs-single" else k:v for k,v in used_runs.items()},
