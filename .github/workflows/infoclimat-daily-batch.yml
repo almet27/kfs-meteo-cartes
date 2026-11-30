@@ -107,6 +107,28 @@ jobs:
                   if sid=="STATIC0064" and year<=2026 and (root/sid/(str(year)+".json")).exists():
                       completed.setdefault(key,{"status":"pilot","days":len(json.loads((root/sid/(str(year)+".json")).read_text())["days"])})
                   if key not in completed:tasks.append((sid,year,start,end))
+          # Revisit already imported current-year series, without starving historical backfill.
+          refresh_checked=state.setdefault("refresh_checked_utc",{})
+          refresh=[]
+          for sid in sorted(stations,key=priority):
+              key=sid+"/"+str(today.year)
+              if key not in completed:continue
+              try:
+                  if now-dt.datetime.fromisoformat(refresh_checked[key])<dt.timedelta(days=1):continue
+              except (KeyError,ValueError,TypeError):pass
+              first,_=stations[sid]
+              target=root/sid/(str(today.year)+".json")
+              previous=json.loads(target.read_text()) if target.exists() else {}
+              # Recheck missing recent dates without discarding earlier records.
+              start=max(first,dt.date(today.year,1,1))
+              if previous.get("days"):
+                  last=dt.date.fromisoformat(max(r["date"] for r in previous["days"]))
+                  start=max(start,min(last,today-dt.timedelta(days=7)))
+              if start<today:refresh.append((sid,today.year,start,today))
+          refresh.sort(key=lambda t:(refresh_checked.get(t[0]+"/"+str(t[1]),""),priority(t[0])))
+          nr=min(12,len(refresh)) if tasks else min(24,len(refresh))
+          batch=refresh[:nr]+tasks[:24-nr]
+          if len(batch)<24:batch+=refresh[nr:nr+24-len(batch)]
           state["eligible_stations"]=len(stations)
           state["initial_pending"]=len(tasks)
           print("Eligible stations",len(stations),"pending station-years",len(tasks),flush=True)
@@ -114,7 +136,7 @@ jobs:
               return isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v) and lo<=v<=hi
           attempted=0
           added_total=0
-          for sid,year,start,end in tasks[:24]:
+          for sid,year,start,end in batch:
               attempted+=1
               try:
                   time.sleep(4)
@@ -144,11 +166,13 @@ jobs:
                       save(target,{"schema":1,"station":stations[sid][1],"year":year,"timezone":"UTC","source":"Infoclimat / StatIC — archives journalières (API et CSV Open Data le cas échéant)","source_url":"https://www.infoclimat.fr/stations/metadonnees.php?id="+sid,"method":"Mesures quotidiennes non certifiées; jours absents non extrapolés; provenance et qualité par jour quand disponibles.","days":[merged[k] for k in sorted(merged)]})
                   added_total+=len(merged)-before
                   completed[sid+"/"+str(year)]={"status":"ok" if merged else "no_valid_days","days":len(merged),"returned":len(rows),"accepted":len(accepted),"from":str(start),"to_exclusive":str(end)}
+                  if year==today.year:refresh_checked[sid+"/"+str(year)]=now.isoformat()
                   print(sid,year,"returned",len(rows),"accepted",len(accepted),"added",len(merged)-before,flush=True)
               except Exception as exc:
                   source_error(exc)
                   break
           state["pending"]=sum(sid+"/"+str(y) not in completed for sid,y,_,_ in tasks)
+          state["refresh_pending"]=sum(refresh_checked.get(sid+"/"+str(y))!=now.isoformat() for sid,y,_,_ in refresh)
           state["last_batch"]={"attempted":attempted,"added_days":added_total}
           state["updated_utc"]=now.isoformat()
           save(statepath,state)
