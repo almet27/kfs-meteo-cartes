@@ -274,6 +274,8 @@ def metropolitan_outline():
 
 
 def render(id,run,fields,marks,risks,france=False):
+    # Europe: synoptic fields only; keep hazard diagnostics but draw pictograms only on France.
+    marks = marks if france else []
     # The padded source domain covers the curved edges of the conformal map.
     # It does not change the geographic mask used for risk statistics.
     geography=(-25,30,32,62) if france else (-100,100,15,89)
