@@ -1,0 +1,41 @@
+name: KFS - verification quotidienne tendance
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/verify_tendance_issued.py'
+      - '.github/workflows/kfs-tendance-verification.yml'
+  schedule:
+    - cron: '10 6 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: kfs-tendance-verification
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify syntax and calculate paired scores
+        run: |
+          python -m py_compile scripts/verify_tendance_issued.py
+          python scripts/verify_tendance_issued.py
+      - name: Publish verified statistics
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/tendance-verification/scores.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Update KFS issued tendency verification'
+          for n in 1 2 3 4 5; do
+            if git push origin HEAD:main; then exit 0; fi
+            git fetch origin main
+            git rebase origin/main || { git rebase --abort; exit 1; }
+            sleep 3
+          done
+          exit 1
