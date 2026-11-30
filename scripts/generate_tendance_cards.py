@@ -458,15 +458,16 @@ def write_premium_stage(stage, meta, data, now, risk_document, france=False):
     for i,(key,kind,label,normal,severe) in enumerate(entries):
         x=405+i*127
         if i:d.line((x,751,x,899),fill="#D5D9DF",width=1)
-        icon=Image.fromarray(premium_pictogram(kind).get_data()).convert("RGBA")
-        icon.thumbnail((57,57),Image.Resampling.LANCZOS)
-        canvas.alpha_composite(icon,(x+63-icon.width//2,746))
+        if france:
+            icon=Image.fromarray(premium_pictogram(kind).get_data()).convert("RGBA")
+            icon.thumbnail((57,57),Image.Resampling.LANCZOS)
+            canvas.alpha_composite(icon,(x+63-icon.width//2,746))
         def centred(text,y,size,col,bold=False):
             tw=d.textlength(text,font=font(size,bold))
             txt(d,(x+63-tw/2,y),text,size,col,bold)
-        centred(label,807,14,ink,True)
-        centred(normal,829,14,muted)
-        centred(severe,850,14,"#B7273C",True)
+        centred(label,807 if france else 770,14,ink,True)
+        centred(normal,829 if france else 798,14,muted)
+        centred(severe,850 if france else 825,14,"#B7273C",True)
         risk=hazards["risks"][key]
         state=risk.get("status","indisponible")
         pretty={"absent":"Pas de signal","possible":"Possible","marque":"Marqué",
@@ -567,7 +568,7 @@ def write_premium_stage(stage, meta, data, now, risk_document, france=False):
        "t850_shading":hazards.get("t850_shading",{}),
        "style":"kfs-editorial-lambert-consensus-v14","summary":consensus["summary"],"analysis":consensus,
        "synoptic_consensus":synoptic,
-       "note":"Projection Lambert ; champs synoptiques KFS selon grilles disponibles à validité identique. Risques et pictogrammes IFS ; ! rouge = seuil KFS non officiel."}
+       "note":"Projection Lambert ; champs synoptiques KFS selon grilles disponibles à validité identique. Risques IFS ; pictogrammes et ! rouge uniquement sur les cartes France."}
 
 def main():
     now=datetime.now(timezone.utc)
