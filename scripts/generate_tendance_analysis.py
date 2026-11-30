@@ -89,7 +89,7 @@ def acquisition():
                        "u850":"eastward wind component at 850 hPa (m/s)",
                        "v850":"northward wind component at 850 hPa (m/s)"}}
     for model in MODELS:
-        client=Client(source="ecmwf",model=model,resol="0p25")
+        client=Client(source="ecmwf",model=model,resol="0p25",maximum_retries=2,retry_after=5)
         data["models"][model]={}
         for step in STEPS:
             key=str(step)

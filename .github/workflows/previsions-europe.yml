@@ -11,7 +11,7 @@ permissions:
   contents: write
 concurrency:
   group: europe-forecast-maps
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 jobs:
   cartes:
     runs-on: ubuntu-latest
@@ -27,7 +27,11 @@ jobs:
           sudo apt-get install -y libeccodes-dev
           pip install ecmwf-opendata cfgrib eccodes xarray numpy matplotlib cartopy
       - name: Générer les cartes Europe
-        run: python scripts/generate_europe_forecasts.py
+        env:
+          KFS_RETRY_MISSING_PHASE: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+        run: |
+          python -m py_compile scripts/generate_europe_forecasts.py
+          python scripts/generate_europe_forecasts.py
       - name: Publier les cartes
         run: |
           git config user.name 'github-actions[bot]'

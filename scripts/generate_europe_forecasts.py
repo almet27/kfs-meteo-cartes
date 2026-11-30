@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import signal
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import matplotlib
@@ -20,6 +21,13 @@ import cartopy.crs as ccrs
 import cartopy.feature as cf
 import xarray as xr
 from ecmwf.opendata import Client
+
+# Hard deadline for optional phase retrieval, independent of HTTP retry delays.
+class PhaseDeadline(BaseException):
+    pass
+
+def phase_timeout(signum, frame):
+    raise PhaseDeadline("Budget de récupération sf dépassé (25 s)")
 
 OUT = Path("forecast-maps/europe")
 OUT.mkdir(parents=True, exist_ok=True)
@@ -114,7 +122,7 @@ def render_precip(x,y,data,model,title,step,run_utc,kind,filename):
     save_map(fig,model,step,filename)
 
 for model, title in MODELS.items():
-    client=Client(source="ecmwf",model=model,resol="0p25")
+    client=Client(source="ecmwf",model=model,resol="0p25",maximum_retries=2,retry_after=5)
     result["maps"].setdefault(model,{})
     result["runs_utc"].setdefault(model,{})
     for step in STEPS:
@@ -128,7 +136,8 @@ for model, title in MODELS.items():
             continue
         old_cycle=when(result["runs_utc"][model].get(str(step)))
         missing_phase=bool(result["unavailable_fields"].get(model,{}).get(str(step)))
-        if cycle<old_cycle or (cycle==old_cycle and not missing_phase):
+        retry_phase=os.getenv("KFS_RETRY_MISSING_PHASE","0")=="1"
+        if cycle<old_cycle or (cycle==old_cycle and not (missing_phase and retry_phase)):
             continue
         NEW={}
         print("EUROPE ECMWF NEW CYCLE",model,step,run_label(cycle),flush=True)
@@ -275,24 +284,31 @@ for model, title in MODELS.items():
             x,y,total,tp_units,run_now=checked_pair(wet_now,wet_prev,"tp")
             render_precip(x,y,total,model,title,step,run_now,"total","precip6h")
             snow_errors=[]
-            for source in ("ecmwf","aws","azure"):
+            # Optional phase: one source only, bounded by a hard deadline.
+            # The next model cycle retries naturally; manual runs can recover the same cycle.
+            previous_handler=signal.signal(signal.SIGALRM,phase_timeout)
+            try:
+                signal.alarm(25)
+                for h,target in ((step,snow_now),(step-6,snow_prev)):
+                    target.unlink(missing_ok=True)
+                    retrieve(stream="oper",type="fc",step=h,param="sf",target=str(target))
+                sx,sy,snow,sf_units,srun=checked_pair(snow_now,snow_prev,"sf")
+                if not (np.array_equal(x,sx) and np.array_equal(y,sy)):
+                    raise ValueError("Grilles tp/sf différentes")
+            except (Exception,PhaseDeadline) as exc:
+                snow_errors.append(str(exc)[:150])
+            finally:
+                signal.alarm(0)
+                signal.signal(signal.SIGALRM,previous_handler)
+            if not snow_errors:
                 try:
-                    sc=client if source=="ecmwf" else Client(source=source,model=model,resol="0p25")
-                    for h,target in ((step,snow_now),(step-6,snow_prev)):
-                        target.unlink(missing_ok=True)
-                        sc.retrieve(date=cycle.strftime("%Y-%m-%d"),time=cycle.hour,
-                                    stream="oper",type="fc",step=h,param="sf",target=str(target))
-                    sx,sy,snow,sf_units,srun=checked_pair(snow_now,snow_prev,"sf")
-                    if not (np.array_equal(x,sx) and np.array_equal(y,sy)):
-                        raise ValueError("Grilles tp/sf différentes")
                     neige=np.minimum(total,snow)
                     pluie=np.maximum(0,total-neige)
                     render_precip(x,y,pluie,model,title,step,run_now,"rain","rain6h")
                     render_precip(x,y,neige,model,title,step,run_now,"snow","snow6h")
                     result.setdefault("precip_units",{}).setdefault(model,{})[str(step)]={"tp":tp_units,"sf":sf_units}
-                    break
                 except Exception as exc:
-                    snow_errors.append(source+": "+str(exc)[:120])
+                    snow_errors.append(str(exc)[:150])
             if not {"rain6h","snow6h"}.issubset(NEW):
                 for f in ("rain6h","snow6h"):
                     if f in NEW:

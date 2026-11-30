@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import math
 import time
+import signal
 from urllib.parse import urlencode
 from urllib.request import urlopen
 from pathlib import Path
@@ -16,6 +17,13 @@ from datetime import datetime, timezone, timedelta
 import numpy as np
 import xarray as xr
 from ecmwf.opendata import Client
+
+# Hard deadline for optional phase retrieval, independent of HTTP retry delays.
+class PhaseDeadline(BaseException):
+    pass
+
+def phase_timeout(signum, frame):
+    raise PhaseDeadline("Budget de récupération sf dépassé (25 s)")
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -478,7 +486,7 @@ def synoptic_consensus(fields, step, run):
                     raise ValueError("Cycle trop éloigné")
                 got={}
                 if key=="aifs-single":
-                    client=Client(source="ecmwf",model=key,resol="0p25")
+                    client=Client(source="ecmwf",model=key,resol="0p25",maximum_retries=2,retry_after=5)
                     for name,param,var,level in (("msl","msl","msl",None),("gh","gh","gh",500),("t850","t","t",850)):
                         g=single(client,key,lead,issue,param,var,level)
                         if when(g[3])!=issue:raise ValueError("Cycle ECMWF incorrect")
@@ -551,7 +559,7 @@ def calculate(id,step,model,atlas,now):
     run=when(recorded)
     if run>now+timedelta(hours=1) or now-run>timedelta(hours=48):
         raise RuntimeError("Run de carte trop ancien")
-    client=Client(source="ecmwf",model=model,resol="0p25")
+    client=Client(source="ecmwf",model=model,resol="0p25",maximum_retries=2,retry_after=5)
     # Fully aligned synoptic data, maximum 10m gusts and six-hour precipitation.
     f={}
     for key,param,var,lev in (("gh","gh","gh",500),("msl","msl","msl",None),
@@ -586,18 +594,24 @@ def calculate(id,step,model,atlas,now):
     if not np.isfinite(total).all():raise RuntimeError("Cumul total non fini")
     rain=snow=None
     snow_errors=[]
-    for source in ("ecmwf","aws","azure"):
+    phase_missing=set(atlas.get("unavailable_fields",{}).get(model,{}).get(str(step),[]))
+    if phase_missing.intersection({"rain6h","snow6h"}):
+        snow_errors.append("Phase déjà signalée indisponible par l'atlas")
+    else:
+        previous_handler=signal.signal(signal.SIGALRM,phase_timeout)
         try:
-            sc=client if source=="ecmwf" else Client(source=source,model=model,resol="0p25")
-            sn=single(sc,model,step,run,"sf","sf")
-            sp=single(sc,model,step-6,run,"sf","sf")
+            signal.alarm(25)
+            sn=single(client,model,step,run,"sf","sf")
+            sp=single(client,model,step-6,run,"sf","sf")
             verify(f["msl"],[sn,sp])
             candidate=np.minimum(total,np.maximum(0,sn[2]*mm_factor(sn[4])-sp[2]*mm_factor(sp[4])))
             if not np.isfinite(candidate).all():raise ValueError("Neige non finie")
             snow=candidate;rain=np.maximum(0,total-snow)
-            break
-        except Exception as exc:
-            snow_errors.append(source+": "+str(exc)[:100])
+        except (Exception,PhaseDeadline) as exc:
+            snow_errors.append(str(exc)[:150])
+        finally:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM,previous_handler)
     if snow is None:print("Phase IFS indisponible",id,"; ".join(snow_errors),flush=True)
     # Actual period minima, not instantaneous T2m or temperature at 850 hPa.
     tmin=None
