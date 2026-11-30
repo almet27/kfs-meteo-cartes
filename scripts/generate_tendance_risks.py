@@ -555,10 +555,10 @@ def calculate(id,step,model,atlas,now):
     # Fully aligned synoptic data, maximum 10m gusts and six-hour precipitation.
     f={}
     for key,param,var,lev in (("gh","gh","gh",500),("msl","msl","msl",None),
-                               ("tp","tp","tp",None),("sf","sf","sf",None),
+                               ("tp","tp","tp",None),
                                ("t850","t","t",850)):
         f[key]=single(client,model,step,run,param,var,lev)
-    for key,param,var in (("tp_prev","tp","tp"),("sf_prev","sf","sf")):
+    for key,param,var in (("tp_prev","tp","tp"),):
         f[key]=single(client,model,step-6,run,param,var)
     verify(f["msl"],list(f.values()))
     x,y=f["msl"][0],f["msl"][1]
@@ -582,13 +582,23 @@ def calculate(id,step,model,atlas,now):
         wind_error=str(exc)[:150]
     rainnow=f["tp"][2]*mm_factor(f["tp"][4])
     rainprev=f["tp_prev"][2]*mm_factor(f["tp_prev"][4])
-    snownow=f["sf"][2]*mm_factor(f["sf"][4])
-    snowprev=f["sf_prev"][2]*mm_factor(f["sf_prev"][4])
     total=np.maximum(0,rainnow-rainprev)
-    snow=np.maximum(0,snownow-snowprev)
-    rain=np.maximum(0,total-snow)
-    if not np.all(np.isfinite(rain)) or not np.all(np.isfinite(snow)):
-        raise RuntimeError("Données de risques non finies")
+    if not np.isfinite(total).all():raise RuntimeError("Cumul total non fini")
+    rain=snow=None
+    snow_errors=[]
+    for source in ("ecmwf","aws","azure"):
+        try:
+            sc=client if source=="ecmwf" else Client(source=source,model=model,resol="0p25")
+            sn=single(sc,model,step,run,"sf","sf")
+            sp=single(sc,model,step-6,run,"sf","sf")
+            verify(f["msl"],[sn,sp])
+            candidate=np.minimum(total,np.maximum(0,sn[2]*mm_factor(sn[4])-sp[2]*mm_factor(sp[4])))
+            if not np.isfinite(candidate).all():raise ValueError("Neige non finie")
+            snow=candidate;rain=np.maximum(0,total-snow)
+            break
+        except Exception as exc:
+            snow_errors.append(source+": "+str(exc)[:100])
+    if snow is None:print("Phase IFS indisponible",id,"; ".join(snow_errors),flush=True)
     # Actual period minima, not instantaneous T2m or temperature at 850 hPa.
     tmin=None
     cold_error=None
@@ -617,7 +627,7 @@ def calculate(id,step,model,atlas,now):
     except Exception as exc:
         print("CAPE IFS indisponible",str(exc)[:150],flush=True)
     f["_cape"]=cape
-    f["rain6h"]=(x,y,rain,recorded,"mm")
+    if rain is not None:f["rain6h"]=(x,y,rain,recorded,"mm")
     # Blend only T850, MSLP and Z500 after all IFS hazard calculations.
     try:
         f,synoptic=synoptic_consensus(f,step,run)
@@ -634,12 +644,12 @@ def build_risk(id,step,model,recorded,run,f,x,y,wind,wind_error,rain,snow,tmin,c
     by=(y>=FOCUS[2])&(y<=FOCUS[3])
     region=france_mask(x,y) if france else by[:,None]&box[None,:]
     if france:
-        rain=np.where(region,rain,np.nan)
-        snow=np.where(region,snow,np.nan)
+        if rain is not None:rain=np.where(region,rain,np.nan)
+        if snow is not None:snow=np.where(region,snow,np.nan)
         if wind is not None:wind=np.where(region,wind,np.nan)
         if tmin is not None:tmin=np.where(region,tmin,np.nan)
     vw=float(np.max(wind[region])) if wind is not None else None
-    vr=float(np.max(rain[region]))
+    vr=float(np.max(rain[region])) if rain is not None else None
     risks={k:{"status":"indisponible","reason":"Champs spécifiques non disponibles"} for k in CATEGORIES}
     if vw is not None:
         risks["tempete"]={"status":status(vw,50,100),"max":round(vw,1),"unit":"km/h (rafales max 10 m/6 h)",
@@ -647,9 +657,13 @@ def build_risk(id,step,model,recorded,run,f,x,y,wind,wind_error,rain,snow,tmin,c
     else:
         risks["tempete"]={"status":"indisponible","reason":"Champ rafales 10fg indisponible : "+str(wind_error)}
     risks["pluie_forte"]={"status":status(vr,10,20),"max":round(vr,1),"unit":"mm/6h",
-                          "reason":"Cumul des 6 heures précédant l'échéance"}
+                          "reason":"Cumul des 6 heures précédant l'échéance"} if vr is not None else {"status":"indisponible","reason":"Phase IFS sf indisponible ; cumul liquide non déterminable"}
     try:
-        snow_markers,snow_info=snow_off_mountain(x,y,snow)
+        if snow is None:
+            snow_markers=[]
+            snow_info={"status":"indisponible","reason":"Champ de chutes de neige IFS sf absent"}
+        else:
+            snow_markers,snow_info=snow_off_mountain(x,y,snow)
     except Exception as exc:
         # Never assume an altitude from model T850 or from approximate polygons.
         snow_markers=[]
@@ -672,7 +686,7 @@ def build_risk(id,step,model,recorded,run,f,x,y,wind,wind_error,rain,snow,tmin,c
                          "reason":"Crue non déductible d'un seul cumul de pluie de 6 h"}
     storm_markers=[]
     cape=f.get("_cape")
-    if cape is not None:
+    if cape is not None and rain is not None:
         storm_bounds=FR_GEOGRAPHY if france else (-30,45,30,72)
         storm_region=region if france else ((y>=storm_bounds[2])&(y<=storm_bounds[3]))[:,None]&((x>=storm_bounds[0])&(x<=storm_bounds[1]))[None,:]
         signal=np.where(storm_region & (rain>=1),cape,np.nan)
@@ -681,7 +695,7 @@ def build_risk(id,step,model,recorded,run,f,x,y,wind,wind_error,rain,snow,tmin,c
         risks["orage"]={"status":status(vmax,500,1500),"max":round(vmax,1),
                          "unit":"J/kg","reason":"Potentiel convectif IFS : CAPE à échéance et pluie ≥ 1 mm/6h ; pas une probabilité d'orage"}
     markers=(storm_markers+(peaks(x,y,wind,50,"vent_fort",20) if wind is not None else []) +
-             peaks(x,y,rain,10,"pluie_forte",20) +
+             (peaks(x,y,rain,10,"pluie_forte",20) if rain is not None else []) +
              snow_markers + cold_markers)
     # Adjacent pin collision is undesirable even across different phenomena.
     selected=[]
