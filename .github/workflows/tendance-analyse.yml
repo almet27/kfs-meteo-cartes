@@ -226,6 +226,29 @@ jobs:
           for fond in forecast-maps/tendance/tendance-risques-fond-*.png; do
             if [[ -f "$fond" ]]; then files+=("$fond"); fi
           done
+          # Immutable, compact record of the forecast actually published.
+          archive=$(python - <<'PY'
+          import json
+          from pathlib import Path
+          from datetime import datetime
+          data=json.load(open("forecast-maps/tendance/tendance-risques.json"))
+          stamp=datetime.fromisoformat(data["generated_utc"]).strftime("%Y%m%dT%H%M%S")
+          records=[]
+          for stage in data["stages"]:
+              item=stage["synoptic_consensus"]
+              if item["method"]!="weighted_blend" or len(item.get("verification_samples",[]))!=20:
+                  raise SystemExit("Missing KFS verification samples")
+              records.append({"id":stage["id"],"valid_utc":item["valid_utc"],
+                              "runs_utc":item["runs_utc"],"weights":item["weights"],
+                              "samples":item["verification_samples"]})
+          path=Path("data/tendance-verification/issued")/(stamp+".json")
+          path.parent.mkdir(parents=True,exist_ok=True)
+          path.write_text(json.dumps({"schema":1,"generated_utc":data["generated_utc"],"stages":records},
+                                     ensure_ascii=False,separators=(",",":"))+"\\n")
+          print(path)
+          PY
+          )
+          files+=("$archive")
           for path in "${files[@]}"; do
             if [[ ! -f "$path" ]]; then
               echo "::error::Fichier genere absent: $path"
@@ -251,6 +274,7 @@ jobs:
             fi
 
             for path in "${files[@]}"; do
+              mkdir -p "$(dirname "$path")"
               cp "$snapshot/$path" "$path"
             done
             git add -- "${files[@]}"
