@@ -1,15 +1,15 @@
 {
   "schema_version": 1,
-  "generated_utc": "2026-11-29T23:23:28.042218+00:00",
-  "atlas_generated_utc": "2026-11-29T19:38:57.692026+00:00",
+  "generated_utc": "2026-11-30T02:56:47.314409+00:00",
+  "atlas_generated_utc": "2026-11-30T00:28:33.839148+00:00",
   "reference": "ECMWF Open Data, Copernicus DEM GLO-90 via Open-Meteo — champs géoréférencés",
   "stages": [
     {
       "id": "j3",
       "step_h": 72,
       "model": "ifs",
-      "run_utc": "2026-11-29T12:00:00+00:00",
-      "valid_utc": "2026-12-02T12:00:00+00:00",
+      "run_utc": "2026-11-29T18:00:00+00:00",
+      "valid_utc": "2026-12-02T18:00:00+00:00",
       "background_path": "forecast-maps/tendance/tendance-risques-fond-j3.png",
       "risks": {
         "neige": {
@@ -28,14 +28,14 @@
         },
         "tempete": {
           "status": "possible",
-          "max": 69.2,
+          "max": 66.4,
           "unit": "km/h (rafales max 10 m/6 h)",
           "reason": "Rafales maximales ECMWF IFS des 6 h précédentes, pas une vigilance officielle"
         },
         "gel": {
           "status": "marque",
           "severity": "severe",
-          "min": -14.95,
+          "min": -12.31,
           "unit": "°C (Tmin 2 m/6 h)",
           "reason": "Minimum sur les 6 h précédentes, points terrestres"
         },
@@ -48,72 +48,72 @@
           "reason": "Crue non déductible d'un seul cumul de pluie de 6 h"
         },
         "pluie_forte": {
-          "status": "possible",
-          "max": 15.7,
+          "status": "marque",
+          "max": 25.3,
           "unit": "mm/6h",
           "reason": "Cumul des 6 heures précédant l'échéance"
         }
       },
       "markers": [
         {
-          "lon": 10.5,
-          "lat": 46.75,
-          "value": -14.948522949218727,
+          "lon": 7.75,
+          "lat": 46.0,
+          "value": -12.308294677734352,
           "kind": "gel"
         },
         {
-          "lon": 6.5,
-          "lat": 44.25,
-          "value": -9.698522949218727,
-          "kind": "gel"
-        },
-        {
-          "lon": 12.0,
-          "lat": 49.5,
-          "value": -7.198522949218727,
-          "kind": "gel"
-        },
-        {
-          "lon": -3.5,
-          "lat": 49.25,
-          "value": 69.2,
+          "lon": -2.0,
+          "lat": 51.0,
+          "value": 66.4,
           "kind": "vent_fort"
         },
         {
-          "lon": 3.0,
-          "lat": 52.75,
-          "value": 63.7,
+          "lon": -4.5,
+          "lat": 48.25,
+          "value": 62.1,
           "kind": "vent_fort"
         },
         {
-          "lon": -8.0,
-          "lat": 47.25,
-          "value": 59.7,
+          "lon": 2.25,
+          "lat": 51.5,
+          "value": 61.4,
+          "kind": "vent_fort"
+        },
+        {
+          "lon": -6.5,
+          "lat": 45.75,
+          "value": 60.7,
           "kind": "vent_fort"
         },
         {
           "lon": -9.0,
-          "lat": 44.5,
-          "value": 52.1,
+          "lat": 44.25,
+          "value": 52.6,
           "kind": "vent_fort"
+        },
+        {
+          "lon": 12.0,
+          "lat": 48.5,
+          "value": -4.308294677734352,
+          "kind": "gel"
         },
         {
           "lon": 11.75,
           "lat": 43.75,
-          "value": -4.698522949218727,
+          "value": -2.5582946777343523,
           "kind": "gel"
         },
         {
-          "lon": 0.25,
+          "lon": 1.0,
           "lat": 42.75,
-          "value": -4.198522949218727,
+          "value": -1.0582946777343523,
           "kind": "gel"
         },
         {
-          "lon": -2.25,
-          "lat": 51.75,
-          "value": 15.7,
-          "kind": "pluie_forte"
+          "lon": 3.75,
+          "lat": 44.5,
+          "value": -0.30829467773435226,
+          "kind": "gel"
         }
       ],
       "synoptic_consensus": {
@@ -129,16 +129,16 @@
           "gfs": 0.2
         },
         "bonus_model": null,
-        "normalized_spread": 0.233,
+        "normalized_spread": 0.236,
         "excluded": {},
-        "valid_utc": "2026-12-02T12:00:00+00:00",
+        "valid_utc": "2026-12-02T18:00:00+00:00",
         "runs_utc": {
-          "ifs": "2026-11-29T12:00:00+00:00",
-          "aifs": "2026-11-29T12:00:00+00:00",
+          "ifs": "2026-11-29T18:00:00+00:00",
+          "aifs": "2026-11-29T18:00:00+00:00",
           "gfs": "2026-11-29T18:00:00+00:00"
         },
-        "t850_france": 5.85,
-        "msl_france": 1027.91,
+        "t850_france": 5.67,
+        "msl_france": 1028.65,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -288,11 +288,11 @@
         "valid_utc": "2026-12-06T12:00:00+00:00",
         "runs_utc": {
           "ifs": "2026-11-29T12:00:00+00:00",
-          "aifs": "2026-11-29T12:00:00+00:00",
+          "aifs": "2026-11-29T18:00:00+00:00",
           "gfs": "2026-11-29T18:00:00+00:00"
         },
-        "t850_france": 4.02,
-        "msl_france": 1034.5,
+        "t850_france": 3.26,
+        "msl_france": 1033.89,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -447,11 +447,11 @@
         "valid_utc": "2026-12-09T12:00:00+00:00",
         "runs_utc": {
           "ifs": "2026-11-29T12:00:00+00:00",
-          "aifs": "2026-11-29T12:00:00+00:00",
+          "aifs": "2026-11-29T18:00:00+00:00",
           "gfs": "2026-11-29T18:00:00+00:00"
         },
-        "t850_france": 1.23,
-        "msl_france": 1025.39,
+        "t850_france": 1.54,
+        "msl_france": 1024.12,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -605,16 +605,16 @@
           "gfs": 0.5
         },
         "bonus_model": "gfs",
-        "normalized_spread": 1.033,
+        "normalized_spread": 1.084,
         "excluded": {},
         "valid_utc": "2026-12-14T12:00:00+00:00",
         "runs_utc": {
           "ifs": "2026-11-29T12:00:00+00:00",
-          "aifs": "2026-11-29T12:00:00+00:00",
+          "aifs": "2026-11-29T18:00:00+00:00",
           "gfs": "2026-11-29T18:00:00+00:00"
         },
-        "t850_france": 4.07,
-        "msl_france": 1023.27,
+        "t850_france": 3.82,
+        "msl_france": 1025.36,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -640,8 +640,8 @@
       "id": "j3",
       "step_h": 72,
       "model": "ifs",
-      "run_utc": "2026-11-29T12:00:00+00:00",
-      "valid_utc": "2026-12-02T12:00:00+00:00",
+      "run_utc": "2026-11-29T18:00:00+00:00",
+      "valid_utc": "2026-12-02T18:00:00+00:00",
       "background_path": "forecast-maps/tendance/tendance-risques-fond-france-j3.png",
       "risks": {
         "neige": {
@@ -660,14 +660,14 @@
         },
         "tempete": {
           "status": "possible",
-          "max": 63.3,
+          "max": 62.1,
           "unit": "km/h (rafales max 10 m/6 h)",
           "reason": "Rafales maximales ECMWF IFS des 6 h précédentes, pas une vigilance officielle"
         },
         "gel": {
           "status": "marque",
-          "severity": "severe",
-          "min": -12.2,
+          "severity": "marque",
+          "min": -7.81,
           "unit": "°C (Tmin 2 m/6 h)",
           "reason": "Minimum sur les 6 h précédentes, points terrestres"
         },
@@ -681,7 +681,7 @@
         },
         "pluie_forte": {
           "status": "possible",
-          "max": 10.7,
+          "max": 12.9,
           "unit": "mm/6h",
           "reason": "Cumul des 6 heures précédant l'échéance"
         }
@@ -690,55 +690,31 @@
         {
           "lon": 7.0,
           "lat": 44.25,
-          "value": -12.198522949218727,
+          "value": -7.808294677734352,
           "kind": "gel"
         },
         {
           "lon": -4.5,
           "lat": 48.25,
-          "value": 63.3,
+          "value": 62.1,
           "kind": "vent_fort"
-        },
-        {
-          "lon": -0.75,
-          "lat": 49.25,
-          "value": 53.2,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": 0.25,
-          "lat": 42.75,
-          "value": -4.198522949218727,
-          "kind": "gel"
         },
         {
           "lon": 6.75,
           "lat": 46.25,
-          "value": -3.1985229492187273,
+          "value": -1.3082946777343523,
+          "kind": "gel"
+        },
+        {
+          "lon": 1.75,
+          "lat": 42.5,
+          "value": -0.5582946777343523,
           "kind": "gel"
         },
         {
           "lon": 3.75,
           "lat": 44.5,
-          "value": -1.9485229492187273,
-          "kind": "gel"
-        },
-        {
-          "lon": 7.25,
-          "lat": 48.75,
-          "value": -1.6985229492187273,
-          "kind": "gel"
-        },
-        {
-          "lon": 9.25,
-          "lat": 42.5,
-          "value": -1.1985229492187273,
-          "kind": "gel"
-        },
-        {
-          "lon": 4.0,
-          "lat": 46.75,
-          "value": -0.44852294921872726,
+          "value": -0.30829467773435226,
           "kind": "gel"
         }
       ],
@@ -755,16 +731,16 @@
           "gfs": 0.2
         },
         "bonus_model": null,
-        "normalized_spread": 0.233,
+        "normalized_spread": 0.236,
         "excluded": {},
-        "valid_utc": "2026-12-02T12:00:00+00:00",
+        "valid_utc": "2026-12-02T18:00:00+00:00",
         "runs_utc": {
-          "ifs": "2026-11-29T12:00:00+00:00",
-          "aifs": "2026-11-29T12:00:00+00:00",
+          "ifs": "2026-11-29T18:00:00+00:00",
+          "aifs": "2026-11-29T18:00:00+00:00",
           "gfs": "2026-11-29T18:00:00+00:00"
         },
-        "t850_france": 5.85,
-        "msl_france": 1027.91,
+        "t850_france": 5.67,
+        "msl_france": 1028.65,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -908,11 +884,11 @@
         "valid_utc": "2026-12-06T12:00:00+00:00",
         "runs_utc": {
           "ifs": "2026-11-29T12:00:00+00:00",
-          "aifs": "2026-11-29T12:00:00+00:00",
+          "aifs": "2026-11-29T18:00:00+00:00",
           "gfs": "2026-11-29T18:00:00+00:00"
         },
-        "t850_france": 4.02,
-        "msl_france": 1034.5,
+        "t850_france": 3.26,
+        "msl_france": 1033.89,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -1062,11 +1038,11 @@
         "valid_utc": "2026-12-09T12:00:00+00:00",
         "runs_utc": {
           "ifs": "2026-11-29T12:00:00+00:00",
-          "aifs": "2026-11-29T12:00:00+00:00",
+          "aifs": "2026-11-29T18:00:00+00:00",
           "gfs": "2026-11-29T18:00:00+00:00"
         },
-        "t850_france": 1.23,
-        "msl_france": 1025.39,
+        "t850_france": 1.54,
+        "msl_france": 1024.12,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -1211,16 +1187,16 @@
           "gfs": 0.5
         },
         "bonus_model": "gfs",
-        "normalized_spread": 1.033,
+        "normalized_spread": 1.084,
         "excluded": {},
         "valid_utc": "2026-12-14T12:00:00+00:00",
         "runs_utc": {
           "ifs": "2026-11-29T12:00:00+00:00",
-          "aifs": "2026-11-29T12:00:00+00:00",
+          "aifs": "2026-11-29T18:00:00+00:00",
           "gfs": "2026-11-29T18:00:00+00:00"
         },
-        "t850_france": 4.07,
-        "msl_france": 1023.27,
+        "t850_france": 3.82,
+        "msl_france": 1025.36,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
