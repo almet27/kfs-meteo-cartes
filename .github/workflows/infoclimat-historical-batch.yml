@@ -81,12 +81,32 @@ jobs:
           print("Puzeaux authorised catalogue:", "STATIC0064" in allowed, "monthly catalogue:", "STATIC0064" in stations,flush=True)
           end=dt.date.today().replace(day=1)
           pending=[s for s in candidates if not (out/(s+".json")).exists() and s not in state["empty"]]
+          checked=state.setdefault("refresh_checked_utc",{})
+          now=dt.datetime.now(dt.timezone.utc)
+          def due(s):
+              try:return now-dt.datetime.fromisoformat(checked[s])>=dt.timedelta(days=1)
+              except (KeyError,ValueError,TypeError):return True
+          refresh=[s for s in candidates if (out/(s+".json")).exists() and due(s)]
+          refresh.sort(key=lambda s:(0 if s=="STATIC0064" else 1,checked.get(s,""),s))
+          # Keep the existing 12-request budget and rotate existing stations fairly.
+          nr=min(6,len(refresh)) if pending else min(12,len(refresh))
+          batch=refresh[:nr]+pending[:12-nr]
+          if len(batch)<12:batch+=refresh[nr:nr+12-len(batch)]
           state["eligible"]=len(candidates)
           print("Eligible",len(candidates),"pending",len(pending),"earliest catalogue",stations[candidates[0]][0],flush=True)
           completed=0
-          for sid in pending[:12]:
+          for sid in batch:
               first,row=stations[sid]
+              target=out/(sid+".json")
+              previous=json.loads(target.read_text()) if target.exists() else None
               start=first.replace(day=1)
+              if previous:
+                  if previous.get("schema")!=1 or previous.get("station",{}).get("id")!=sid:raise ValueError("Invalid existing archive")
+                  months=previous.get("months",[])
+                  if months:
+                      last=dt.date.fromisoformat(max(str(r["mois"])[:7] for r in months)+"-01")
+                      # Recheck the latest known month plus subsequent months, including delayed publication.
+                      start=max(start,last)
               if start>=end:continue
               try:
                   time.sleep(2)
@@ -95,7 +115,8 @@ jobs:
                   data=obj.get("mesures")
                   if not isinstance(data,list) or any(str(r.get("ic_id"))!=sid for r in data):raise ValueError("Invalid station series")
                   if not data:
-                      state["empty"].append(sid)
+                      if previous:checked[sid]=now.isoformat()
+                      else:state["empty"].append(sid)
                       continue
                   keys=set()
                   for r in data:
@@ -103,8 +124,13 @@ jobs:
                       if not start<=month<end or month in keys:raise ValueError("Invalid/duplicate month")
                       keys.add(month)
                   item={"schema":1,"source":"Infoclimat / StatIC, via climato.chom.engineering","dataset_licence":("CC BY-NC (restriction individuelle prioritaire)" if allowed[sid]["license"]=="2" else obj.get("licence")),"attribution":obj.get("attribution"),"station":{**allowed[sid],"name":row.get("libelle") or sid},"requested_start":str(start),"requested_end_exclusive":str(end),"note":"Non-certified monthly aggregates; gaps and quality fields preserved. Not proof of complete daily coverage.","months":data}
-                  target=out/(sid+".json")
+                  if previous:
+                      merged={str(r["mois"])[:7]:r for r in previous["months"]}
+                      for r in data:merged[str(r["mois"])[:7]]=r
+                      item["months"]=[merged[k] for k in sorted(merged)]
+                      item["requested_start"]=previous.get("requested_start",str(first.replace(day=1)))
                   target.write_text(json.dumps(item,ensure_ascii=False,separators=(",",":"))+"\n")
+                  checked[sid]=now.isoformat()
                   completed+=1
                   print(sid,"months",len(data),"first",min(keys),"last",max(keys),flush=True)
               except Exception as exc:
@@ -114,6 +140,7 @@ jobs:
                   if hasattr(exc,"code"):state["http_status"]=exc.code
                   break
           print("Completed this run",completed,flush=True)
+          state["refresh_pending"]=max(0,len(refresh)-sum(s in checked and checked[s]==now.isoformat() for s in refresh))
           state["archived"]=sum((out/(sid+".json")).exists() for sid in candidates)
           state["remaining"]=sum(not (out/(sid+".json")).exists() and sid not in state["empty"] for sid in candidates)
           state["updated_utc"]=dt.datetime.now(dt.timezone.utc).isoformat()
