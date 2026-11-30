@@ -34,7 +34,7 @@ except (FileNotFoundError,ValueError):
 result={"generated_utc":datetime.now(timezone.utc).isoformat(),
         "source":"ECMWF Open Data (CC BY 4.0)",
         "maps":previous.get("maps",{}),"runs_utc":previous.get("runs_utc",{}),
-        "errors":{}}
+        "errors":{},"unavailable_fields":previous.get("unavailable_fields",{})}
 STAGING=OUT/"_kfs_europe_ecmwf_tmp"
 STAGING.mkdir(parents=True,exist_ok=True)
 NEW={}
@@ -126,7 +126,9 @@ for model, title in MODELS.items():
         except Exception as exc:
             result["errors"][key+"-availability"]=str(exc)[:160]
             continue
-        if cycle<=when(result["runs_utc"][model].get(str(step))):
+        old_cycle=when(result["runs_utc"][model].get(str(step)))
+        missing_phase=bool(result["unavailable_fields"].get(model,{}).get(str(step)))
+        if cycle<old_cycle or (cycle==old_cycle and not missing_phase):
             continue
         NEW={}
         print("EUROPE ECMWF NEW CYCLE",model,step,run_label(cycle),flush=True)
@@ -247,48 +249,73 @@ for model, title in MODELS.items():
         finally:
             wind_path.unlink(missing_ok=True)
 
-        # Cumuls EXACTS des 6 h precedentes : differences tp/sf au sein du meme run.
-        # L'unite ECMWF est le metre d'eau equivalent; 1 mm = 1 kg/m2.
+        # Le cumul total est indépendant du champ de neige sf.
+        # Ne jamais substituer sd (stock de neige) à sf (chutes de neige).
         wet_now=OUT/(key+"-wet6h-now.grib2")
         wet_prev=OUT/(key+"-wet6h-prev.grib2")
+        snow_now=OUT/(key+"-snow6h-now.grib2")
+        snow_prev=OUT/(key+"-snow6h-prev.grib2")
+        def to_mm(units):
+            u=units.lower().replace(" ","").replace("**","^").replace("−","-")
+            if u in ("m","metre","meter","mofwaterequivalent","mofwaterequivalent(s)"): return 1000.0
+            if u in ("kgm^-2","kg/m^2","kgm-2","mm","kgm^(-2)"): return 1.0
+            raise ValueError("Unité GRIB non reconnue : "+repr(units))
+        def checked_pair(current,prior,var):
+            xx,yy,v,u,t=read(current,var)
+            xp,yp,p,up,pt=read(prior,var)
+            if not (np.array_equal(xx,xp) and np.array_equal(yy,yp)
+                    and when(t)==when(pt)==cycle):
+                raise ValueError("Runs / grilles incohérents pour "+var)
+            delta=np.maximum(0,v*to_mm(u)-p*to_mm(up))
+            if not np.isfinite(delta).all():raise ValueError("Cumul non fini "+var)
+            return xx,yy,delta,u,t
         try:
-            retrieve(stream="oper",type="fc",step=step,param=["tp","sf"],target=str(wet_now))
-            retrieve(stream="oper",type="fc",step=step-6,param=["tp","sf"],target=str(wet_prev))
-            x,y,tp_now,tp_units,run_now=read(wet_now,"tp")
-            x2,y2,sf_now,sf_units,run_sf=read(wet_now,"sf")
-            x3,y3,tp_prev,_,run_prev=read(wet_prev,"tp")
-            x4,y4,sf_prev,_,run_prev_sf=read(wet_prev,"sf")
-            if not (np.array_equal(x,x2) and np.array_equal(x,x3) and np.array_equal(x,x4)
-                    and np.array_equal(y,y2) and np.array_equal(y,y3) and np.array_equal(y,y4)
-                    and run_now==run_sf==run_prev==run_prev_sf):
-                raise ValueError("Runs / grilles differents : cumul 6 h impossible")
-            # Selon le flux GRIB, cfgrib peut exposer m ou kg/m2 (equiv. mm).
-            def to_mm(units):
-                u=units.lower().replace(" ","").replace("**","^").replace("−","-")
-                if u in ("m","metre","meter","mofwaterequivalent","mofwaterequivalent(s)"): return 1000.0
-                if u in ("kgm^-2","kg/m^2","kgm-2","mm","kgm^(-2)"): return 1.0
-                raise ValueError("Unité GRIB non reconnue : "+repr(units))
-            tp_factor=to_mm(tp_units)
-            sf_factor=to_mm(sf_units)
-            result.setdefault("precip_units",{}).setdefault(model,{})[str(step)]={"tp":tp_units,"sf":sf_units}
-            total=np.maximum(0,(tp_now-tp_prev)*tp_factor)
-            neige=np.minimum(total,np.maximum(0,(sf_now-sf_prev)*sf_factor))
-            pluie=np.maximum(0,total-neige)
-            # Trois sorties. Rain/snow sont DISTINCTES, seule la carte total conserve tout.
-            render_precip(x,y,pluie,model,title,step,run_now,"rain","rain6h")
-            render_precip(x,y,neige,model,title,step,run_now,"snow","snow6h")
+            retrieve(stream="oper",type="fc",step=step,param="tp",target=str(wet_now))
+            retrieve(stream="oper",type="fc",step=step-6,param="tp",target=str(wet_prev))
+            x,y,total,tp_units,run_now=checked_pair(wet_now,wet_prev,"tp")
             render_precip(x,y,total,model,title,step,run_now,"total","precip6h")
+            snow_errors=[]
+            for source in ("ecmwf","aws","azure"):
+                try:
+                    sc=client if source=="ecmwf" else Client(source=source,model=model,resol="0p25")
+                    for h,target in ((step,snow_now),(step-6,snow_prev)):
+                        target.unlink(missing_ok=True)
+                        sc.retrieve(date=cycle.strftime("%Y-%m-%d"),time=cycle.hour,
+                                    stream="oper",type="fc",step=h,param="sf",target=str(target))
+                    sx,sy,snow,sf_units,srun=checked_pair(snow_now,snow_prev,"sf")
+                    if not (np.array_equal(x,sx) and np.array_equal(y,sy)):
+                        raise ValueError("Grilles tp/sf différentes")
+                    neige=np.minimum(total,snow)
+                    pluie=np.maximum(0,total-neige)
+                    render_precip(x,y,pluie,model,title,step,run_now,"rain","rain6h")
+                    render_precip(x,y,neige,model,title,step,run_now,"snow","snow6h")
+                    result.setdefault("precip_units",{}).setdefault(model,{})[str(step)]={"tp":tp_units,"sf":sf_units}
+                    break
+                except Exception as exc:
+                    snow_errors.append(source+": "+str(exc)[:120])
+            if not {"rain6h","snow6h"}.issubset(NEW):
+                for f in ("rain6h","snow6h"):
+                    if f in NEW:
+                        (STAGING/Path(NEW.pop(f)).name).unlink(missing_ok=True)
+                result["errors"][key+"-phase"]="; ".join(snow_errors)[:350]
+                print("EUROPE ECMWF PHASE UNAVAILABLE",model,step,result["errors"][key+"-phase"],flush=True)
         except Exception as exc:
             result["errors"][key+"-precip6h"]=str(exc)[:350]
+            print("EUROPE ECMWF PRECIP ERROR",model,step,str(exc)[:350],flush=True)
         finally:
-            for file in (wet_now,wet_prev):
+            for file in (wet_now,wet_prev,snow_now,snow_prev):
                 file.unlink(missing_ok=True)
-        essential={"t850","z500_msl","wind10m","precip6h","rain6h","snow6h"}
+        essential={"t850","z500_msl","wind10m","precip6h"}
         if essential.issubset(NEW):
             for filename in NEW.values():
                 os.replace(STAGING/Path(filename).name,OUT/Path(filename).name)
             result["maps"][model][str(step)]=dict(NEW)
             result["runs_utc"][model][str(step)]=cycle.isoformat()
+            missing=sorted({"rain6h","snow6h"}-set(NEW))
+            result["unavailable_fields"].setdefault(model,{})[str(step)]=missing
+            # Supprimer les anciennes cartes de phase, pour éviter de les présenter sous le nouveau run.
+            for field in missing:
+                (OUT/f"{model}-h{step:03}-{field}.png").unlink(missing_ok=True)
             UPDATED+=1
             print("EUROPE ECMWF PUBLISHED",model,step,run_label(cycle),flush=True)
         else:
