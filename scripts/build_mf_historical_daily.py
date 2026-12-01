@@ -35,6 +35,8 @@ def collect(dep,years,period,catalog):
 def main():
     ROOT.mkdir(parents=True,exist_ok=True)
     state=read(STATE) if STATE.exists() else {"schema":1,"recent":[],"historical":[]}
+    for key in ("recent","historical"):
+        state[key]=sorted(set(state[key]) & set(DEPS))
     with fetch(BASE+"REF_STATION/liste_fiches_clim.geojson") as f:geo=json.load(f)
     catalog={}
     for f in geo["features"]:
