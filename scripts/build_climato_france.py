@@ -16,7 +16,7 @@ from matplotlib.cm import ScalarMappable
 from matplotlib.patches import Polygon
 
 BASE="https://meteofrance.s3.sbg.io.cloud.ovh.net/data/synchro_ftp/"
-DEPS="02 05 06 08 13 14 15 17 19 21 22 25 27 29 31 33 34 35 36 38 40 42 44 45 49 51 54 57 59 62 63 64 65 66 67 69 71 72 75 76 79 80 83 84 85 86 87 88 89 90 2A 2B".split()
+DEPS="02 05 06 08 13 14 15 17 19 21 22 25 27 29 31 33 34 35 36 38 40 42 44 45 49 51 54 57 59 62 63 64 65 66 67 69 71 72 75 76 79 80 83 84 85 86 87 88 89 90 20".split()
 TODAY=datetime.now(ZoneInfo("Europe/Paris")).date()
 END=TODAY-timedelta(days=1)
 OUT=Path("climato/france")
