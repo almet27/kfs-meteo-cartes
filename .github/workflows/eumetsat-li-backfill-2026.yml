@@ -83,25 +83,40 @@ jobs:
                   return d.get('complete') is False and d.get('pilot') is False and d.get('parallax')==METHOD and d.get('date')==day.isoformat() and .99<=d.get('coverage_fraction',0)<=1 and 0<=d.get('max_gap_seconds',9999)<=900
               except Exception: return False
           progress=Path('data/eumetsat-li/progress')
-          older=[d for d in missing if d!=end and not usable(d)]
-          # Rattrapage prioritaire de la saison orageuse ; répartition des
-          # tentatives pour éviter qu'un seul jour incomplet bloque la collecte.
+          # Complete interrupted dates before opening new downloads.
+          # Keep the existing serial request rate and runner time budget.
           slot=int(datetime.now(ZoneInfo('Europe/Paris')).timestamp()//10800)
-          recent=[d for d in missing if d>=end-timedelta(days=6) and not usable(d)]
-          recent_target=end if end in recent and slot%2==0 else (recent[slot%len(recent)] if recent else None)
-          older=[d for d in older if d!=recent_target]
-          season=sorted(d for d in older if 4<=d.month<=9)
-          rest=sorted(d for d in older if d not in season)
-          pool=(rest if slot%4==0 and rest else season or rest)
-          if pool:
+          def checkpoint_count(day):
+              try:
+                  d=json.loads((progress/(day.isoformat()+'.json')).read_text())
+                  if d.get('date')!=day.isoformat() or d.get('parallax')!=METHOD or d.get('radius_km')!=15:return 0
+                  products=d.get('products',[])
+                  return len(set(products)) if isinstance(products,list) and len(products)<=170 else 0
+              except (OSError,ValueError,TypeError):return 0
+          candidates=[d for d in missing if not usable(d)]
+          counts={d:checkpoint_count(d) for d in candidates}
+          recent=[d for d in candidates if d>=end-timedelta(days=6)]
+          # Yesterday gets first attempt; alternate with the most advanced recent checkpoint.
+          recent_target=None
+          if recent:
+              recent_target=end if end in recent and (slot%2==0 or not any(counts[d] for d in recent)) else max(recent,key=lambda d:(counts[d],d))
+          older=[d for d in candidates if d!=recent_target]
+          resumable=sorted((d for d in older if counts[d]),key=lambda d:(-counts[d],not 4<=d.month<=9,-d.toordinal()))
+          # Rotate within a small priority band to avoid blocking on a permanently missing product.
+          front=resumable[:6]
+          if front:
+              shift=slot%len(front)
+              front=front[shift:]+front[:shift]
+          chosen=(front+resumable[6:])[:n]
+          fresh=[d for d in older if not counts[d]]
+          season=sorted(d for d in fresh if 4<=d.month<=9)
+          rest=sorted(d for d in fresh if not 4<=d.month<=9)
+          pool=(rest+season if slot%4==0 else season+rest)
+          if pool and len(chosen)<n:
               offset=(slot*max(1,n))%len(pool)
-              rotated=pool[offset:]+pool[:offset]
-          else: rotated=[]
-          resumable=[d for d in rotated if (progress/(d.isoformat()+'.json')).exists()]
-          chosen=[]
-          if n and resumable: chosen.append(resumable[slot%len(resumable)])
-          chosen+=( [d for d in rotated if d not in chosen][:max(0,n-len(chosen))] )
+              chosen+=(pool[offset:]+pool[:offset])[:n-len(chosen)]
           targets=([recent_target] if recent_target else [])+chosen
+          print("Priorites",[(str(d),counts[d]) for d in targets],flush=True)
           for day in targets:
               p=base/(day.isoformat()+'.json')
               print('COLLECTE',day,flush=True)
