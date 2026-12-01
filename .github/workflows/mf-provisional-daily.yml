@@ -1,0 +1,75 @@
+name: KFS - Climatologie provisoire des stations MF
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["KFS Meteo - Cartes des stations Météo-France"]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - scripts/build_mf_provisional_daily.py
+      - .github/workflows/mf-provisional-daily.yml
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: mf-provisional-daily
+  cancel-in-progress: false
+jobs:
+  provisional:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate hourly aggregation
+        run: python scripts/build_mf_provisional_daily.py --self-test
+      - name: Recover rolling archive and latest observations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p provisional-input
+          gh release view stations-live --json assets > provisional-input/assets.json
+          gh release download stations-live --pattern manifest.json --dir provisional-input
+          if python -c 'import json,sys;sys.exit(0 if any(x["name"]=="hourly-state.json" for x in json.load(open("provisional-input/assets.json"))["assets"]) else 1)'; then
+            gh release download stations-live --pattern hourly-state.json
+          else
+            # One-time recovery from recent successful runs, retained for three days.
+            gh run list --workflow stations-meteofrance.yml --branch main --status success --limit 100 --json databaseId,createdAt > provisional-input/runs.json
+            python - <<'PY' > provisional-input/recovery.txt
+          import json
+          from datetime import datetime, timedelta, timezone
+          runs=json.load(open("provisional-input/runs.json"))
+          now=datetime.now(timezone.utc)
+          chosen=set()
+          for age in (60, 42, 24, 12):
+              target=now-timedelta(hours=age)
+              candidates=[r for r in runs if abs((datetime.fromisoformat(r["createdAt"].replace("Z","+00:00"))-target).total_seconds())<5*3600]
+              if candidates:
+                  r=min(candidates,key=lambda r:abs((datetime.fromisoformat(r["createdAt"].replace("Z","+00:00"))-target).total_seconds()))
+                  if r["databaseId"] not in chosen:
+                      chosen.add(r["databaseId"])
+                      print(int(r["databaseId"]))
+          PY
+            while read -r id; do
+              [ -n "$id" ] || continue
+              if gh run download "$id" -n cartes-stations-meteofrance -D "provisional-input/run-$id"; then
+                find "provisional-input/run-$id" -type f ! -name manifest.json -delete
+              fi
+            done < provisional-input/recovery.txt
+          fi
+      - name: Aggregate and publish provisional daily values
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mapfile -t inputs < <(find provisional-input -mindepth 2 -name manifest.json | sort)
+          python scripts/build_mf_provisional_daily.py "${inputs[@]}" provisional-input/manifest.json
+          gh release upload stations-live hourly-state.json daily-provisional.json --clobber
