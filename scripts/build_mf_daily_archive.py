@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 BASE="https://meteofrance.s3.sbg.io.cloud.ovh.net/data/synchro_ftp/"
 OUT=Path("climato/mf-daily")
-DEPS=[f"{i:02d}" for i in range(1,96) if i!=20]+["2A","2B"]
+DEPS=[f"{i:02d}" for i in range(1,96)]  # MF groups both Corsican departments in 20
 TODAY=datetime.now(ZoneInfo("Europe/Paris")).date()
 YEAR=TODAY.year
 LIMIT=(TODAY-timedelta(days=1)).strftime("%Y%m%d")
