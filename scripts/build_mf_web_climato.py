@@ -33,7 +33,7 @@ def main():
                 a=[rows.get(d,[None]*8)[i] for d in days]
                 return a if all(type(v) in (float,int) and math.isfinite(v) for v in a) else None
             tn,tx,tm,rr,gust,wind=[series(i) for i in range(1,7)]
-            t=statistics.mean(tm) if tm else None
+            t=statistics.mean((lo+hi)/2 for lo,hi in zip(tn,tx)) if tn and tx and all(lo<=hi for lo,hi in zip(tn,tx)) else None
             rain=sum(rr) if rr else None
             frost=sum(x<=0 for x in tn) if tn else None
             g=max(gust) if gust else None
@@ -42,12 +42,12 @@ def main():
             def normal(i):
                 if len(vals)<=i:return None
                 a=vals[i];v=a.get("v");return v if a.get("n",0)>=24 and type(v) in (int,float) and math.isfinite(v) else None
-            rt,rp,rf=normal(2),normal(3),normal(5)
+            rt,rp,rf=(normal(2) if refs.get(sid,{}).get("temperature_method")=="paired_tn_tx_half_sum" else None),normal(3),normal(5)
             numbers=[t,rain,frost,g,t-rt if t is not None and rt is not None else None,100*(rain/rp-1) if rain is not None and rp is not None and rp>0 else None,frost-rf if frost is not None and rf is not None else None,statistics.mean(tn) if tn else None,statistics.mean(tx) if tx else None,statistics.mean(wind) if wind else None]
             if any(v is not None for v in numbers):result.append([sid,st["name"],st["lon"],st["lat"],*[round(v,2) if v is not None else None for v in numbers]])
         counts={key:sum(r[4+i] is not None for r in result) for i,key in enumerate(METRICS)}
         if counts[METRICS[0]]<400 or counts[METRICS[1]]<400:raise ValueError(f"Insufficient coverage: {prefix} {counts}")
-        save(OUT/(prefix+".json"),{"schema":1,"month":prefix,"end":days[-1],"generated_at":idx["generated_at"],"source":"Météo-France Open Data","reference":"1991-2020","metrics":METRICS,"counts":counts,"stations":result})
+        save(OUT/(prefix+".json"),{"schema":1,"month":prefix,"end":days[-1],"generated_at":idx["generated_at"],"source":"Météo-France Open Data","reference":"1991-2020","temperature_method":"paired_tn_tx_half_sum","metrics":METRICS,"counts":counts,"stations":result})
         print(prefix,counts,flush=True)
     save(OUT/"latest.json",{"schema":1,"month":f"{year}-{latest.month:02d}","generated_at":idx["generated_at"]})
 if __name__=="__main__":main()
