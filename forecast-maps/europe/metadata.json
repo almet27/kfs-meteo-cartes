@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-11-30T23:28:36.017485+00:00",
+  "generated_utc": "2026-12-01T00:28:40.021531+00:00",
   "source": "ECMWF Open Data (CC BY 4.0)",
   "maps": {
     "ifs": {
@@ -7,32 +7,24 @@
         "t850": "forecast-maps/europe/ifs-h024-t850.png",
         "z500_msl": "forecast-maps/europe/ifs-h024-z500_msl.png",
         "wind10m": "forecast-maps/europe/ifs-h024-wind10m.png",
-        "rain6h": "forecast-maps/europe/ifs-h024-rain6h.png",
-        "snow6h": "forecast-maps/europe/ifs-h024-snow6h.png",
         "precip6h": "forecast-maps/europe/ifs-h024-precip6h.png"
       },
       "48": {
         "t850": "forecast-maps/europe/ifs-h048-t850.png",
         "z500_msl": "forecast-maps/europe/ifs-h048-z500_msl.png",
         "wind10m": "forecast-maps/europe/ifs-h048-wind10m.png",
-        "rain6h": "forecast-maps/europe/ifs-h048-rain6h.png",
-        "snow6h": "forecast-maps/europe/ifs-h048-snow6h.png",
         "precip6h": "forecast-maps/europe/ifs-h048-precip6h.png"
       },
       "72": {
         "t850": "forecast-maps/europe/ifs-h072-t850.png",
         "z500_msl": "forecast-maps/europe/ifs-h072-z500_msl.png",
         "wind10m": "forecast-maps/europe/ifs-h072-wind10m.png",
-        "rain6h": "forecast-maps/europe/ifs-h072-rain6h.png",
-        "snow6h": "forecast-maps/europe/ifs-h072-snow6h.png",
         "precip6h": "forecast-maps/europe/ifs-h072-precip6h.png"
       },
       "120": {
         "t850": "forecast-maps/europe/ifs-h120-t850.png",
         "z500_msl": "forecast-maps/europe/ifs-h120-z500_msl.png",
         "wind10m": "forecast-maps/europe/ifs-h120-wind10m.png",
-        "rain6h": "forecast-maps/europe/ifs-h120-rain6h.png",
-        "snow6h": "forecast-maps/europe/ifs-h120-snow6h.png",
         "precip6h": "forecast-maps/europe/ifs-h120-precip6h.png"
       },
       "168": {
@@ -115,10 +107,10 @@
   },
   "runs_utc": {
     "ifs": {
-      "24": "2026-11-30T12:00:00+00:00",
-      "48": "2026-11-30T12:00:00+00:00",
-      "72": "2026-11-30T12:00:00+00:00",
-      "120": "2026-11-30T12:00:00+00:00",
+      "24": "2026-11-30T18:00:00+00:00",
+      "48": "2026-11-30T18:00:00+00:00",
+      "72": "2026-11-30T18:00:00+00:00",
+      "120": "2026-11-30T18:00:00+00:00",
       "168": "2026-11-30T12:00:00+00:00",
       "240": "2026-11-30T12:00:00+00:00",
       "360": "2026-11-30T12:00:00+00:00"
@@ -134,6 +126,10 @@
     }
   },
   "errors": {
+    "ifs-h024-phase": "Cannot find index entries matching {'type': ['fc'], 'step': ['24'], 'param': ['sf']}",
+    "ifs-h048-phase": "Cannot find index entries matching {'type': ['fc'], 'step': ['48'], 'param': ['sf']}",
+    "ifs-h072-phase": "Cannot find index entries matching {'type': ['fc'], 'step': ['72'], 'param': ['sf']}",
+    "ifs-h120-phase": "Cannot find index entries matching {'type': ['fc'], 'step': ['120'], 'param': ['sf']}",
     "ifs-h168-phase": "Cannot find index entries matching {'type': ['fc'], 'step': ['168'], 'param': ['sf']}",
     "ifs-h240-phase": "Cannot find index entries matching {'type': ['fc'], 'step': ['240'], 'param': ['sf']}",
     "ifs-h360-phase": "Cannot find index entries matching {'type': ['fc'], 'step': ['360'], 'param': ['sf']}"
@@ -151,6 +147,22 @@
       "360": [
         "rain6h",
         "snow6h"
+      ],
+      "24": [
+        "rain6h",
+        "snow6h"
+      ],
+      "48": [
+        "rain6h",
+        "snow6h"
+      ],
+      "72": [
+        "rain6h",
+        "snow6h"
+      ],
+      "120": [
+        "rain6h",
+        "snow6h"
       ]
     },
     "aifs-single": {
@@ -161,38 +173,6 @@
       "168": [],
       "240": [],
       "360": []
-    }
-  },
-  "precip_units": {
-    "aifs-single": {
-      "24": {
-        "tp": "kg m**-2",
-        "sf": "kg m**-2"
-      },
-      "48": {
-        "tp": "kg m**-2",
-        "sf": "kg m**-2"
-      },
-      "72": {
-        "tp": "kg m**-2",
-        "sf": "kg m**-2"
-      },
-      "120": {
-        "tp": "kg m**-2",
-        "sf": "kg m**-2"
-      },
-      "168": {
-        "tp": "kg m**-2",
-        "sf": "kg m**-2"
-      },
-      "240": {
-        "tp": "kg m**-2",
-        "sf": "kg m**-2"
-      },
-      "360": {
-        "tp": "kg m**-2",
-        "sf": "kg m**-2"
-      }
     }
   }
 }
