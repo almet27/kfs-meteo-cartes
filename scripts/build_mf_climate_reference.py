@@ -30,7 +30,7 @@ def read(dep,ids):
                 if sid not in ids or len(day)!=8 or not "19910101"<=day<="20201231":continue
                 y,m,d=int(day[:4]),int(day[4:6]),int(day[6:])
                 tn,tx,tm,rr,w=map(lambda k:val(r,k),("TN","TX","TM","RR","FFM"))
-                if tm is None:tm=val(r,"TNTXM")
+                tm=(tn+tx)/2 if tn is not None and tx is not None and tn<=tx else None
                 if rr is not None and rr<0:rr=None
                 rows[sid][(y,m)][d]=(tn,tx,tm,rr,w*3.6 if w is not None and w>=0 else None,int(tn<=0) if tn is not None else None,int(rr>=1) if rr is not None else None)
     return rows
@@ -51,7 +51,7 @@ def station(sid,rows):
                         sums[i]+=v
                         accum[day-1][i].append(sums[i]/day if i in (0,1,2,4) else sums[i])
         months.append([[{"n":len(v),"v":round(statistics.mean(v),3) if len(v)>=(6 if m==2 and day==29 else 24) else None} for v in a] for day,a in enumerate(accum,1)])
-    return {"schema":1,"station":sid,"reference":"1991-2020","fields":FIELDS,"months":months}
+    return {"schema":1,"station":sid,"reference":"1991-2020","temperature_method":"paired_tn_tx_half_sum","fields":FIELDS,"months":months}
 def task(item):
     dep,ids=item
     try:
@@ -71,5 +71,5 @@ def main():
             results.append(result);print(result,flush=True)
     n=sum(r[1] for r in results)
     if n<400:raise SystemExit("Coverage insufficient; do not publish")
-    save(OUT/"index.json",{"schema":1,"reference":"1991-2020","generated_at":dt.datetime.now(dt.timezone.utc).isoformat(),"stations":n,"departments_failed":[r[0] for r in results if r[2]]})
+    save(OUT/"index.json",{"schema":1,"reference":"1991-2020","temperature_method":"paired_tn_tx_half_sum","generated_at":dt.datetime.now(dt.timezone.utc).isoformat(),"stations":n,"departments_failed":[r[0] for r in results if r[2]]})
 if __name__=="__main__":main()
