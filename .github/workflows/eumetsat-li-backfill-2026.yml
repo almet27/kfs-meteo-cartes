@@ -26,7 +26,7 @@ jobs:
   collect:
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 85
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,6 +61,7 @@ jobs:
           from zoneinfo import ZoneInfo
           sys.path.insert(0,'foudre-li')
           from parallax import Parallax,LUT,METHOD
+          subprocess.run([sys.executable,'-m','py_compile','foudre-li/archive_station.py'],check=True)
           Parallax(LUT)
           n=int(os.environ['BACKLOG'])
           if not 0<=n<=3: raise ValueError('backlog_days doit être compris entre 0 et 3')
@@ -84,7 +85,7 @@ jobs:
               except Exception: return False
           progress=Path('data/eumetsat-li/progress')
           # Complete interrupted dates before opening new downloads.
-          # Keep the existing serial request rate and runner time budget.
+          # Two isolated downloads per day, with bounded runner time.
           slot=int(datetime.now(ZoneInfo('Europe/Paris')).timestamp()//10800)
           def checkpoint_count(day):
               try:
@@ -115,20 +116,27 @@ jobs:
           if pool and len(chosen)<n:
               offset=(slot*max(1,n))%len(pool)
               chosen+=(pool[offset:]+pool[:offset])[:n-len(chosen)]
+          # Reserve periodic attempts for nearly complete published days, too.
+          repairs=sorted(d for d in missing if usable(d))
+          if n and repairs and slot%4==0:
+              repair=repairs[(slot//4)%len(repairs)]
+              chosen=(chosen+[repair])[:n-1]+[repair] if len(chosen)>=n else chosen+[repair]
           targets=([recent_target] if recent_target else [])+chosen
           print("Priorites",[(str(d),counts[d]) for d in targets],flush=True)
           for day in targets:
               p=base/(day.isoformat()+'.json')
               print('COLLECTE',day,flush=True)
               try:
-                  subprocess.run([sys.executable,'foudre-li/archive_station.py','--date',day.isoformat()],check=True,timeout=720)
+                  subprocess.run([sys.executable,'foudre-li/archive_station.py','--date',day.isoformat(),'--workers','2','--budget-seconds','900'],check=True,timeout=1080)
               except (subprocess.CalledProcessError,subprocess.TimeoutExpired):
                   if p.exists() and not complete(day):
                       try:
                           d=json.loads(p.read_text())
                           if d.get('complete') is False and d.get('pilot') is False and d.get('date')==day.isoformat() and d.get('parallax')==METHOD and d.get('radius_km')==15 and .99<=d.get('coverage_fraction',0)<=1 and 0<=d.get('max_gap_seconds',9999)<=900:
-                              p.replace(partial/p.name)
-                              print('JOUR PARTIEL CONSERVE POUR CARTES',day,flush=True)
+                              old=partial/p.name
+                              if not usable(day) or d['coverage_fraction']>=json.loads(old.read_text())['coverage_fraction']:
+                                  p.replace(old)
+                                  print('JOUR PARTIEL CONSERVE POUR CARTES',day,flush=True)
                       finally:
                           if p.exists(): p.unlink()
                   print('JOUR NON COMPLET',day,flush=True)
