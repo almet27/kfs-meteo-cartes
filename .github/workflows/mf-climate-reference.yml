@@ -1,6 +1,10 @@
 name: KFS - normales climatologiques MF
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ['KFS - archives quotidiennes MF']
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: '45 3 1 * *'
   push:
@@ -14,13 +18,32 @@ concurrency:
   cancel-in-progress: false
 jobs:
   references:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Check missing station references
+        id: coverage
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          idx=json.loads(Path("climato/mf-daily/2026/index.json").read_text())
+          missing=[s["id"] for s in idx["stations"] if not Path("climato/mf-reference", s["id"]+".json").exists()]
+          print("Missing references:", len(missing))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("needed="+str(bool(missing) or os.environ["EVENT"]!="workflow_run").lower(), file=out)
+          PY
       - name: Precompute validated references
+        if: steps.coverage.outputs.needed == 'true'
         run: python scripts/build_mf_climate_reference.py
       - name: Publish
+        if: steps.coverage.outputs.needed == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
