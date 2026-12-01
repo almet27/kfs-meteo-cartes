@@ -9,6 +9,7 @@ import os
 import time
 import signal
 import hashlib
+import multiprocessing as mp
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -31,11 +32,50 @@ def bounded_product(product,name):
         signal.setitimer(signal.ITIMER_REAL,0)
         signal.signal(signal.SIGALRM,old)
 
+# Isolated processes: SIGALRM works per worker, and NetCDF is never decoded
+# concurrently in threads. Product handles are inherited, not pickled.
+_ARCHIVE_TASKS = []
+def archive_worker(index):
+    product,name,begin,finish=_ARCHIVE_TASKS[index]
+    try:
+        return index,bounded_product(product,name),None
+    except (ProductDeadline,Exception) as exc:
+        return index,None,type(exc).__name__
+
+def archive_results(tasks,workers,deadline):
+    global _ARCHIVE_TASKS
+    _ARCHIVE_TASKS=tasks
+    if workers==1 or len(tasks)<2:
+        for i in range(len(tasks)):
+            if time.monotonic()>=deadline:break
+            yield archive_worker(i)
+        return
+    # Linux GitHub runner. Limit concurrent downloads to two, including retries.
+    ctx=mp.get_context("fork")
+    pool=ctx.Pool(processes=min(workers,len(tasks)))
+    try:
+        results=pool.imap_unordered(archive_worker,range(len(tasks)),chunksize=1)
+        for _ in tasks:
+            remaining=deadline-time.monotonic()
+            if remaining<=0:break
+            try:
+                result=results.next(timeout=remaining)
+            except mp.TimeoutError:
+                break
+            yield result
+    finally:
+        pool.terminate()
+        pool.join()
+        _ARCHIVE_TASKS=[]
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--date",required=True)
     p.add_argument("--pilot",action="store_true")
+    p.add_argument("--workers",type=int,choices=(1,2),default=1)
+    p.add_argument("--budget-seconds",type=int,default=540)
     a=p.parse_args()
+    if not 60<=a.budget_seconds<=900:p.error("--budget-seconds must be 60..900")
     day=datetime.strptime(a.date,"%Y-%m-%d").replace(tzinfo=ZoneInfo("Europe/Paris"))
     start=day.astimezone(timezone.utc)
     if a.pilot: start+=timedelta(hours=16)
@@ -90,24 +130,35 @@ def main():
         tmp=checkpoint.with_suffix(".tmp")
         tmp.write_text(json.dumps({**signature,"products":sorted(seen),"hits":hits.tolist()},separators=(",",":")))
         tmp.replace(checkpoint)
-    deadline=time.monotonic()+540
+    deadline=time.monotonic()+a.budget_seconds
     failed=0
     # Étendre le filtrage du décodeur de production pour tenir compte
     # du rayon et du décalage de parallaxe aux frontières du domaine.
     import collect
     collect.WEST,collect.SOUTH,collect.EAST,collect.NORTH=-8.0,40.0,10.5,52.5
+    tasks=[]; catalogue_intervals=[]; catalog_names=set()
     for product in sorted(products,key=str):
         name=str(product)
         m=PRODUCT_TIME.search(name)
-        if not m: continue
+        if not m or name in catalog_names:continue
         begin,finish=[datetime.strptime(s,"%Y%m%d%H%M%S").replace(tzinfo=timezone.utc) for s in m.groups()]
-        if finish<=start or begin>=end or name in seen: continue
-        if time.monotonic()>deadline:break
-        try:
-            pts=bounded_product(product,name)
-        except (ProductDeadline,Exception) as exc:
+        if finish<=start or begin>=end:continue
+        catalog_names.add(name)
+        catalogue_intervals.append((max(start,begin),min(end,finish)))
+        if name not in seen:tasks.append((product,name,begin,finish))
+    def coverage_stats(seq):
+        cursor=start; covered=0.; gap=0.
+        for x,y in sorted(seq):
+            if x>cursor:gap=max(gap,(x-cursor).total_seconds())
+            if y>cursor:covered+=(y-max(x,cursor)).total_seconds();cursor=y
+        return covered/(end-start).total_seconds(),max(gap,(end-cursor).total_seconds())
+    catalog_coverage,catalog_gap=coverage_stats(catalogue_intervals)
+    print("CATALOGUE",a.date,len(catalog_names),"produits","couverture",round(catalog_coverage,6),"lacune max secondes",catalog_gap,"restants",len(tasks),"workers",a.workers,flush=True)
+    for index,pts,error in archive_results(tasks,a.workers,deadline):
+        product,name,begin,finish=tasks[index]
+        if error is not None:
             failed+=1
-            print("PRODUIT DIFFERE",begin.isoformat(),type(exc).__name__,flush=True)
+            print("PRODUIT DIFFERE",begin.isoformat(),error,flush=True)
             continue
         seen.add(name); intervals.append((max(start,begin),min(end,finish))); decoded+=1
         lat=[];lon=[]
@@ -128,10 +179,12 @@ def main():
     seconds=(end-start).total_seconds()
     # Les petites discontinuités de chronométrage sont tolérées, pas un cycle manquant.
     complete=coverage/seconds>=.995 and largest_gap<=30
+    print("DIAGNOSTIC",a.date,"catalogue",len(catalog_names),"decodes",decoded,"echecs",failed,"non_traites",max(0,len(tasks)-(decoded-(len(catalog_names)-len(tasks)))-failed),flush=True)
     data={"schema":1,"source":"EUMETSAT MTG LI LFL EO:EUM:DAT:0691","date":a.date,
           "pilot":a.pilot,"start_utc":start.isoformat(),"end_utc":end.isoformat(),
           "radius_km":15,"parallax":METHOD if table else "uncorrected_pilot_only","products":decoded,"coverage_fraction":round(coverage/seconds,6),
           "max_gap_seconds":largest_gap,"complete":complete,"station_count":len(stations),
+          "catalogue_products":len(catalog_names),"catalogue_coverage_fraction":round(catalog_coverage,6),"catalogue_max_gap_seconds":catalog_gap,"failed_products_this_run":failed,
           "stations_with_flashes":{s[0]:int(h) for s,h in zip(stations,hits) if h>0},
           "station_ids":[s[0] for s in stations]}
     out=Path("data/eumetsat-li/pilot.json" if a.pilot else f"data/eumetsat-li/daily/{a.date}.json")
