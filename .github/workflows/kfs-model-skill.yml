@@ -13,6 +13,8 @@ on:
       - 'scripts/build_model_regimes.py'
       - '.github/workflows/kfs-model-skill.yml'
   schedule:
+    # Premier bilan le 1er, puis mise à jour chaque lundi.
+    - cron: '35 7 1 * *'
     - cron: '35 7 * * 1'
 
 permissions:

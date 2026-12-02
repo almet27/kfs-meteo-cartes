@@ -256,6 +256,12 @@ def build(month, today):
         "aifs_control_attempted_utc": datetime.now(timezone.utc).isoformat() if optional_models else None,
         "points": POINTS,
         "run_dates": runs,
+        "coverage": {
+            "status": "complete" if len(runs) == sum(1 for day in RUN_DAYS if day <= (date(first.year + (first.month == 12), first.month % 12 + 1, 1) - timedelta(days=1)).day) else "provisional",
+            "verified_run_count": len(runs),
+            "expected_run_count": sum(1 for day in RUN_DAYS if day <= (date(first.year + (first.month == 12), first.month % 12 + 1, 1) - timedelta(days=1)).day),
+            "reference_cutoff": (today - timedelta(days=5)).isoformat(),
+        },
         "regimes": {},
         "errors": failures[:30],
     }

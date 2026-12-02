@@ -268,6 +268,12 @@ def build(month, today):
         "method": "MAE, 12 lieux; runs 00 UTC des jours 1, 5, 9, 13, 17, 21, 25, 29 du mois; validité 00 UTC à J+1..J+15; échantillon commun aux modèles disponibles",
         "sites": [x[0] for x in SITES],
         "run_dates": accepted_runs,
+        "coverage": {
+            "status": "complete" if len(accepted_runs) == sum(1 for day in RUN_DAYS if day <= (date(first.year + (first.month == 12), first.month % 12 + 1, 1) - timedelta(days=1)).day) else "provisional",
+            "verified_run_count": len(accepted_runs),
+            "expected_run_count": sum(1 for day in RUN_DAYS if day <= (date(first.year + (first.month == 12), first.month % 12 + 1, 1) - timedelta(days=1)).day),
+            "reference_cutoff": (today - timedelta(days=5)).isoformat(),
+        },
         "requested_run_days": list(RUN_DAYS),
         "models": {**active_models, **{m: api for m, api in optional_models.items()
                                        if any(max(extra_counts[v][m]) for v in VARIABLES)}},
