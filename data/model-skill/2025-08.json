@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "period": "2025-08",
-  "generated_utc": "2026-11-22T16:02:02.068981+00:00",
+  "generated_utc": "2026-12-02T21:56:13.470645+00:00",
   "territory": "France métropolitaine, Corse comprise",
   "reference": "Réanalyse ERA5 (référence modélisée, pas relevés de stations)",
   "method": "MAE, 12 lieux; runs 00 UTC des jours 1, 5, 9, 13, 17, 21, 25, 29 du mois; validité 00 UTC à J+1..J+15; échantillon commun aux modèles disponibles",
@@ -29,6 +29,12 @@
     "2025-08-25",
     "2025-08-29"
   ],
+  "coverage": {
+    "status": "complete",
+    "verified_run_count": 8,
+    "expected_run_count": 8,
+    "reference_cutoff": "2026-11-27"
+  },
   "requested_run_days": [
     1,
     5,
@@ -42,12 +48,25 @@
   "models": {
     "ifs": "ecmwf_ifs",
     "aifs": "ecmwf-aifs-single-forecast",
-    "gfs": "noaa-gfs-forecast"
+    "gfs": "noaa-gfs-forecast",
+    "aifs_control": "ecmwf-aifs-ens-forecast"
   },
-  "source": "Open-Meteo IFS HRES 9km, Dynamical AIFS/GFS, ERA5",
+  "source": "Open-Meteo IFS, Dynamical.org AIFS/GFS/AIFS ENS, ERA5",
   "notes": [
-    "AIGFS exclu avant avril 2026; résolution IFS historique différente"
+    "AIGFS exclu avant avril 2026; résolution IFS historique différente",
+    "AIFS ENS Control (membre 0) distinct d'AIFS Single ; échantillon optionnel, n par modèle."
   ],
+  "aifs_control_run_dates": [
+    "2025-08-01",
+    "2025-08-05",
+    "2025-08-09",
+    "2025-08-13",
+    "2025-08-17",
+    "2025-08-21",
+    "2025-08-25",
+    "2025-08-29"
+  ],
+  "aifs_control_attempted_utc": "2026-12-02T21:56:13.470714+00:00",
   "metrics": {
     "temperature_2m": {
       "unit": "°C",
@@ -119,6 +138,93 @@
           2.762,
           2.77,
           2.749
+        ],
+        "aifs_control": [
+          1.092,
+          1.312,
+          1.338,
+          1.425,
+          1.729,
+          1.801,
+          2.195,
+          2.629,
+          2.583,
+          2.768,
+          2.359,
+          2.513,
+          2.527,
+          2.677,
+          3.246
+        ]
+      },
+      "n_by_model": {
+        "ifs": [
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96
+        ],
+        "aifs": [
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96
+        ],
+        "gfs": [
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96
+        ],
+        "aifs_control": [
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96
         ]
       }
     },
@@ -192,6 +298,93 @@
           5.985,
           4.995,
           5.787
+        ],
+        "aifs_control": [
+          0.427,
+          0.492,
+          0.79,
+          1.191,
+          1.39,
+          1.838,
+          2.261,
+          2.274,
+          2.75,
+          3.464,
+          2.953,
+          4.818,
+          5.033,
+          4.009,
+          5.128
+        ]
+      },
+      "n_by_model": {
+        "ifs": [
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96
+        ],
+        "aifs": [
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96
+        ],
+        "gfs": [
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96
+        ],
+        "aifs_control": [
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96
         ]
       }
     }
