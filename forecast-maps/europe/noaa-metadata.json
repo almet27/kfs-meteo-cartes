@@ -1,10 +1,10 @@
 {
-  "generated_utc": "2026-12-03T17:19:29.040700+00:00",
-  "run_utc": "2026-12-03T12:00:00+00:00",
+  "generated_utc": "2026-12-03T21:44:34.484250+00:00",
+  "run_utc": "2026-12-03T18:00:00+00:00",
   "runs_utc": {
     "gfs": {
-      "24": "2026-12-03T12:00:00+00:00",
-      "48": "2026-12-03T12:00:00+00:00",
+      "24": "2026-12-03T18:00:00+00:00",
+      "48": "2026-12-03T18:00:00+00:00",
       "72": "2026-12-03T12:00:00+00:00",
       "120": "2026-12-03T12:00:00+00:00",
       "168": "2026-12-03T12:00:00+00:00",
@@ -12,7 +12,7 @@
       "360": "2026-12-03T12:00:00+00:00"
     },
     "aigfs": {
-      "24": "2026-12-03T12:00:00+00:00",
+      "24": "2026-12-03T18:00:00+00:00",
       "48": "2026-12-03T12:00:00+00:00",
       "72": "2026-12-03T12:00:00+00:00",
       "120": "2026-12-03T12:00:00+00:00",
@@ -132,15 +132,15 @@
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 13901,
-        "wet_cells_total": 46253
+        "wet_cells_with_valid_phase": 14445,
+        "wet_cells_total": 45128
       },
       "48": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 15515,
-        "wet_cells_total": 46546
+        "wet_cells_with_valid_phase": 17733,
+        "wet_cells_total": 47478
       },
       "72": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
@@ -179,5 +179,10 @@
       }
     }
   },
-  "errors": {}
+  "errors": {
+    "aigfs-h048-t850": "[Errno 2] No such file or directory: '/home/runner/data/aigfs/20261203/subset_601c9aeb__aigfs.t18z.pres.f048.grib2'",
+    "aigfs-h048-z500_msl": "[Errno 2] No such file or directory: '/home/runner/data/aigfs/20261203/subset_601c0967__aigfs.t18z.sfc.f048.grib2'",
+    "aigfs-h048-wind10m": "[Errno 2] No such file or directory: '/home/runner/data/aigfs/20261203/subset_601c795e__aigfs.t18z.sfc.f048.grib2'",
+    "aigfs-h048-precip6h": "[Errno 2] No such file or directory: '/home/runner/data/aigfs/20261203/subset_601c88ed__aigfs.t18z.sfc.f048.grib2'"
+  }
 }
