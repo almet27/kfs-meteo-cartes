@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-03T16:26:10.941149+00:00",
+  "generated_utc": "2026-12-03T16:44:42.696442+00:00",
   "run_utc": "2026-12-03T12:00:00+00:00",
   "runs_utc": {
     "gfs": {
@@ -7,8 +7,8 @@
       "48": "2026-12-03T12:00:00+00:00",
       "72": "2026-12-03T12:00:00+00:00",
       "120": "2026-12-03T12:00:00+00:00",
-      "168": "2026-12-03T06:00:00+00:00",
-      "240": "2026-12-03T06:00:00+00:00",
+      "168": "2026-12-03T12:00:00+00:00",
+      "240": "2026-12-03T12:00:00+00:00",
       "360": "2026-12-03T06:00:00+00:00"
     },
     "aigfs": {
@@ -160,15 +160,15 @@
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 15161,
-        "wet_cells_total": 42501
+        "wet_cells_with_valid_phase": 12409,
+        "wet_cells_total": 40804
       },
       "240": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 13554,
-        "wet_cells_total": 44079
+        "wet_cells_with_valid_phase": 13769,
+        "wet_cells_total": 46706
       },
       "360": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
@@ -179,10 +179,5 @@
       }
     }
   },
-  "errors": {
-    "gfs-h168-t850": "[Errno 2] No such file or directory: '/home/runner/data/gfs/20261203/subset_c6fe153b__gfs.t12z.pgrb2.0p25.f168'",
-    "gfs-h168-z500_msl": "[Errno 2] No such file or directory: '/home/runner/data/gfs/20261203/subset_c6fe795e__gfs.t12z.pgrb2.0p25.f168'",
-    "gfs-h168-wind10m": "[Errno 2] No such file or directory: '/home/runner/data/gfs/20261203/subset_c6feace5__gfs.t12z.pgrb2.0p25.f168'",
-    "gfs-h168-precip6h": "[Errno 2] No such file or directory: '/home/runner/data/gfs/20261203/subset_c6fed592__gfs.t12z.pgrb2.0p25.f168'"
-  }
+  "errors": {}
 }
