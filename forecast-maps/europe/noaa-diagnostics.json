@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_utc": "2026-12-03T11:14:44.970048+00:00",
+  "generated_utc": "2026-12-03T15:46:48.091118+00:00",
   "source_run_utc": "2026-11-08T12:00:00+00:00",
   "source": "NOAA GFS / AIGFS / NCEP NOMADS",
   "models": {
@@ -1663,7 +1663,9 @@
     "aigfs-h168-required": "T850, pression ou Z500 absent : scénario exclu de l'analyse",
     "aigfs-h360-required": "T850, pression ou Z500 absent : scénario exclu de l'analyse",
     "aigfs-h240-required": "T850, pression ou Z500 absent : scénario exclu de l'analyse",
-    "aigfs-h168-wind850": "[Errno 2] No such file or directory: '/home/runner/data/aigfs/20261202/subset_1afea471__aigfs.t12z.pres.f168.grib2'"
+    "aigfs-h168-wind850": "[Errno 2] No such file or directory: '/home/runner/data/aigfs/20261202/subset_1afea471__aigfs.t12z.pres.f168.grib2'",
+    "aigfs-h072-wind850": "\nNo index file was found for None\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
+    "aigfs-h072-required": "T850, pression ou Z500 absent : scénario exclu de l'analyse"
   },
   "steps_h": [
     72,
