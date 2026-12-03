@@ -59,6 +59,29 @@ jobs:
           gh workflow run "$workflow" --repo "$GH_REPO" --ref main
           echo "AROME Live: recovery generation requested."
         continue-on-error: true
+      - name: Surveiller les previsions horaires et les phases Live
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          for workflow in hourly-web.yml hourly-precip-phase.yml; do
+            state="$(gh api "repos/$GH_REPO/actions/workflows/$workflow" --jq .state)" || continue
+            if [ "$state" = disabled_inactivity ]; then
+              gh workflow enable "$workflow" --repo "$GH_REPO" || continue
+            elif [ "$state" != active ]; then
+              echo "::warning::$workflow state $state; not overriding an explicit disable."
+              continue
+            fi
+            recent="$(gh run list --repo "$GH_REPO" --workflow "$workflow" --limit 5 --json status,createdAt)" || continue
+            if python -c 'import json,sys; from datetime import datetime,timezone,timedelta; r=json.load(sys.stdin); now=datetime.now(timezone.utc); sys.exit(0 if any(x["status"]!="completed" or now-datetime.fromisoformat(x["createdAt"].replace("Z","+00:00"))<timedelta(minutes=180) for x in r) else 1)' <<< "$recent"; then
+              echo "$workflow: generation active or checked within three hours."
+              continue
+            fi
+            gh workflow run "$workflow" --repo "$GH_REPO" --ref main || echo "::warning::$workflow recovery dispatch failed."
+          done
+        continue-on-error: true
       - name: Relancer /tendance dès que le cycle IFS complet est disponible
         env:
           GH_TOKEN: ${{ github.token }}
