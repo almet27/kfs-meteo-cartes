@@ -1,4 +1,4 @@
-name: Modèle KFS Consensus 15 jours
+name: Modèle KFS 15 jours
 on:
   workflow_dispatch:
   push:
@@ -6,7 +6,7 @@ on:
       - 'scripts/generate_kfs_consensus.py'
       - '.github/workflows/previsions-kfs-consensus.yml'
   schedule:
-    - cron: '17 5-11,17-23 * * *'
+    - cron: '17 * * * *'
 permissions:
   contents: write
 concurrency:
@@ -43,7 +43,7 @@ jobs:
           fi
           git add forecast-maps/europe/kfs-h*.png forecast-maps/europe/kfs-h*-grid.npz forecast-maps/europe/kfs-model-metadata.json data/kfs-model-verification/
           if git diff --cached --quiet; then exit 0; fi
-          git commit -m 'Publier modèle KFS Consensus vérifié'
+          git commit -m 'Publier modèle KFS vérifié'
           for attempt in 1 2 3 4 5 6; do
             git pull --rebase origin main
             if git push origin HEAD:main; then exit 0; fi
