@@ -34,6 +34,10 @@ IFS_MAX = 360
 STALE_IFS_FACTOR = .75  # provisional, pending cycle-specific verification
 GRAPHCAST_GRACE_HOURS = 8
 BASE_MODELS = ("ifs", "aifs-single", "gfs")
+SKILL_ROOT = Path("data/model-skill")
+SKILL_IDS = {"ifs":"ifs","aifs-single":"aifs","gfs":"gfs","graphcast":"graphcast"}
+SKILL_REGIMES = ("blocage_atlantique","anticyclone_scandinave","flux_zonal")
+SKILL_METHOD = "50% trois mois complets / 30% dernier mois complet / 20% convergence actuelle; MAE gradients de pression appariés; expérimental"
 LON = np.arange(-67, 42.001, .25)
 LAT = np.arange(28, 87.001, .25)
 SCALES = {"msl": 12., "gh": 12., "t850": 5.}  # hPa, dam, degC
@@ -186,7 +190,104 @@ def graphcast_fields(run,fs):
     return result
 
 
-def weights(step, active, ifs_age=0, intermediate=False):
+def load_skill(run, root=SKILL_ROOT):
+    """Only completed, recent and fully sampled months. Never use future verifying dates."""
+    reports=[]
+    for path in sorted(root.glob("????-??-regimes.json"),reverse=True):
+        try:
+            d=json.loads(path.read_text())
+            month=d["period"]
+            start=datetime.fromisoformat(month+"-01").replace(tzinfo=timezone.utc)
+            age_months=(run.year-start.year)*12+run.month-start.month
+            if not 1<=age_months<=6:
+                continue
+            dates=[f"{month}-{day:02d}" for day in (1,5,9,13,17,21,25,29)]
+            if d["run_dates"]!=dates or datetime.fromisoformat(dates[-1]).replace(tzinfo=timezone.utc)+timedelta(days=16)>run:
+                continue
+            coverage=d.get("coverage",{})
+            if coverage and (coverage.get("status")!="complete" or coverage.get("verified_run_count")!=8 or coverage.get("expected_run_count")!=8):
+                continue
+            if not {"ifs","aifs","gfs"}<=set(d["models"]):
+                continue
+            extra={}
+            try:
+                x=json.loads(path.with_name(month+"-regimes-ai.json").read_text())
+                if (x["period"]==month and x["run_dates"]==dates
+                    and x["baseline_generated_utc"]==d["generated_utc"]
+                    and x["models"].get("graphcast")==CODE):
+                    extra=x["regimes"]
+            except (OSError,ValueError,KeyError,TypeError):
+                pass
+            reports.append((month,d["regimes"],extra))
+        except (OSError,ValueError,KeyError,TypeError):
+            continue
+    return reports
+
+
+def paired_errors(report,step,models):
+    """All selected models must have the same complete 8 x 4 verifying hours."""
+    month,base,extra=report
+    i=step//24-1
+    errors={m:[] for m in models}
+    try:
+        for regime in SKILL_REGIMES:
+            r=base[regime]
+            n=r["n"][i]
+            if n!=32:
+                return None
+            for m in models:
+                name=SKILL_IDS[m]
+                src=extra[regime] if m=="graphcast" else r
+                ns=src.get("n_by_model",{}).get(name)
+                if (m=="graphcast" and ns is None) or (ns is not None and ns[i]!=n):
+                    return None
+                v=src["index_mae_hpa"][name][i]
+                if v is None or not math.isfinite(v) or v<0:
+                    return None
+                errors[m].append(float(v))
+    except (KeyError,IndexError,TypeError,ValueError):
+        return None
+    return {m:sum(a)/len(a) for m,a in errors.items()}
+
+
+def normalize(values):
+    total=sum(values.values())
+    if not math.isfinite(total) or total<=0:
+        raise ValueError("Invalid skill weights")
+    return {m:v/total for m,v in values.items()}
+
+
+def adaptive_weights(step, prior, distance, ifs_age, reports):
+    models=list(prior)
+    def matched(ms):
+        return [(r[0],e) for r in reports if (e:=paired_errors(r,step,ms)) is not None][:3]
+    rows=matched(models)
+    reserved={}
+    # Do not rank GraphCast on a different sample; preserve its prior share if unmatched.
+    if "graphcast" in models and len(rows)<3:
+        reserved={"graphcast":prior["graphcast"]}
+        models=[m for m in models if m!="graphcast"]
+        rows=matched(models)
+    if len(rows)<3:
+        return prior,{"status":"fallback","reason":"moins de trois mois complets appariés","months":[m for m,_ in rows]}
+    def score(errors):
+        # Temper inverse error to limit sensitivity to an eight-run sample.
+        return normalize({m:1./math.sqrt(max(.1,errors[m])) for m in models})
+    monthly=[score(e) for _,e in rows]
+    rolling={m:sum(a[m] for a in monthly)/3 for m in models}
+    latest=monthly[0]
+    consensus=normalize({m:1./(1.+sum(distance(m,b) for b in models if b!=m)/max(1,len(models)-1)) for m in models})
+    combined={m:.50*rolling[m]+.30*latest[m]+.20*consensus[m] for m in models}
+    if ifs_age and "ifs" in combined:
+        combined["ifs"]*=STALE_IFS_FACTOR
+    adjusted=normalize(combined)
+    result={**{m:v*(1.-sum(reserved.values())) for m,v in adjusted.items()},**reserved}
+    return result,{"status":"adaptive","months":[m for m,_ in rows],"metric":"MAE des trois gradients MSLP, hPa",
+                   "models":models,"fixed_weights":reserved,"monthly_mae":{m:e for m,e in rows},
+                   "rolling_component":rolling,"latest_component":latest,"convergence_component":consensus}
+
+
+def weights(step, active, ifs_age=0, intermediate=False, skill=None, audit=None):
     # Same base anchors and synoptic agreement bonus as the 15-day tendency.
     # Intermediate steps use linear weights, NOT interpolated meteorological fields.
     knots=[3,7,10,15]
@@ -220,7 +321,11 @@ def weights(step, active, ifs_age=0, intermediate=False):
     total=sum(base.values())
     result={k:v/total*(1.-gc) for k,v in base.items()}
     if gc:result["graphcast"]=gc
-    if abs(sum(result.values())-1.)>1e-8:
+    if skill is not None:
+        result,meta=adaptive_weights(step,result,distance,ifs_age,skill)
+        if audit is not None:
+            audit.update(meta)
+    if abs(sum(result.values())-1.)>1e-8 or set(result)!=set(active) or min(result.values())<0:
         raise ValueError("Weight normalization failed")
     spread=max(distance(a,b) for a in active for b in active)
     return result,winner,spread
@@ -281,11 +386,14 @@ def generate(run,fs, use_graphcast=True):
         stage=tmp/"publish"
         stage.mkdir()
         maps,details,grids,archive={},{},{},{}
+        skill=load_skill(run)
+        print("KFS skill months", [r[0] for r in skill],flush=True)
         for step in STEPS:
             active={m:by_step[step] for m,by_step in inputs.items() if step in by_step}
             runs={m:(ifs_runs[step] if m=="ifs" else run) for m in active}
             age=int((run-runs["ifs"]).total_seconds()/3600) if "ifs" in runs else 0
-            w,bonus,spread=weights(step,active,age,run.hour in (6,18))
+            audit={}
+            w,bonus,spread=weights(step,active,age,run.hour in (6,18),skill,audit)
             blend={k:sum(w[m]*g[k] for m,g in active.items()).astype(np.float32) for k in FIELDS}
             if not all(np.isfinite(v).all() for v in blend.values()):
                 raise ValueError("Invalid consensus")
@@ -303,7 +411,7 @@ def generate(run,fs, use_graphcast=True):
             maps[str(step)]=names
             grids[str(step)]="forecast-maps/europe/"+name
             details[str(step)]={"valid_utc":(run+timedelta(hours=step)).isoformat(),"weights":w,"bonus_model":bonus,
-                                "normalized_spread":round(spread,3),"runs_utc":{m:r.isoformat() for m,r in runs.items()},"ifs_age_hours":age if "ifs" in runs else None}
+                                "normalized_spread":round(spread,3),"skill":audit,"runs_utc":{m:r.isoformat() for m,r in runs.items()},"ifs_age_hours":age if "ifs" in runs else None}
             archive[str(step)]=sample({**active,"kfs":blend})
             print("KFS verified",step,w,flush=True)
         assert len(maps)==15 and len(list(stage.glob("*.png")))==30
@@ -311,7 +419,7 @@ def generate(run,fs, use_graphcast=True):
                   "run_utc":run.isoformat(),"step_hours":24,"steps":list(STEPS),"maps":{"kfs":maps},
                   "runs_utc":{"kfs":{str(s):run.isoformat() for s in STEPS}},"details":details,"grids":grids,
                   "source":"Native IFS, AIFS, GFS, GraphCast NOAA/CIRA (IFS initialization)","graphcast_source_url":graphcast_url(run) if use_graphcast else None,
-                  "graphcast_max_hours":240 if use_graphcast else 0,"style":STYLE_VERSION,"method":"Pondération expérimentale KFS; IFS précédent aligné à validité identique et coefficient 0,75 si âgé de 6h; IFS absent à J+15 des runs 06/18Z; GraphCast 20% puis 15/10% si disponible.",
+                  "graphcast_max_hours":240 if use_graphcast else 0,"style":STYLE_VERSION,"skill_method":SKILL_METHOD,"skill_months":[r[0] for r in skill[:3]],"method":"Pondération adaptative KFS sur scores appariés de gradients MSLP et convergence; poids historiques si données insuffisantes; IFS précédent coefficient 0,75, absent à J+15 des runs 06/18Z.",
                   "units":{"msl_hpa":"hPa","z500_dam":"dam","t850_c":"°C"}}
         # Only a complete cycle enters the repository. Git commit publishes all files together.
         for path in stage.iterdir():
@@ -355,7 +463,24 @@ def self_test():
                     if age:
                         fresh,_,_=weights(step,active,0,True)
                         assert w["ifs"]<fresh["ifs"]
-    print("KFS four-cycle tests passed")
+    # Synthetic paired archive: best model receives more weight, missing GraphCast
+    # retains its prior share; no partial month or mismatched count is accepted.
+    r={"n":[32]*15,"index_mae_hpa":{"ifs":[1.]*15,"aifs":[2.]*15,"gfs":[4.]*15}}
+    x={"n_by_model":{"graphcast":[32]*9+[0]*6},"index_mae_hpa":{"graphcast":[.5]*9+[None]*6}}
+    reports=[(m,{k:r for k in SKILL_REGIMES},{k:x for k in SKILL_REGIMES}) for m in ("2026-10","2026-09","2026-08")]
+    active={m:fake for m in (*BASE_MODELS,"graphcast")}
+    audit={}
+    w,_,_=weights(72,active,skill=reports,audit=audit)
+    assert audit["status"]=="adaptive" and w["graphcast"]>w["ifs"]>w["aifs-single"]>w["gfs"]
+    w,_,_=weights(240,active,skill=reports,audit=audit)
+    assert abs(w["graphcast"]-.10)<1e-8 and audit["fixed_weights"]=={"graphcast":.10}
+    w,_,_=weights(72,active,skill=reports[:2],audit=audit)
+    assert audit["status"]=="fallback"
+    assert w==weights(72,active)[0]
+    assert paired_errors(("bad",{k:{**r,"n":[31]*15} for k in SKILL_REGIMES},{}),72,BASE_MODELS) is None
+    real=load_skill(datetime.now(timezone.utc))
+    print("Complete skill archive:",[v[0] for v in real],flush=True)
+    print("KFS four-cycle and adaptive skill tests passed")
 
 
 def main():
