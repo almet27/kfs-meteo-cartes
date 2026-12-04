@@ -1,0 +1,52 @@
+name: KFS - publier les fonds locaux validés
+on:
+  push:
+    branches: ['preview/kfs-atlas-relief']
+    paths: ['.github/workflows/publish-atlas-local.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: preview/kfs-atlas-relief
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: kfs-atlas-local-normandie
+          run-id: 47337969953
+          github-token: ${{ github.token }}
+          path: /tmp/normandie
+      - uses: actions/download-artifact@v4
+        with:
+          name: kfs-atlas-local-eure
+          run-id: 47337969953
+          github-token: ${{ github.token }}
+          path: /tmp/eure
+      - name: Publier exactement les JPEG validés
+        run: |
+          mkdir -p assets/atlas
+          python - <<'PY'
+          import json,hashlib,shutil
+          from pathlib import Path
+          for zone,size in [('normandie',[2700,1800]),('eure',[2400,2140])]:
+              folder=Path('/tmp')/zone
+              src=folder/'kfs-atlas-france.jpg'
+              m=json.loads((folder/'metadata.json').read_text())
+              assert m['zone']==zone and m['size']==size and m['copernicus_coverage']>.92
+              assert src.read_bytes()[:2]==b'\xff\xd8'
+              m['sha256']=hashlib.sha256(src.read_bytes()).hexdigest()
+              m['bytes']=src.stat().st_size
+              dest=Path('assets/atlas')/f'kfs-atlas-{zone}-v1'
+              shutil.copyfile(src,dest.with_suffix('.jpg'))
+              dest.with_suffix('.json').write_text(json.dumps(m,indent=2))
+              print(zone,m['sha256'],m['bytes'],m['svg_extent'])
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets/atlas/
+          git commit -m 'Publier les atlas locaux Normandie et Eure validés'
+          git push origin HEAD:preview/kfs-atlas-relief
