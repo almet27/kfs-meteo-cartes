@@ -44,11 +44,13 @@
     "aifs": "ecmwf_aifs025_single",
     "aigfs": "ncep_aigfs025",
     "gfs": "ncep_gfs_global",
-    "aifs_control": "ecmwf-aifs-ens-forecast"
+    "aifs_control": "ecmwf-aifs-ens-forecast",
+    "icon": "icon_global"
   },
   "source": "Open-Meteo Single Runs, Dynamical.org AIFS ENS membre 0, ERA5",
   "notes": [
-    "AIFS ENS Control (membre 0) distinct d'AIFS Single ; échantillon optionnel, n par modèle."
+    "AIFS ENS Control (membre 0) distinct d'AIFS Single ; échantillon optionnel, n par modèle.",
+    "ICON Global J+1 à J+7 : ajout sur l'échantillon historique intégral reproduit (IFS, ERA5, mêmes runs, lieux et échéances). Les anciens scores et leur identifiant de génération sont conservés."
   ],
   "aifs_control_run_dates": [
     "2026-10-01",
@@ -166,6 +168,23 @@
           4.335,
           3.833,
           3.594
+        ],
+        "icon": [
+          1.076,
+          1.287,
+          1.092,
+          1.689,
+          1.897,
+          2.143,
+          1.93,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ]
       },
       "n_by_model": {
@@ -253,6 +272,23 @@
           96,
           96,
           96
+        ],
+        "icon": [
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
         ]
       }
     },
@@ -360,6 +396,23 @@
           7.348,
           7.033,
           6.757
+        ],
+        "icon": [
+          0.424,
+          0.868,
+          1.04,
+          1.733,
+          2.377,
+          3.7,
+          3.741,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ]
       },
       "n_by_model": {
@@ -447,9 +500,37 @@
           96,
           96,
           96
+        ],
+        "icon": [
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
         ]
       }
     }
   },
-  "errors": []
+  "errors": [],
+  "icon_run_dates": [
+    "2026-10-01",
+    "2026-10-05",
+    "2026-10-09",
+    "2026-10-13",
+    "2026-10-17",
+    "2026-10-21",
+    "2026-10-25",
+    "2026-10-29"
+  ],
+  "icon_attempted_utc": "2026-12-04T08:48:08.743287+00:00"
 }
