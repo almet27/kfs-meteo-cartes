@@ -1,0 +1,48 @@
+name: Prévisions Europe GraphCast
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/generate_graphcast_forecasts.py'
+      - '.github/workflows/previsions-graphcast.yml'
+  schedule:
+    - cron: '35 3,6,9,15,18,21 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: previsions-graphcast
+  cancel-in-progress: false
+jobs:
+  cartes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Installer et vérifier
+        run: |
+          python -m pip install numpy xarray h5netcdf h5py fsspec aiohttp matplotlib cartopy
+          python -m py_compile scripts/generate_graphcast_forecasts.py scripts/compare_europe_forecasts.py
+      - name: Produire les cartes natives GraphCast
+        run: python scripts/generate_graphcast_forecasts.py
+      - name: Publier seulement les cartes vérifiées
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if [ ! -f forecast-maps/europe/graphcast-metadata.json ]; then
+            echo "Pas encore de données GraphCast vérifiées"
+            exit 0
+          fi
+          git add forecast-maps/europe/graphcast-*.png forecast-maps/europe/graphcast-metadata.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Actualiser GraphCast Europe'
+          for attempt in 1 2 3 4 5 6; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 5
+          done
+          exit 1
