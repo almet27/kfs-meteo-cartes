@@ -25,10 +25,26 @@ if graphcast_path.is_file():
             SOURCES["graphcast"]="graphcast-metadata.json"
     except (ValueError,TypeError,KeyError,OSError):
         pass
-result={"generated_utc":datetime.now(timezone.utc).isoformat(),"maps":{},"models":[key for key,_ in MODELS]+(["graphcast"] if "graphcast" in SOURCES else []),"runs_by_map":{},"errors":{}}
+# KFS Consensus uses the verified complete 00Z/12Z synoptic cycle.
+kfs_path=ROOT/"kfs-model-metadata.json"
+if kfs_path.is_file():
+    try:
+        kc=json.loads(kfs_path.read_text(encoding="utf-8"))
+        age=(datetime.now(timezone.utc)-datetime.fromisoformat(kc["run_utc"])).total_seconds()
+        if (0<=age<=36*3600 and kc.get("schema")==1
+                and kc.get("steps")==list(range(24,361,24))
+                and all(kc.get("runs_utc",{}).get("kfs",{}).get(str(h))==kc["run_utc"]
+                        and all(kc.get("maps",{}).get("kfs",{}).get(str(h),{}).get(f)==f"forecast-maps/europe/kfs-h{h:03}-{f}.png"
+                                and (ROOT/f"kfs-h{h:03}-{f}.png").is_file()
+                                for f in ("t850","z500_msl")) for h in range(24,361,24))):
+            manifest["kfs-model-metadata.json"]=kc
+            SOURCES["kfs"]="kfs-model-metadata.json"
+    except (ValueError,TypeError,KeyError,OSError):
+        pass
+result={"generated_utc":datetime.now(timezone.utc).isoformat(),"maps":{},"models":(["kfs"] if "kfs" in SOURCES else [])+[key for key,_ in MODELS]+(["graphcast"] if "graphcast" in SOURCES else []),"runs_by_map":{},"errors":{}}
 NAVY="#0b2444"
 WHITE="#f4f8ff"
-STYLE_VERSION="kfs-compare-dark-v1"
+STYLE_VERSION="kfs-compare-dark-v2"
 result["style"]=STYLE_VERSION
 TILE_W,TILE_H=875,660
 TITLE_H=54
@@ -41,6 +57,8 @@ for step in STEPS:
         successes=0
         used_runs={}
         active_models=list(MODELS)
+        if "kfs" in SOURCES and field in ("t850","z500_msl"):
+            active_models.insert(0,("kfs","KFS Consensus"))
         if "graphcast" in SOURCES and step<=240 and field in ("t850","z500_msl","wind10m","precip6h"):
             gc=manifest[SOURCES["graphcast"]]["maps"]["graphcast"].get(str(step),{})
             if gc.get(field) and (ROOT/Path(gc[field]).name).is_file():
@@ -59,6 +77,8 @@ for step in STEPS:
                 cycle="RUN indisponible"
             d.rectangle((0,0,TILE_W,TITLE_H),fill="#14375a")
             d.text((15,10),f"{name} • +{step} h",font=header,fill="white")
+            if model=="kfs":
+                d.text((365,16),"Nouveau !",font=font,fill="#ff7373")
             d.text((TILE_W-340,16),cycle,font=font,fill="#d9e2ed")
             if path and (ROOT/Path(path).name).is_file():
                 try:
@@ -84,7 +104,7 @@ for step in STEPS:
             comparison.paste(tile,((i%2)*TILE_W,84+(i//2)*TILE_H))
         filename=f"compare-h{step:03}-{field}.png"
         comparison.save(ROOT/filename,optimize=True)
-        result["maps"].setdefault(str(step),{})[field]={"path":"forecast-maps/europe/"+filename,"available":successes,"total":len(active_models)}
+        result["maps"].setdefault(str(step),{})[field]={"path":"forecast-maps/europe/"+filename,"available":successes,"total":len(active_models),"models":[key for key,_ in active_models]}
         result["runs_by_map"].setdefault(str(step),{})[field]=used_runs
 (ROOT/"compare-metadata.json").write_text(json.dumps(result,indent=2,ensure_ascii=False),encoding="utf-8")
 print(json.dumps({"maps":len(result["maps"]),"available_models_per_step":{k:{a:v["available"] for a,v in x.items()} for k,x in result["maps"].items()}},ensure_ascii=False))

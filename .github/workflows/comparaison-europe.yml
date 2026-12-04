@@ -6,6 +6,7 @@ on:
       - 'Cartes prévisions Europe IFS AIFS'
       - 'Prévisions Europe GFS AIGFS'
       - 'Prévisions Europe GraphCast'
+      - 'Modèle KFS Consensus 15 jours'
     types: [completed]
   push:
     paths:
@@ -14,6 +15,7 @@ on:
       - 'forecast-maps/europe/metadata.json'
       - 'forecast-maps/europe/noaa-metadata.json'
       - 'forecast-maps/europe/graphcast-metadata.json'
+      - 'forecast-maps/europe/kfs-model-metadata.json'
   schedule:
     - cron: '7,22,37,52 * * * *'
     # Relances prioritaires avant 10 h et 21 h 30 en Europe/Paris (été/hiver).
@@ -49,7 +51,7 @@ jobs:
             outdated=true
           else
             previous_epoch="$(date -u -d "$previous" +%s)"
-            for f in metadata.json noaa-metadata.json graphcast-metadata.json; do
+            for f in metadata.json noaa-metadata.json graphcast-metadata.json kfs-model-metadata.json; do
               [ -f "forecast-maps/europe/$f" ] || continue
               generated="$(jq -r '.generated_utc // empty' "forecast-maps/europe/$f")"
               if [ -n "$generated" ] && [ "$(date -u -d "$generated" +%s)" -gt "$previous_epoch" ]; then
@@ -58,7 +60,7 @@ jobs:
             done
           fi
           style="$(jq -r '.style // empty' forecast-maps/europe/compare-metadata.json 2>/dev/null || true)"
-          if [ "$style" != "kfs-compare-dark-v1" ]; then outdated=true; fi
+          if [ "$style" != "kfs-compare-dark-v2" ]; then outdated=true; fi
           echo "outdated=$outdated" >> "$GITHUB_OUTPUT"
           echo "Recalcul nécessaire : $outdated"
       - name: Installer Pillow
@@ -66,7 +68,9 @@ jobs:
         run: python -m pip install pillow
       - name: Assembler les modèles
         if: steps.check.outputs.outdated == 'true'
-        run: python scripts/compare_europe_forecasts.py
+        run: |
+          python -m py_compile scripts/compare_europe_forecasts.py
+          python scripts/compare_europe_forecasts.py
       - name: Publier la comparaison
         if: steps.check.outputs.outdated == 'true'
         run: |
