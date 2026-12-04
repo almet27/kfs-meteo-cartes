@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "month": "2026-12",
-  "generated_at": "2026-12-03T14:43:18.062617+01:00",
+  "generated_at": "2026-12-04T20:49:04.546171+01:00",
   "source": "Météo-France, observations quotidiennes",
   "method": "IDW, 150 km max nearest station, 2 stations within 200 km",
   "maps": [
     {
       "file": "temperature-anomalie.png",
       "title": "Anomalie de température moyenne",
-      "end": "2026-12-01",
+      "end": "2026-12-02",
       "stations": 406,
       "zones": {
         "nord_ouest": "temperature-anomalie-nord_ouest.png",
@@ -23,7 +23,7 @@
     {
       "file": "pluie-anomalie.png",
       "title": "Anomalie de précipitations",
-      "end": "2026-12-01",
+      "end": "2026-12-02",
       "stations": 430,
       "zones": {
         "nord_ouest": "pluie-anomalie-nord_ouest.png",
@@ -38,7 +38,7 @@
     {
       "file": "soleil-anomalie.png",
       "title": "Anomalie d’ensoleillement",
-      "end": "2026-12-01",
+      "end": "2026-12-02",
       "stations": 52,
       "zones": {
         "nord_ouest": "soleil-anomalie-nord_ouest.png",
@@ -53,8 +53,8 @@
     {
       "file": "gel-anomalie.png",
       "title": "Anomalie du nombre de jours de gel",
-      "end": "2026-12-01",
-      "stations": 406,
+      "end": "2026-12-02",
+      "stations": 405,
       "zones": {
         "nord_ouest": "gel-anomalie-nord_ouest.png",
         "nord_est": "gel-anomalie-nord_est.png",
@@ -68,13 +68,13 @@
     {
       "file": "temperature-observee.png",
       "title": "Température moyenne observée",
-      "end": "2026-12-01",
-      "stations": 610,
+      "end": "2026-12-02",
+      "stations": 643,
       "mf_stations": 610,
-      "static_stations": 0,
+      "static_stations": 33,
       "infoclimat_stations": 0,
       "kind": "observed_fusion",
-      "source": "Météo-France",
+      "source": "Météo-France / StatIC ; StatIC via chom.engineering (LO 2.0)",
       "zones": {
         "nord_ouest": "temperature-observee-nord_ouest.png",
         "nord_est": "temperature-observee-nord_est.png",
@@ -88,13 +88,13 @@
     {
       "file": "pluie-observee.png",
       "title": "Cumul de précipitations observé",
-      "end": "2026-12-01",
-      "stations": 610,
+      "end": "2026-12-02",
+      "stations": 641,
       "mf_stations": 610,
-      "static_stations": 0,
+      "static_stations": 31,
       "infoclimat_stations": 0,
       "kind": "observed_fusion",
-      "source": "Météo-France",
+      "source": "Météo-France / StatIC ; StatIC via chom.engineering (LO 2.0)",
       "zones": {
         "nord_ouest": "pluie-observee-nord_ouest.png",
         "nord_est": "pluie-observee-nord_est.png",
@@ -108,13 +108,13 @@
     {
       "file": "gel-observe.png",
       "title": "Nombre de jours de gel observés",
-      "end": "2026-12-01",
-      "stations": 610,
+      "end": "2026-12-02",
+      "stations": 643,
       "mf_stations": 610,
-      "static_stations": 0,
+      "static_stations": 33,
       "infoclimat_stations": 0,
       "kind": "observed_fusion",
-      "source": "Météo-France",
+      "source": "Météo-France / StatIC ; StatIC via chom.engineering (LO 2.0)",
       "zones": {
         "nord_ouest": "gel-observe-nord_ouest.png",
         "nord_est": "gel-observe-nord_est.png",
@@ -128,7 +128,7 @@
     {
       "file": "rafales-max.png",
       "title": "Rafales maximales observées",
-      "end": "2026-12-01",
+      "end": "2026-12-02",
       "stations": 356,
       "mf_stations": 356,
       "infoclimat_stations": 0,
@@ -147,13 +147,14 @@
     {
       "file": "neige-sol-max.png",
       "title": "Hauteur maximale de neige au sol estimée",
-      "end": "2026-12-02",
-      "stations": 78,
+      "end": "2026-12-03",
+      "stations": 91,
       "grid_cells": 9892,
-      "ims_days": 2,
+      "ims_days": 3,
       "ims_dates": [
         "2026-12-01",
-        "2026-12-02"
+        "2026-12-02",
+        "2026-12-03"
       ],
       "kind": "snow_depth",
       "zones": {
