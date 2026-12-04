@@ -1,0 +1,150 @@
+name: KFS - prototype atlas relief
+on:
+  push:
+    branches: ['preview/kfs-atlas-relief']
+    paths: ['.github/workflows/preview-atlas-relief.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/preview/kfs-atlas-relief'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy scipy pillow requests xarray netCDF4 rasterio pyshp
+      - name: Générer un fond France géoréférencé, sans publication
+        run: |
+          mkdir -p preview
+          python - <<'PY'
+          import io, json, zipfile, tempfile
+          from pathlib import Path
+          from urllib.parse import quote
+          import numpy as np
+          import requests
+          import xarray as xr
+          import shapefile
+          from PIL import Image, ImageFilter
+          from scipy.ndimage import gaussian_filter
+          from scipy.interpolate import RegularGridInterpolator
+          from rasterio.features import rasterize
+          from rasterio.transform import from_bounds
+
+          # Exact emprise de la carte Live actuelle (EPSG:4326).
+          west,south,east,north = -5.8,40.2923076923,10.0695652174,51.6
+          width,height = 1460,1470
+          bounds=(west,south,east,north)
+          xx=west+(np.arange(width)+.5)*(east-west)/width
+          yy=north-(np.arange(height)+.5)*(north-south)/height
+          Y,X=np.meshgrid(yy,xx,indexing='ij')
+          session=requests.Session()
+          session.headers['User-Agent']='KFS-atlas-preview/1.0'
+          def get(url,params=None):
+              r=session.get(url,params=params,timeout=(15,100))
+              r.raise_for_status()
+              return r.content
+
+          # ETOPO 2022 : échantillonnage à 30 secondes d'arc à partir du MNT 15s.
+          # Les longitudes du service vont de 0 à 360 : assembler au méridien de Greenwich.
+          base='https://oceanwatch.pifsc.noaa.gov/erddap/griddap/ETOPO_2022_v1_15s.nc'
+          segments=[(west+360-.03,359.9979166667),(0.0020833333,east+.03)]
+          blocks=[]
+          for lo,hi in segments:
+              query=f'z[({south-.03}):2:({north+.03})][({lo}):2:({hi})]'
+              raw=get(base+'?'+quote(query,safe='[]():,'))
+              with tempfile.NamedTemporaryFile(suffix='.nc') as f:
+                  f.write(raw); f.flush()
+                  with xr.open_dataset(f.name) as ds:
+                      lat=ds.latitude.values.copy()
+                      lon=ds.longitude.values.copy()
+                      val=ds.z.values.astype('float32')
+              blocks.append((lat,np.where(lon>180,lon-360,lon),val))
+          lat=blocks[0][0]
+          assert np.allclose(lat,blocks[1][0]), 'Latitude grids differ'
+          lon=np.concatenate([b[1] for b in blocks])
+          z0=np.concatenate([b[2] for b in blocks],axis=1)
+          order=np.argsort(lon)
+          z=RegularGridInterpolator((lat,lon[order]),z0[:,order],bounds_error=True)((Y,X)).astype('float32')
+          assert np.isfinite(z).all() and z.min()<-2000 and z.max()>3000
+
+          # Le masque terre/mer suit des polygones réels, pas la couleur du raster.
+          raw=get('https://naturalearth.s3.amazonaws.com/10m_physical/ne_10m_land.zip')
+          with tempfile.TemporaryDirectory() as td:
+              with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                  for name in archive.namelist():
+                      if Path(name).name==name and name.endswith(('.shp','.shx','.dbf')):
+                          archive.extract(name,td)
+              reader=shapefile.Reader(str(Path(td)/'ne_10m_land.shp'))
+              polys=[(s.__geo_interface__,1) for s in reader.iterShapes()]
+              land=rasterize(polys,out_shape=(height,width),transform=from_bounds(*bounds,width,height),fill=0,dtype='uint8').astype(bool)
+
+          # NASA apporte seulement une texture d'occupation des sols. La couleur,
+          # le relief et la bathymétrie sont reconstruits séparément.
+          raw=get('https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi',
+                  {'SERVICE':'WMS','VERSION':'1.3.0','REQUEST':'GetMap',
+                   'LAYERS':'BlueMarble_ShadedRelief_Bathymetry','STYLES':'','CRS':'EPSG:4326',
+                   'BBOX':f'{south},{west},{north},{east}','WIDTH':width,'HEIGHT':height,'FORMAT':'image/jpeg'})
+          im=Image.open(io.BytesIO(raw)).convert('RGB')
+          assert im.size==(width,height)
+          src=np.asarray(im,dtype='float32')/255
+          r,g,b=src.transpose(2,0,1)
+          luma=.2126*r+.7152*g+.0722*b
+
+          def palette(a,stops,colors):
+              return np.stack([np.interp(a,stops,np.array(colors)[:,i]) for i in range(3)],axis=-1).astype('float32')/255
+          def shade(elev,blur,exaggeration,az=315,alt=43):
+              a=gaussian_filter(elev,blur)
+              dy,dx=np.gradient(a)
+              dx=dx/(111320*(east-west)/width*np.cos(np.deg2rad(Y)))*exaggeration
+              dy=dy/(111132*(north-south)/height)*exaggeration
+              # Luminance d'une surface normale à l'éclairage nord-ouest.
+              az,alt=np.deg2rad([az,alt])
+              light=np.array([np.sin(az)*np.cos(alt),-np.cos(az)*np.cos(alt),np.sin(alt)])
+              return np.clip((-dx*light[0]-dy*light[1]+light[2])/np.sqrt(1+dx*dx+dy*dy),0,1)
+
+          # Palette verte de type atlas, végétation et cultures distinctes.
+          veg=np.clip(.53+2.6*(g-r)+.6*(.45-luma),0,1)
+          veg=gaussian_filter(veg,.55)
+          low=palette(veg,[0,.45,1],[(145,151,87),(119,143,77),(63,105,66)])
+          alpine=palette(np.maximum(z,0),[0,650,1400,2200,3200,4800],
+                         [(111,134,76),(110,130,79),(119,134,90),(147,150,128),(185,188,177),(234,236,230)])
+          high=np.clip((z-550)/1800,0,.92)[...,None]
+          terrain=low*(1-high)+alpine*high
+          local=np.clip(luma-gaussian_filter(luma,5),-.14,.14)
+          lighting=.68*shade(z,1.1,2.4)+.32*shade(z,3.8,1.8)
+          terrain=terrain*(.78+.35*lighting[...,None])+local[...,None]*.16
+          # Conserver une lumière de crête claire sans produire de neige fictive.
+          rock=np.clip((z-2350)/1550,0,.48)[...,None]
+          terrain=terrain*(1-rock)+alpine*rock
+
+          # Mer : interpolation continue selon la profondeur + relief sous-marin doux.
+          depth=np.maximum(-z,0)
+          water=palette(depth,[0,40,150,500,1500,3500,6500],
+                        [(65,132,151),(52,120,143),(40,105,133),(29,92,122),(23,76,108),(17,63,94),(13,49,78)])
+          sea_shade=shade(z,2.2,1.15,alt=48)
+          water*=.91+.14*sea_shade[...,None]
+          rgb=np.where(land[...,None],terrain,water)
+          rgb=np.clip(rgb*255,0,255).astype('uint8')
+          out=Image.fromarray(rgb)
+          out.save('preview/kfs-atlas-france.jpg',quality=92,optimize=True)
+          out.resize((730,735),Image.Resampling.LANCZOS).save('preview/kfs-atlas-france-apercu.png')
+          im.resize((730,735),Image.Resampling.LANCZOS).save('preview/nasa-original-apercu.png')
+          # World file : centre du premier pixel, aucune reprojection du Live.
+          dx=(east-west)/width; dy=(north-south)/height
+          Path('preview/kfs-atlas-france.jgw').write_text(f'{dx:.15f}\n0\n0\n{-dy:.15f}\n{west+dx/2:.15f}\n{north-dy/2:.15f}\n')
+          Path('preview/metadata.json').write_text(json.dumps({
+              'status':'preview-only','crs':'EPSG:4326','bbox_lonlat':bounds,
+              'size':[width,height],'sources':['NOAA NCEI ETOPO 2022 15 arc-second (stride 2)','Natural Earth 1:10m land polygons','NASA GIBS Blue Marble'],
+              'attribution':'NOAA NCEI / Natural Earth / NASA GIBS; cartographie KFS',
+              'elevation_range_m':[float(z.min()),float(z.max())]},indent=2))
+          print('Fond d’essai créé',out.size)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kfs-atlas-relief-preview
+          path: preview/
+          retention-days: 7
+          if-no-files-found: error
