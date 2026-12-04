@@ -4,6 +4,7 @@ Quarter-hour linear interpolation of the model state, not radar assimilation.
 """
 import datetime as dt
 import json
+import re
 from pathlib import Path
 from tempfile import TemporaryFile
 from concurrent.futures import ThreadPoolExecutor
@@ -88,7 +89,80 @@ def render(v,path):
     palette=[0,0,0]+[int(c[i:i+2],16) for c in COLORS for i in (1,3,5)]+[125,145,160]
     im.putpalette(palette+[0]*(768-len(palette)))
     im.save(path,transparency=bytes([0]+[230]*len(COLORS)+[150]),optimize=True)
+def observed_anchor(start):
+    """Use only the latest sufficiently recent, georeferenced IMS analysis.
+    A categorical mask gives no measured snow depth. Missing/old observations
+    never imply zero snow. Reduce the correction with observation age."""
+    root=Path("data/snow-cover")
+    try:
+        m=json.loads((root/"latest.json").read_text())
+        stamp=dt.datetime.fromisoformat(m["date"])
+        age=(start-stamp).total_seconds()/3600
+        if not (0<=age<=24) or m["projection"]!="KFS-730x735-v1" or (m["width"],m["height"])!=(1460,1470) or not re.fullmatch(r"ims-\d{8}T\d{6}Z\.png",m["image"]):
+            return None,{"mode":"native_only","reason":"IMS absent, too old or invalid for initialization","ims_date":m.get("date")}
+        with Image.open(root/m["image"]) as im:
+            if im.size!=(1460,1470):raise ValueError("IMS projection")
+            a=np.asarray(im.convert("RGBA"))
+        snow=(a[:,:,0]==70)&(a[:,:,1]==195)&(a[:,:,2]==255)&(a[:,:,3]>0)
+        known=(a[:,:,3]==0)|snow
+        # A snow/clear decision requires a majority of valid 1-km pixels.
+        fraction=snow.reshape(H,2,W,2).mean(axis=(1,3))
+        valid=known.reshape(H,2,W,2).all(axis=(1,3))
+        observed=np.where(valid,fraction>=.5,np.nan)
+        return observed,{"mode":"ims_anchored","ims_date":m["date"],"age_hours":round(age,2),"confidence_weight":round(max(0.,1-age/24),3)}
+    except (OSError,ValueError,KeyError,TypeError):
+        return None,{"mode":"native_only","reason":"IMS unavailable or invalid"}
+
+def hybrid_initial(native,observed,weight):
+    if observed is None:return native.copy()
+    # Do not infer thickness from satellite cover: use 0.5 cm only as a
+    # provisional shallow snow seed where IMS sees snow but the model does not.
+    # An older analysis has progressively less influence.
+    corrected=np.where(observed==1,np.maximum(native,.5),0.)
+    return np.where(np.isfinite(observed)&np.isfinite(native),
+                    native*(1-weight)+corrected*weight,native).astype("float32")
+
+def hybrid_advance(previous,old,new,elapsed_hours):
+    # Native land-model depth tendencies already include snowfall, melting,
+    # compaction and other processes. Apply signed changes, not repeated totals.
+    # Fade the initial anomaly over 24 h; no extrapolation of missing data.
+    valid=np.isfinite(old)&np.isfinite(new)&np.isfinite(previous)
+    delta=new-old
+    anomaly=previous-old
+    retained=anomaly*np.exp(-elapsed_hours/12.)
+    result=np.maximum(0.,new+retained)
+    # When native depth decreases, don't let fading a negative initial anomaly
+    # create artificial accumulation; likewise don't reverse native snowfall
+    # solely because a positive initial anomaly relaxes.
+    result=np.where(delta<0,np.minimum(previous,result),result)
+    result=np.where(delta>0,np.maximum(previous,result),result)
+    # No native change: relax excess snow only if model indicates no snow;
+    # never create snow just by relaxing an initial snow-free correction.
+    result=np.where(delta==0,np.minimum(previous,result),result)
+    return np.where(valid,result,np.nan).astype("float32")
+
+def render_cover(v,path):
+    idx=np.where(np.isfinite(v),np.where(v>=LEVELS[0],1,0),2).astype(np.uint8)
+    im=Image.fromarray(idx,mode="P")
+    im.putpalette([0,0,0,255,255,255,125,145,160]+[0]*759)
+    im.save(path,transparency=bytes([0,255,150]),optimize=True)
+
+def self_test_hybrid():
+    native=np.array([0.,3.,1.,np.nan],dtype=np.float32)
+    anchor=np.array([1.,0.,np.nan,1.])
+    initial=hybrid_initial(native,anchor,1.)
+    assert np.allclose(initial[:3],[.5,0.,1.]) and np.isnan(initial[3])
+    rising=hybrid_advance(initial,native,np.array([1.,4.,2.,0.]),.25)
+    assert rising[0]>initial[0] and rising[1]>initial[1] and np.isnan(rising[3])
+    falling=hybrid_advance(rising,np.array([1.,4.,2.,0.]),np.array([0.,3.,1.,0.]),.25)
+    assert np.all(falling[:3]<=rising[:3]) and np.all(falling[:3]>=0)
+    dry=hybrid_advance(np.array([0.]),np.array([3.]),np.array([3.]),.25)
+    assert dry[0]==0
+    assert np.allclose(hybrid_initial(native,None,0)[:3],native[:3])
+    print("Hybrid snow self-tests passed",flush=True)
+
 def main():
+    self_test_hybrid()
     start=dt.datetime.now(UTC).replace(minute=0,second=0,microsecond=0)
     # Native hourly ICON-EU states, with quarter-hour frames retained for
     # current conditions. Never extrapolate an unavailable forecast hour.
@@ -103,6 +177,7 @@ def main():
             if horizon==2:raise
     models={"icon-eu":eu.isoformat()}
     detail_horizon=-1
+    eu_base=list(base)
     # Prefer the longest available fine-grid forecast, without extrapolation.
     for detail_hours in sorted({min(horizon,h) for h in (36,24,12,6)},reverse=True):
         try:
@@ -120,18 +195,39 @@ def main():
     out=Path("data/snow-depth");out.mkdir(parents=True,exist_ok=True)
     frames=[]
     stamp=eu.strftime("%Y%m%d%H")
-    for k in list(range(9))+list(range(12,4*horizon+1,4)):
+    # Retain native depth product and generate a separate, white coverage product.
+    observed,hybrid_meta=observed_anchor(start)
+    # Avoid a fictitious snowfall/melt jump when fine-grid coverage ends:
+    # transition the hybrid product to ICON-EU over the final six hours.
+    hybrid_base=[]
+    for i,vals in enumerate(base):
+        if 0<=detail_horizon<horizon and i<=detail_horizon:
+            weight=min(1.,max(0.,(detail_horizon-i)/6.))
+            both=np.isfinite(vals)&np.isfinite(eu_base[i])
+            hybrid_base.append(np.where(both,weight*vals+(1-weight)*eu_base[i],vals))
+        else:
+            hybrid_base.append(vals)
+    previous_native=hybrid_base[0]
+    state=hybrid_initial(previous_native,observed,hybrid_meta.get("confidence_weight",0.))
+    cover_stamp=start.strftime("%Y%m%d%H")
+    for k in range(4*horizon+1):
         h=k//4;f=(k%4)/4
         vals=base[h] if f==0 else interpolate(base[h],base[h+1],f)
         valid=start+dt.timedelta(minutes=15*k)
         file=f"depth-{stamp}-{valid:%Y%m%d%H%M}.png"
         render(vals,out/file)
-        frames.append({"valid_utc":valid.isoformat(),"file":file,"valid_pixels":int(np.isfinite(vals).sum()),"snow_pixels":int((vals>=.2).sum()),"icon_d2":k<=4*detail_horizon})
-    manifest={"schema":1,"projection":"KFS-730x735-v1","width":W,"height":H,"method":"native_model_depth_linear_15min","models":models,"units":"cm","levels":LEVELS.tolist(),"colors":COLORS,"frames":frames,"forecast_hours":horizon,"published_utc":dt.datetime.now(UTC).isoformat()}
+        native=hybrid_base[h] if f==0 else interpolate(hybrid_base[h],hybrid_base[h+1],f)
+        if k:
+            state=hybrid_advance(state,previous_native,native,.25) if observed is not None else native
+        previous_native=native
+        cover_file=f"cover-{cover_stamp}-{valid:%Y%m%d%H%M}.png"
+        render_cover(state,out/cover_file)
+        frames.append({"valid_utc":valid.isoformat(),"file":file,"valid_pixels":int(np.isfinite(vals).sum()),"snow_pixels":int((vals>=.2).sum()),"icon_d2":k<=4*detail_horizon,"cover_file":cover_file,"cover_snow_pixels":int((state>=.2).sum())})
+    manifest={"schema":1,"projection":"KFS-730x735-v1","width":W,"height":H,"method":"native_model_depth_linear_15min","models":models,"units":"cm","levels":LEVELS.tolist(),"colors":COLORS,"frames":frames,"forecast_hours":horizon,"coverage":{"method":"kfs_ims_native_depth_tendency_v1","interval_minutes":15,"threshold_cm":.2,**hybrid_meta},"published_utc":dt.datetime.now(UTC).isoformat()}
     (out/"latest.json").write_text(json.dumps(manifest,separators=(",",":"))+"\n")
     # Retain the previous day's images so cached manifests do not break.
-    keep={f["file"] for f in frames}
-    for p in out.glob("depth-*.png"):
+    keep={f[key] for f in frames for key in ("file","cover_file")}
+    for p in list(out.glob("depth-*.png"))+list(out.glob("cover-*.png")):
         try:valid=dt.datetime.strptime(p.stem.split("-")[-1],"%Y%m%d%H%M").replace(tzinfo=UTC)
         except ValueError:continue
         if p.name not in keep and valid<start-dt.timedelta(hours=4):p.unlink()
