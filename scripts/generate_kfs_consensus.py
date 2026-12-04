@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KFS four-cycle synoptic blend with verified native valid times and atomic publication."""
+"""KFS progressive synoptic blend with verified native valid times and atomic batch publication."""
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -110,7 +110,9 @@ def ecmwf_fields(model, run, temp, steps=STEPS):
             with xr.open_dataset(path,engine="cfgrib",backend_kwargs={"indexpath":""}) as ds:
                 a=ds[var]
                 if "step" not in a.dims:
-                    raise ValueError("Missing daily steps")
+                    if len(steps)!=1 or "step" not in a.coords:
+                        raise ValueError("Missing daily steps")
+                    a=a.expand_dims("step")
                 leads=np.asarray(a.step.values).astype("timedelta64[h]").astype(int)
                 if set(leads)!=set(steps) or len(leads)!=len(steps):
                     raise ValueError("Incomplete ECMWF run")
@@ -130,8 +132,8 @@ def ifs_plan(run):
             for s in STEPS if not short or s<=IFS_SHORT_MAX or s+6<=IFS_MAX}
 
 
-def ifs_fields(run,temp):
-    plan=ifs_plan(run)
+def ifs_fields(run,temp,steps=STEPS):
+    plan={s:v for s,v in ifs_plan(run).items() if s in steps}
     result={}
     for source in sorted({r for r,_ in plan.values()}):
         leads=tuple(lead for r,lead in plan.values() if r==source)
@@ -143,9 +145,9 @@ def ifs_fields(run,temp):
     return result,{s:r for s,(r,_) in plan.items()}
 
 
-def gfs_fields(run):
+def gfs_fields(run,steps=STEPS):
     result={}
-    for step in STEPS:
+    for step in steps:
         h=Herbie(run.replace(tzinfo=None),model="gfs",product="pgrb2.0p25",fxx=step,verbose=False)
         row={}
         for name,pattern in (("msl",":PRMSL:mean sea level:"),("gh",":HGT:500 mb:"),("t850",":TMP:850 mb:")):
@@ -165,7 +167,7 @@ def graphcast_url(run):
     return f"{BASE}/{CODE}/{run:%Y/%m%d}/{CODE}_{run:%Y%m%d%H}_f000_f240_06.nc"
 
 
-def graphcast_fields(run,fs):
+def graphcast_fields(run,fs,steps=STEPS):
     result={}
     with fs.open(graphcast_url(run),"rb",block_size=1024*1024,cache_type="readahead") as handle:
         with xr.open_dataset(handle,engine="h5netcdf",decode_times=True) as ds:
@@ -178,7 +180,7 @@ def graphcast_fields(run,fs):
             x=(np.asarray(ds[lon].values)+180)%360-180
             ix=np.flatnonzero((x>=LON[0]-.5)&(x<=LON[-1]+.5))
             iy=np.flatnonzero((y>=LAT[0]-.5)&(y<=LAT[-1]+.5))
-            for step in STEPS[:10]:
+            for step in (s for s in steps if s<=240):
                 def get(names,lev=None):
                     return field(ds,names,lat,lon,time,step,iy,ix,lev)
                 result[step]={
@@ -287,7 +289,7 @@ def adaptive_weights(step, prior, distance, ifs_age, reports):
                    "rolling_component":rolling,"latest_component":latest,"convergence_component":consensus}
 
 
-def weights(step, active, ifs_age=0, intermediate=False, skill=None, audit=None):
+def weights(step, active, ifs_age=0, intermediate=False, skill=None, audit=None, provisional=False):
     # Same base anchors and synoptic agreement bonus as the 15-day tendency.
     # Intermediate steps use linear weights, NOT interpolated meteorological fields.
     knots=[3,7,10,15]
@@ -300,7 +302,7 @@ def weights(step, active, ifs_age=0, intermediate=False, skill=None, audit=None)
         raise ValueError("Required model missing or unexpected model")
     if ifs_age not in (0,6) or (ifs_age and ("ifs" not in active or not intermediate)):
         raise ValueError("Unexpected IFS age")
-    if ("graphcast" in active and step>240) or (not intermediate and step<=240 and "graphcast" not in active):
+    if ("graphcast" in active and step>240) or (not intermediate and not provisional and step<=240 and "graphcast" not in active):
         raise ValueError("Invalid GraphCast coverage")
     base={m:v for m,v in base.items() if m in required}
     area=np.broadcast_to(np.cos(np.radians(LAT))[:,None],(len(LAT),len(LON)))
@@ -374,26 +376,46 @@ def sample(grids):
     return samples
 
 
-def generate(run,fs, use_graphcast=True):
+def generate(run,fs,use_graphcast=True,steps=STEPS,old=None,short_final=False):
     ROOT.mkdir(parents=True,exist_ok=True)
     with TemporaryDirectory() as td:
         tmp=Path(td)
-        ifs,ifs_runs=ifs_fields(run,tmp)
-        inputs={"ifs":ifs,"aifs-single":ecmwf_fields("aifs-single",run,tmp)}
-        inputs["gfs"]=gfs_fields(run)
-        if use_graphcast:
-            inputs["graphcast"]=graphcast_fields(run,fs)
+        ifs,ifs_runs=ifs_fields(run,tmp,steps)
+        inputs={"ifs":ifs,"aifs-single":ecmwf_fields("aifs-single",run,tmp,steps)}
+        inputs["gfs"]=gfs_fields(run,steps)
+        if use_graphcast and any(s<=240 for s in steps):
+            inputs["graphcast"]=graphcast_fields(run,fs,steps)
         stage=tmp/"publish"
         stage.mkdir()
-        maps,details,grids,archive={},{},{},{}
+        old=old or {}
+        maps=dict(old.get("maps",{}).get("kfs",{}))
+        details={k:dict(v) for k,v in old.get("details",{}).items()}
+        grids=dict(old.get("grids",{}))
+        runs_by_step=dict(old.get("runs_utc",{}).get("kfs",{}))
+        for k,d in details.items():
+            d.setdefault("generated_utc",old.get("generated_utc"))
+            runs_by_step.setdefault(k,old.get("run_utc"))
+        aroot=Path("data/kfs-model-verification")
+        aroot.mkdir(parents=True,exist_ok=True)
+        partial=aroot/f"{run:%Y%m%d%H}.partial"
+        final_path=aroot/f"{run:%Y%m%d%H}.json"
+        archive={}
+        for saved in (partial,final_path):
+            if saved.exists():
+                prior=json.loads(saved.read_text())
+                if prior.get("run_utc")==run.isoformat():
+                    archive=prior.get("samples",{})
+                    break
+        generated=datetime.now(timezone.utc).isoformat()
         skill=load_skill(run)
         print("KFS skill months", [r[0] for r in skill],flush=True)
-        for step in STEPS:
+        for step in steps:
             active={m:by_step[step] for m,by_step in inputs.items() if step in by_step}
             runs={m:(ifs_runs[step] if m=="ifs" else run) for m in active}
             age=int((run-runs["ifs"]).total_seconds()/3600) if "ifs" in runs else 0
             audit={}
-            w,bonus,spread=weights(step,active,age,run.hour in (6,18),skill,audit)
+            provisional=step<=240 and "graphcast" not in active and not short_final
+            w,bonus,spread=weights(step,active,age,run.hour in (6,18),skill,audit,provisional=provisional)
             blend={k:sum(w[m]*g[k] for m,g in active.items()).astype(np.float32) for k in FIELDS}
             if not all(np.isfinite(v).all() for v in blend.values()):
                 raise ValueError("Invalid consensus")
@@ -410,25 +432,37 @@ def generate(run,fs, use_graphcast=True):
                                 run_utc=run.isoformat(),valid_utc=(run+timedelta(hours=step)).isoformat())
             maps[str(step)]=names
             grids[str(step)]="forecast-maps/europe/"+name
-            details[str(step)]={"valid_utc":(run+timedelta(hours=step)).isoformat(),"weights":w,"bonus_model":bonus,
+            runs_by_step[str(step)]=run.isoformat()
+            details[str(step)]={"generated_utc":generated,"publication_status":"provisional" if provisional else "final","valid_utc":(run+timedelta(hours=step)).isoformat(),"weights":w,"bonus_model":bonus,
                                 "normalized_spread":round(spread,3),"skill":audit,"runs_utc":{m:r.isoformat() for m,r in runs.items()},"ifs_age_hours":age if "ifs" in runs else None}
             archive[str(step)]=sample({**active,"kfs":blend})
             print("KFS verified",step,w,flush=True)
-        assert len(maps)==15 and len(list(stage.glob("*.png")))==30
+        assert len(list(stage.glob("*.png")))==2*len(steps)
+        updated=sum(runs_by_step.get(str(s))==run.isoformat() for s in STEPS)
+        finalized=sum(runs_by_step.get(str(s))==run.isoformat() and details.get(str(s),{}).get("publication_status","final")=="final" for s in STEPS)
         manifest={"schema":1,"model":"kfs","label":"KFS (expérimental)","generated_utc":datetime.now(timezone.utc).isoformat(),
+                  "publication_mode":"progressive","updated_steps":updated,"finalized_steps":finalized,
                   "run_utc":run.isoformat(),"step_hours":24,"steps":list(STEPS),"maps":{"kfs":maps},
-                  "runs_utc":{"kfs":{str(s):run.isoformat() for s in STEPS}},"details":details,"grids":grids,
+                  "runs_utc":{"kfs":runs_by_step},"details":details,"grids":grids,
                   "source":"Native IFS, AIFS, GFS, GraphCast NOAA/CIRA (IFS initialization)","graphcast_source_url":graphcast_url(run) if use_graphcast else None,
                   "graphcast_max_hours":240 if use_graphcast else 0,"style":STYLE_VERSION,"skill_method":SKILL_METHOD,"skill_months":[r[0] for r in skill[:3]],"method":"Pondération adaptative KFS sur scores appariés de gradients MSLP et convergence; poids historiques si données insuffisantes; IFS précédent coefficient 0,75, absent à J+15 des runs 06/18Z.",
                   "units":{"msl_hpa":"hPa","z500_dam":"dam","t850_c":"°C"}}
         # Only a complete cycle enters the repository. Git commit publishes all files together.
         for path in stage.iterdir():
             os.replace(path,ROOT/path.name) if path.stat().st_dev==ROOT.stat().st_dev else __import__("shutil").move(str(path),str(ROOT/path.name))
-        aroot=Path("data/kfs-model-verification")
-        aroot.mkdir(parents=True,exist_ok=True)
-        (aroot/f"{run:%Y%m%d%H}.json").write_text(json.dumps({"schema":1,"run_utc":run.isoformat(),"details":details,"samples":archive},ensure_ascii=False,separators=(",",":"))+"\n")
+        current_details={str(s):details[str(s)] for s in STEPS if runs_by_step.get(str(s))==run.isoformat()}
+        record={"schema":1,"run_utc":run.isoformat(),"details":current_details,"samples":archive}
+        if finalized==len(STEPS) and set(archive)=={str(s) for s in STEPS}:
+            final_path.write_text(json.dumps(record,ensure_ascii=False,separators=(",",":"))+"\n")
+            partial.unlink(missing_ok=True)
+        else:
+            partial.write_text(json.dumps(record,ensure_ascii=False,separators=(",",":"))+"\n")
+        # Abandoned incomplete cycles must never enter the verification dataset.
+        for saved in aroot.glob("*.partial"):
+            if saved!=partial and saved.stem<run.strftime("%Y%m%d%H"):
+                saved.unlink(missing_ok=True)
         MANIFEST.write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n")
-    print("Complete KFS cycle",run,flush=True)
+    print("KFS progressive cycle",run,updated,"updated",finalized,"finalized",flush=True)
 
 
 def self_test():
@@ -441,6 +475,8 @@ def self_test():
         assert abs(sum(w.values())-1)<1e-8 and spread==0 and min(w.values())>=0
         assert ("graphcast" in w)==(step<=240)
     assert np.array_equal(regrid(LON,LAT,fake["msl"]),fake["msl"])
+    provisional_weights,_,_=weights(24,{m:fake for m in BASE_MODELS},provisional=True)
+    assert set(provisional_weights)==set(BASE_MODELS) and abs(sum(provisional_weights.values())-1)<1e-8
     try:weights(24,{m:fake for m in BASE_MODELS})
     except ValueError:pass
     else:raise AssertionError("Missing GraphCast accepted")
@@ -496,32 +532,64 @@ def main():
     previous=utc(old["run_utc"]) if old.get("run_utc") else datetime(1970,1,1,tzinfo=timezone.utc)
     fs=fsspec.filesystem("https",client_kwargs={"trust_env":True})
     for run in (cycle,cycle-timedelta(hours=6),cycle-timedelta(hours=12)):
-        if run<=previous:break
+        if run<previous:
+            break
+        short=run.hour in (6,18)
         try:
-            short=run.hour in (6,18)
             use_graphcast=fs.exists(graphcast_url(run))
-            if not use_graphcast and (not short or now-run<timedelta(hours=GRAPHCAST_GRACE_HOURS)):
-                print("Waiting for native GraphCast",run)
-                continue
-            if utc(ecmwf_latest("aifs-single",360))<run:
-                print("Waiting for AIFS +360h",run)
-                continue
-            if utc(ecmwf_latest("ifs",72 if short else 360))<run:
-                print("Waiting for current IFS",run)
-                continue
-            if short and utc(ecmwf_latest("ifs",360))<run-timedelta(hours=6):
-                print("Waiting for prior full IFS",run)
-                continue
-            probe=Herbie(run.replace(tzinfo=None),model="gfs",product="pgrb2.0p25",fxx=360,verbose=False)
-            if not probe.grib:
-                print("Waiting for GFS +360h",run)
-                continue
         except Exception as exc:
-            print("Input availability probe:",run,exc,flush=True)
+            print("GraphCast availability probe:",exc,flush=True)
+            use_graphcast=False
+        short_final=short and now-run>=timedelta(hours=GRAPHCAST_GRACE_HOURS)
+        runs=old.get("runs_utc",{}).get("kfs",{})
+        details=old.get("details",{})
+        needed=[]
+        for step in STEPS:
+            k=str(step)
+            current=run==previous and runs.get(k,old.get("run_utc"))==run.isoformat() and k in details
+            if not current:
+                needed.append(step)
+            elif step<=240 and "graphcast" not in details[k].get("weights",{}) and (use_graphcast or (short_final and details[k].get("publication_status")=="provisional")):
+                needed.append(step)
+        if not needed:
             continue
-        generate(run,fs,use_graphcast)
-        return
-    print("No newer complete candidate; previous KFS publication preserved",flush=True)
+        def ready(step):
+            if utc(ecmwf_latest("aifs-single",step))<run:
+                return False
+            plan=ifs_plan(run)
+            if step in plan:
+                source,lead=plan[step]
+                if utc(ecmwf_latest("ifs",lead))<source:
+                    return False
+            return bool(Herbie(run.replace(tzinfo=None),model="gfs",product="pgrb2.0p25",fxx=step,verbose=False).grib)
+        # Native forecast files arrive approximately in lead order. Binary
+        # search the available prefix, then verify every actual field on read.
+        lo,hi=0,len(needed)
+        while lo<hi:
+            mid=(lo+hi)//2
+            try:
+                available=ready(needed[mid])
+            except Exception as exc:
+                print("Input availability probe:",run,needed[mid],exc,flush=True)
+                available=False
+            if available:
+                lo=mid+1
+            else:
+                hi=mid
+        steps=tuple(needed[:lo])
+        if not steps:
+            continue
+        # A late/missing field must not prevent publishing a smaller prefix.
+        while steps:
+            try:
+                generate(run,fs,use_graphcast,steps,old,short_final)
+                return
+            except Exception as exc:
+                print("Progressive batch not yet ready",run,steps,exc,flush=True)
+                if len(steps)==1:
+                    break
+                steps=steps[:max(1,len(steps)//2)]
+    print("No newer calculable KFS step; previous maps preserved",flush=True)
 
 
 if __name__=="__main__":
