@@ -2,8 +2,8 @@
    Les scores proviennent du pipeline scripts/build_model_skill.py.
    Aucune série fictive ou interpolation de résultats manquants. */
 let KFS_SKILL_SYNCED=false;
-const KFS_SKILL_COLORS={ifs:"#37bdf2",aifs:"#75e2a4",aifs_control:"#ae91ff",aigfs:"#f59ed5",gfs:"#fbbf67",graphcast:"#e45c5c",pangu:"#e1b83c",fourcastnet:"#a1c95b"};
-const KFS_SKILL_NAMES={ifs:"ECMWF IFS",aifs:"ECMWF AIFS Single",aifs_control:"ECMWF AIFS ENS Control",aigfs:"NOAA AIGFS",gfs:"NOAA GFS",graphcast:"GraphCast (IFS)",pangu:"Pangu (IFS)",fourcastnet:"FourCastNet v2 (IFS)"};
+const KFS_SKILL_COLORS={icon:"#f28b54",ifs:"#37bdf2",aifs:"#75e2a4",aifs_control:"#ae91ff",aigfs:"#f59ed5",gfs:"#fbbf67",graphcast:"#e45c5c",pangu:"#e1b83c",fourcastnet:"#a1c95b"};
+const KFS_SKILL_NAMES={icon:"DWD ICON Global",ifs:"ECMWF IFS",aifs:"ECMWF AIFS Single",aifs_control:"ECMWF AIFS ENS Control",aigfs:"NOAA AIGFS",gfs:"NOAA GFS",graphcast:"GraphCast (IFS)",pangu:"Pangu (IFS)",fourcastnet:"FourCastNet v2 (IFS)"};
 const KFS_SKILL_KEYS=Object.keys(KFS_SKILL_NAMES);
 function kfsSkillPreviousMonth(){
   const d=new Date();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-1);
@@ -164,6 +164,7 @@ async function kfsSkillComplete(interaction,month,metric){
       "AIFS ENS Control : membre 0, vérifié sur un sous-échantillon indépendant ("+
         (controlN[6]||0)+" à J+7).":
       "AIFS ENS Control : pas encore de vérification archivée pour ce mois ; aucune courbe fictive.");
+    if(result.series?.icon?.some(Number.isFinite))lines.push("ICON Global : J+1 à J+7, "+(result.n_by_model?.icon?.[6]||0)+" comparaisons à J+7 ; effectifs propres.");
     const aiKeys=["graphcast","pangu","fourcastnet"].filter(k=>result.series?.[k]?.some(Number.isFinite));
     if(aiKeys.length)lines.push("NOAA/CIRA : "+aiKeys.map(k=>KFS_SKILL_NAMES[k]).join(", ")+" · runs IFS, échantillon commun vérifié, J+10 max.");
     const image=await kfsRenderEnsembleChart(kfsSkillChart(data,metric,month));

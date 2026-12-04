@@ -27,6 +27,8 @@ MODELS = {
     "gfs": "ncep_gfs_global",
 }
 
+ICON_ID = "icon_global"  # DWD ICON Global, 180 h max
+
 AIFS_CONTROL_ID = "ecmwf-aifs-ens-forecast"  # AIFS ENS membre 0, pas AIFS Single
 
 HISTORICAL_MODELS = {
@@ -41,7 +43,10 @@ def models_for_month(month):
 
 def optional_models_for_month(month):
     # AIFS ENS v1 opérationnel à partir du 1er juillet 2025 ; archive Dynamical dès le 2.
-    return {"aifs_control": AIFS_CONTROL_ID} if month >= "2025-07" else {}
+    models = {"aifs_control": AIFS_CONTROL_ID} if month >= "2025-07" else {}
+    if month >= "2026-04":  # Single Runs archive starts on 2 April 2026
+        models["icon"] = ICON_ID
+    return models
 
 def historical_payload(run, model, points, variables):
     """Return Open-Meteo-shaped arrays without interpolating missing leads."""
@@ -186,7 +191,7 @@ def forecast(run, model):
         **locations(),
         "models": model,
         "run": run.strftime("%Y-%m-%dT%H:%M"),
-        "forecast_days": 16,
+        "forecast_days": 8 if model == ICON_ID else 16,
     }
     # Les prévisions peuvent être archivées sur 15 jours calendaires pour
     # certains cycles : la valeur J+15 reste absente, jamais extrapolée.
@@ -212,7 +217,7 @@ def build(month, today):
     counts = {var: [0] * 15 for var in VARIABLES}
     extra_totals = {var: {m: [0.0] * 15 for m in optional_models} for var in VARIABLES}
     extra_counts = {var: {m: [0] * 15 for m in optional_models} for var in VARIABLES}
-    extra_run_dates = set()
+    extra_run_dates = {m: set() for m in optional_models}
     accepted_runs = []
     rejected = []
     for day in RUN_DAYS:
@@ -236,7 +241,7 @@ def build(month, today):
         for key, api_id in optional_models.items():
             try:
                 extras[key] = forecast(run, api_id)
-                extra_run_dates.add(run.date().isoformat())
+                extra_run_dates[key].add(run.date().isoformat())
             except Exception as exc:
                 rejected.append(f"{run.date()} {key}: {str(exc)[:160]}")
         accepted_runs.append(run.date().isoformat())
@@ -255,7 +260,7 @@ def build(month, today):
                     counts[var][lead - 1] += 1
                     for model, dataset in extras.items():
                         predicted = numeric(dataset[name][var].get(valid))
-                        if predicted is not None:
+                        if predicted is not None and (model != "icon" or lead <= 7):
                             extra_totals[var][model][lead - 1] += abs(predicted - actual)
                             extra_counts[var][model][lead - 1] += 1
         print(f"RUN_VERIFIE {run.date()} : {len(bundle)} modèles", flush=True)
@@ -281,8 +286,11 @@ def build(month, today):
                    if month >= "2026-04" else "Open-Meteo IFS, Dynamical.org AIFS/GFS/AIFS ENS, ERA5"),
         "notes": ((["AIGFS exclu avant avril 2026; résolution IFS historique différente"]
                    if month < "2026-04" else []) +
-                  ["AIFS ENS Control (membre 0) distinct d'AIFS Single ; échantillon optionnel, n par modèle."]),
-        "aifs_control_run_dates": sorted(extra_run_dates),
+                  ["AIFS ENS Control (membre 0) distinct d'AIFS Single ; échantillon optionnel, n par modèle.",
+                   "ICON Global : J+1 à J+7 uniquement, échantillon commun disponible avec effectifs propres ; archives depuis avril 2026."]),
+        "aifs_control_run_dates": sorted(extra_run_dates.get("aifs_control", set())),
+        "icon_run_dates": sorted(extra_run_dates.get("icon", set())),
+        "icon_attempted_utc": datetime.now(timezone.utc).isoformat() if "icon" in optional_models else None,
         "aifs_control_attempted_utc": datetime.now(timezone.utc).isoformat() if optional_models else None,
         "metrics": {},
         "errors": rejected[:35],

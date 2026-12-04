@@ -69,6 +69,11 @@ jobs:
                               ).get("aifs_control", []))
                               for item in groups.values()
                           )
+                          if month >= "2026-04":
+                              has_icon = any(any(v is not None for v in (item.get("index_mae_hpa", {}) if regime else item.get("series", {})).get("icon", [])) for item in groups.values())
+                              icon_checked = obj.get("icon_attempted_utc")
+                              if not has_icon and not (icon_checked and (datetime.now(timezone.utc) - datetime.fromisoformat(icon_checked)).total_seconds() < 7 * 86400):
+                                  return False
                           if has_control:
                               return True
                           # En cas de source indisponible, pas de boucle de recalcul

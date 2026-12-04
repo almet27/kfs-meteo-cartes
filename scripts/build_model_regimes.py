@@ -20,7 +20,7 @@ from pathlib import Path
 import sys
 from collections import defaultdict
 
-from build_model_skill import (MODELS, RUN_DAYS, request_json, models_for_month,
+from build_model_skill import (MODELS, ICON_ID, RUN_DAYS, request_json, models_for_month,
                                optional_models_for_month, HISTORICAL_MODELS,
                                historical_payload, AIFS_CONTROL_ID)
 
@@ -139,7 +139,7 @@ def retrieve_truth(month, today):
 def retrieve_run(run, model):
     if model == AIFS_CONTROL_ID or model in HISTORICAL_MODELS.values():
         return normalize(historical_payload(run, model, list(POINTS.values()), (VAR,)))
-    params = {**locate(), "models": model, "run": run.strftime("%Y-%m-%dT%H:%M"), "forecast_days": 16}
+    params = {**locate(), "models": model, "run": run.strftime("%Y-%m-%dT%H:%M"), "forecast_days": 8 if model == ICON_ID else 16}
     return normalize(request_json("https://single-runs-api.open-meteo.com/v1/forecast", params))
 
 
@@ -163,8 +163,8 @@ def build(month, today):
     active_models = models_for_month(month)
     optional_models = optional_models_for_month(month)
     scores = empty_results(active_models)
-    optional_scores = empty_results(optional_models)
-    optional_run_dates = set()
+    optional_scores = {m: empty_results([m]) for m in optional_models}
+    optional_run_dates = {m: set() for m in optional_models}
     runs = []
     failures = []
     for day in RUN_DAYS:
@@ -186,7 +186,7 @@ def build(month, today):
         for model, api in optional_models.items():
             try:
                 extra_models[model] = retrieve_run(run, api)
-                optional_run_dates.add(run.date().isoformat())
+                optional_run_dates[model].add(run.date().isoformat())
             except Exception as exc:
                 failures.append(f"{run.date()} {model}: {str(exc)[:150]}")
         runs.append(run.date().isoformat())
@@ -219,9 +219,9 @@ def build(month, today):
                         category = "tp" if event and true_event else "fp" if event else "fn" if true_event else "tn"
                         cell["confusion"][model][category] += 1
                     for model, values in extra_predictions.items():
-                        if values is None:
+                        if values is None or (model == "icon" and lead > 7):
                             continue
-                        extra = optional_scores[regime][lead - 1]
+                        extra = optional_scores[model][regime][lead - 1]
                         grad, event = features(values)[regime]
                         extra["n"] += 1
                         if true_event:
@@ -249,10 +249,13 @@ def build(month, today):
             "MAE hPa des gradients barométriques diffusée même quand les événements sont trop rares pour produire un score.",
             "Échantillons horaires issus des mêmes runs : ils ne sont pas statistiquement indépendants.",
             "AIFS ENS Control (membre 0) est distinct du modèle AIFS Single ; ses effectifs sont indépendants des quatre modèles de base.",
+            "ICON Global : J+1 à J+7 uniquement ; effectifs propres, J+7 parfois partiel (180 h max).",
         ],
         "models": {**active_models, **{m: api for m, api in optional_models.items()
-                                       if any(cell["n"] for cells in optional_scores.values() for cell in cells)}},
-        "aifs_control_run_dates": sorted(optional_run_dates),
+                                       if any(cell["n"] for cells in optional_scores[m].values() for cell in cells)}},
+        "aifs_control_run_dates": sorted(optional_run_dates.get("aifs_control", set())),
+        "icon_run_dates": sorted(optional_run_dates.get("icon", set())),
+        "icon_attempted_utc": datetime.now(timezone.utc).isoformat() if "icon" in optional_models else None,
         "aifs_control_attempted_utc": datetime.now(timezone.utc).isoformat() if optional_models else None,
         "points": POINTS,
         "run_dates": runs,
@@ -273,7 +276,7 @@ def build(month, today):
         matrices = {model: [] for model in all_models}
         n_by_model = {}
         for model in all_models:
-            cells = optional_scores[regime] if model in optional_models else parts
+            cells = optional_scores[model][regime] if model in optional_models else parts
             n_by_model[model] = [cell["n"] for cell in cells]
             for cell in cells:
                 enough = (

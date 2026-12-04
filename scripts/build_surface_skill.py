@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 import math
 import json
 from pathlib import Path
-from build_model_skill import MODELS, SITES, locations, request_json
+from build_model_skill import MODELS, ICON_ID, SITES, locations, request_json
 
 FIELDS = {"precipitation": "mm", "snowfall": "cm", "wind_speed_10m": "km/h"}
 ARCHIVE = Path("data/model-skill")
@@ -55,31 +55,32 @@ def build(month):
     truth = fetch("https://archive-api.open-meteo.com/v1/archive", {
         "models": "era5", "start_date": dates[0],
         "end_date": (date.fromisoformat(dates[-1]) + timedelta(days=15)).isoformat()})
-    metrics = {f: {"unit": unit, "series": {m: [None]*15 for m in MODELS},
-                   "n_by_model": {m: [0]*15 for m in MODELS}} for f, unit in FIELDS.items()}
+    all_models = {**MODELS, **({"icon": ICON_ID} if month >= "2026-04" else {})}
+    metrics = {f: {"unit": unit, "series": {m: [None]*15 for m in all_models},
+                   "n_by_model": {m: [0]*15 for m in all_models}} for f, unit in FIELDS.items()}
     used = set()
-    missing_j1 = {f: {m: Counter() for m in ["era5", *MODELS]} for f in ("precipitation", "snowfall")}
+    missing_j1 = {f: {m: Counter() for m in ["era5", *all_models]} for f in ("precipitation", "snowfall")}
     run_dates_by_metric = {f: [set() for _ in range(15)] for f in FIELDS}
     rejected = []
     for day in dates:
         run = datetime.fromisoformat(day)
         forecasts = {}
-        for model, api_id in MODELS.items():
+        for model, api_id in all_models.items():
             try:
                 forecasts[model] = fetch("https://single-runs-api.open-meteo.com/v1/forecast", {
-                    "models": api_id, "run": day + "T00:00", "forecast_days": 16})
+                    "models": api_id, "run": day + "T00:00", "forecast_days": 8 if model == "icon" else 16})
             except (RuntimeError, ValueError, KeyError) as error:
                 rejected.append({"run": day, "model": model, "error": str(error)[:250]})
                 print(day, model, error, flush=True)
         # Use the same cases for all four models at each lead.
-        if len(forecasts) != len(MODELS):
+        if not all(m in forecasts for m in MODELS):
             continue
         for lead in range(1, 16):
             hours = [(run+timedelta(hours=24*(lead-1)+h)).strftime("%Y-%m-%dT%H:%M") for h in range(1,25)]
             for i, obs in enumerate(truth):
                 for field, metric in metrics.items():
                     actual = value(obs, field, hours)
-                    pred = {m: value(rows[i], field, hours) for m, rows in forecasts.items()}
+                    pred = {m: value(forecasts[m][i], field, hours) for m in MODELS}
                     if lead == 1 and field in missing_j1:
                         for model, row in {"era5": obs, **{m: rows[i] for m, rows in forecasts.items()}}.items():
                             vals = row.get(field, {})
@@ -89,6 +90,10 @@ def build(month):
                                     missing_j1[field][model][str(hour_index)] += 1
                     if actual is None or None in pred.values():
                         continue
+                    if "icon" in forecasts and lead <= 7:
+                        icon_value = value(forecasts["icon"][i], field, hours)
+                        if icon_value is not None:
+                            pred["icon"] = icon_value
                     used.add(day)
                     run_dates_by_metric[field][lead-1].add(day)
                     for m, v in pred.items():
@@ -105,7 +110,7 @@ def build(month):
     if path.exists():
         previous = json.loads(path.read_text())
         if any(n < old for f, metric in metrics.items() for m, counts in metric["n_by_model"].items()
-               for n, old in zip(counts, previous["metrics"][f]["n_by_model"][m])):
+               for n, old in zip(counts, previous["metrics"][f]["n_by_model"].get(m, [0]*15))):
             raise ValueError("Couverture en recul : archive précédente conservée")
     diagnostics = {f: {m: dict(counts) for m, counts in models.items()} for f, models in missing_j1.items()}
     print("Diagnostic heures manquantes J+1", json.dumps(diagnostics), flush=True)
@@ -114,7 +119,7 @@ def build(month):
               "run_dates_by_metric":{f: [sorted(ds) for ds in leads] for f, leads in run_dates_by_metric.items()},
               "missing_j1_hours_by_model":diagnostics,
               "sites":[s[0] for s in SITES], "reference":"Réanalyse ERA5",
-              "method":"MAE sur un échantillon commun aux quatre modèles; runs 00 UTC quotidiens disponibles. Précipitations et neige : cumul des 24 h finissant à l’échéance. Vent à 10 m : valeur à 00 UTC."}
+              "method":"MAE sur un échantillon commun aux quatre modèles de base ; ICON Global optionnel jusqu’à J+7, effectifs propres ; runs 00 UTC quotidiens disponibles. Précipitations et neige : cumul des 24 h finissant à l’échéance. Vent à 10 m : valeur à 00 UTC."}
     path.write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n")
 
 
