@@ -1,0 +1,32 @@
+name: KFS - publier le fond HD validé
+on:
+  push:
+    branches: ['preview/kfs-atlas-relief']
+    paths: ['.github/workflows/publish-atlas-hd.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: preview/kfs-atlas-relief
+      - uses: actions/download-artifact@v4
+        with:
+          name: kfs-atlas-relief-hd-preview
+          run-id: 47335343446
+          github-token: ${{ github.token }}
+          path: /tmp/kfs-atlas
+      - name: Vérifier et publier le fichier exact
+        run: |
+          echo 'e813f387a27eb2e61e7f5d909f0dbb44d6d076e5e803afb6af78fe485abc1b85  /tmp/kfs-atlas/kfs-atlas-france.jpg' | sha256sum -c -
+          mkdir -p assets/atlas
+          cp /tmp/kfs-atlas/kfs-atlas-france.jpg assets/atlas/kfs-atlas-france-hd-v2.jpg
+          cp /tmp/kfs-atlas/metadata.json assets/atlas/kfs-atlas-france-hd-v2.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets/atlas/
+          git commit -m 'Publier le fond géoréférencé Atlas HD validé'
+          git push origin HEAD:preview/kfs-atlas-relief
