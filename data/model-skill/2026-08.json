@@ -43,10 +43,13 @@
     "ifs": "ecmwf_ifs025",
     "aifs": "ecmwf_aifs025_single",
     "aigfs": "ncep_aigfs025",
-    "gfs": "ncep_gfs_global"
+    "gfs": "ncep_gfs_global",
+    "icon": "icon_global"
   },
   "source": "Open-Meteo Single Runs et ERA5",
-  "notes": [],
+  "notes": [
+    "ICON Global J+1 à J+7 : ajout sur l'échantillon historique intégral reproduit (IFS, ERA5, mêmes runs, lieux et échéances). Les anciens scores et leur identifiant de génération sont conservés."
+  ],
   "metrics": {
     "temperature_2m": {
       "unit": "°C",
@@ -135,6 +138,42 @@
           3.525,
           3.496,
           3.968
+        ],
+        "icon": [
+          1.256,
+          1.184,
+          1.498,
+          1.603,
+          1.579,
+          2.217,
+          2.519,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "n_by_model": {
+        "icon": [
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
         ]
       }
     },
@@ -225,9 +264,56 @@
           4.429,
           5.77,
           6.593
+        ],
+        "icon": [
+          0.311,
+          0.573,
+          1.168,
+          1.48,
+          2.233,
+          2.945,
+          3.409,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "n_by_model": {
+        "icon": [
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
         ]
       }
     }
   },
-  "errors": []
+  "errors": [],
+  "icon_run_dates": [
+    "2026-08-01",
+    "2026-08-05",
+    "2026-08-09",
+    "2026-08-13",
+    "2026-08-17",
+    "2026-08-21",
+    "2026-08-25",
+    "2026-08-29"
+  ],
+  "icon_attempted_utc": "2026-12-04T08:59:13.451360+00:00"
 }
