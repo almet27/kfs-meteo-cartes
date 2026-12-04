@@ -18,7 +18,7 @@ import cartopy.crs as ccrs
 import cartopy.feature as cf
 from kfs_premium_palettes import KFS_T850_CMAP,KFS_T850_NORM,KFS_T850_LEVELS,KFS_T850_TICKS,KFS_Z500_CMAP,KFS_Z500_NORM,KFS_Z500_LEVELS,KFS_Z500_TICKS
 
-from kfs_atlas_z500 import render_z500, STYLE_VERSION
+from kfs_atlas_z500 import render_z500, STYLE_VERSION, style_atlas_frame
 
 ROOT=Path("forecast-maps/europe")
 MANIFEST=ROOT/"graphcast-metadata.json"
@@ -118,7 +118,8 @@ def draw(kind,values,lon,lat,run,step,path):
             label="Précipitations totales sur 6 h (mm équivalent-eau)"
         fig.colorbar(shade,ax=ax,orientation="horizontal",pad=.04,shrink=.8,label=label)
         ax.set_title(f"KFS MÉTÉO | GraphCast (IFS init.) | +{step} h | {label}\nRun {run:%d/%m/%Y %HZ} · Validité {(run+timedelta(hours=step)):%d/%m %HZ} · NOAA/CIRA")
-        fig.savefig(path,bbox_inches="tight",facecolor="white")
+        style_atlas_frame(fig)
+        fig.savefig(path,bbox_inches="tight",facecolor=fig.get_facecolor())
     finally: plt.close(fig)
 
 def generate(ds,run,stage):

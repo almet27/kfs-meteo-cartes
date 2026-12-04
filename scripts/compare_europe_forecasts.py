@@ -26,6 +26,10 @@ if graphcast_path.is_file():
     except (ValueError,TypeError,KeyError,OSError):
         pass
 result={"generated_utc":datetime.now(timezone.utc).isoformat(),"maps":{},"models":[key for key,_ in MODELS]+(["graphcast"] if "graphcast" in SOURCES else []),"runs_by_map":{},"errors":{}}
+NAVY="#0b2444"
+WHITE="#f4f8ff"
+STYLE_VERSION="kfs-compare-dark-v1"
+result["style"]=STYLE_VERSION
 TILE_W,TILE_H=875,660
 TITLE_H=54
 fontfile="/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
@@ -45,7 +49,7 @@ for step in STEPS:
             source=manifest[SOURCES[model]]
             path=source.get("maps",{}).get(model,{}).get(str(step),{})
             path=path.get(field) if isinstance(path,dict) else None
-            tile=Image.new("RGB",(TILE_W,TILE_H),"white")
+            tile=Image.new("RGB",(TILE_W,TILE_H),NAVY)
             d=ImageDraw.Draw(tile)
             run=source.get("runs_utc",{}).get(model,{}).get(str(step),source.get("run_utc",""))
             try:
@@ -53,7 +57,7 @@ for step in STEPS:
                 cycle="RUN "+when.strftime("%HZ du %d/%m/%Y")
             except (ValueError,TypeError):
                 cycle="RUN indisponible"
-            d.rectangle((0,0,TILE_W,TITLE_H),fill="#172c48")
+            d.rectangle((0,0,TILE_W,TITLE_H),fill="#14375a")
             d.text((15,10),f"{name} • +{step} h",font=header,fill="white")
             d.text((TILE_W-340,16),cycle,font=font,fill="#d9e2ed")
             if path and (ROOT/Path(path).name).is_file():
@@ -65,17 +69,17 @@ for step in STEPS:
                         successes+=1
                         if run: used_runs[model]=run
                 except Exception as e:
-                    d.text((34,110),"Image non exploitable : "+str(e)[:70],font=font,fill="#a32323")
+                    d.text((34,110),"Image non exploitable : "+str(e)[:70],font=font,fill="#ff9a9a")
             else:
-                d.text((35,105),("Séparation pluie / neige non disponible pour AIGFS" if field in ("rain6h","snow6h") and model=="aigfs" else "Carte indisponible pour cette échéance"),font=font,fill="#a32323")
-                if model=="ifs" and step==360:d.text((35,145),"En attente du dernier run IFS 00Z/12Z à +360 h",font=font,fill="#6b6b6b")
+                d.text((35,105),("Séparation pluie / neige non disponible pour AIGFS" if field in ("rain6h","snow6h") and model=="aigfs" else "Carte indisponible pour cette échéance"),font=font,fill="#ff9a9a")
+                if model=="ifs" and step==360:d.text((35,145),"En attente du dernier run IFS 00Z/12Z à +360 h",font=font,fill="#b3c9da")
             panels.append(tile)
         if not successes:continue
-        comparison=Image.new("RGB",(TILE_W*2,TILE_H*((len(panels)+1)//2)+84),"white")
+        comparison=Image.new("RGB",(TILE_W*2,TILE_H*((len(panels)+1)//2)+84),NAVY)
         d=ImageDraw.Draw(comparison)
-        d.rectangle((0,0,TILE_W*2,84),fill="#f4f7fa")
-        d.text((25,12),f"KFS MÉTÉO | Atlantique Nord · Groenland · Europe | +{step} h | {label}",font=header,fill="#182f4b")
-        d.text((25,47),("GFS/AIGFS : cumuls pluie + neige indifférenciés. Choisir Pluie ou Neige pour IFS/AIFS." if field=="precip6h" else "GFS : répartition indicative via CPOFP instantané. IFS/AIFS : cumuls séparés. AIGFS : non disponible." if field in ("rain6h","snow6h") else "RUN 00Z / 06Z / 12Z / 18Z indiqué pour chaque modèle — cycles parfois différents."),font=font,fill="#37506c")
+        d.rectangle((0,0,TILE_W*2,84),fill=NAVY)
+        d.text((25,12),f"KFS MÉTÉO | Atlantique Nord · Groenland · Europe | +{step} h | {label}",font=header,fill=WHITE)
+        d.text((25,47),("GFS/AIGFS : cumuls pluie + neige indifférenciés. Choisir Pluie ou Neige pour IFS/AIFS." if field=="precip6h" else "GFS : répartition indicative via CPOFP instantané. IFS/AIFS : cumuls séparés. AIGFS : non disponible." if field in ("rain6h","snow6h") else "RUN 00Z / 06Z / 12Z / 18Z indiqué pour chaque modèle — cycles parfois différents."),font=font,fill="#c5dbea")
         for i,tile in enumerate(panels):
             comparison.paste(tile,((i%2)*TILE_W,84+(i//2)*TILE_H))
         filename=f"compare-h{step:03}-{field}.png"

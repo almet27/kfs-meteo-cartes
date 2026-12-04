@@ -20,7 +20,7 @@ import numpy as np
 import cartopy.crs as ccrs
 import cartopy.feature as cf
 from herbie import Herbie
-from kfs_atlas_z500 import render_z500, STYLE_VERSION
+from kfs_atlas_z500 import render_z500, STYLE_VERSION, style_atlas_frame
 
 OUT=Path("forecast-maps/europe")
 OUT.mkdir(parents=True,exist_ok=True)
@@ -78,6 +78,7 @@ def canvas():
     return fig,ax
 
 def save(fig,model,step,param):
+    style_atlas_frame(fig)
     filename=f"{model}-h{step:03}-{param}.png"
     fig.savefig(STAGING/filename,bbox_inches=None if getattr(fig,"_kfs_full_bleed",False) else "tight",facecolor=fig.get_facecolor())
     plt.close(fig)

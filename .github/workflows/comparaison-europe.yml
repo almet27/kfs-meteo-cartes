@@ -57,6 +57,8 @@ jobs:
               fi
             done
           fi
+          style="$(jq -r '.style // empty' forecast-maps/europe/compare-metadata.json 2>/dev/null || true)"
+          if [ "$style" != "kfs-compare-dark-v1" ]; then outdated=true; fi
           echo "outdated=$outdated" >> "$GITHUB_OUTPUT"
           echo "Recalcul nécessaire : $outdated"
       - name: Installer Pillow

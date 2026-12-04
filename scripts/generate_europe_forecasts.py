@@ -21,7 +21,7 @@ import cartopy.crs as ccrs
 import cartopy.feature as cf
 import xarray as xr
 from ecmwf.opendata import Client
-from kfs_atlas_z500 import render_z500, STYLE_VERSION
+from kfs_atlas_z500 import render_z500, STYLE_VERSION, style_atlas_frame
 
 # Hard deadline for optional phase retrieval, independent of HTTP retry delays.
 class PhaseDeadline(BaseException):
@@ -83,6 +83,7 @@ def canvas():
     return fig, ax
 
 def save_map(fig, model, step, field):
+    style_atlas_frame(fig)
     filename=f"{model}-h{step:03}-{field}.png"
     fig.savefig(STAGING/filename, bbox_inches=None if getattr(fig,"_kfs_full_bleed",False) else "tight", facecolor=fig.get_facecolor())
     plt.close(fig)

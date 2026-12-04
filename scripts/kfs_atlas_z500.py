@@ -9,7 +9,7 @@ from matplotlib.patches import Rectangle, FancyBboxPatch
 import cartopy.crs as ccrs
 import cartopy.feature as cf
 
-STYLE_VERSION="kfs-z500-v2"
+STYLE_VERSION="kfs-z500-v3"
 EXTENT=(-65,40,30,85)
 NAVY="#0b2444"
 WHITE="#f4f8ff"
@@ -114,3 +114,22 @@ def render_z500(lon,lat,z,p,model,run,step,source):
     except Exception:
         plt.close(fig)
         raise
+
+
+def style_atlas_frame(fig):
+    """Unify the non-data frame and legends, never the meteorological palette."""
+    fig.set_facecolor(NAVY)
+    for ax in fig.axes:
+        ax.title.set_color(WHITE)
+        # Keep map fills, isolines and labels exactly as drawn by each renderer.
+        if hasattr(ax, "projection"):
+            continue
+        ax.set_facecolor(NAVY)
+        ax.tick_params(axis="both", colors=WHITE)
+        ax.xaxis.label.set_color(WHITE)
+        ax.yaxis.label.set_color(WHITE)
+        ax.xaxis.get_offset_text().set_color(WHITE)
+        ax.yaxis.get_offset_text().set_color(WHITE)
+        for spine in ax.spines.values():
+            spine.set_color("#c8dcec")
+    return fig
