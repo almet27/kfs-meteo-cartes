@@ -10,13 +10,15 @@
     "Scores de régimes de surface indicatifs, pas des indices scientifiques officiels de blocage 500 hPa ou jet 300 hPa.",
     "La balanced accuracy exige au minimum 4 occurrences, 4 absences et 2 dates de runs distinctes pour chaque classe. Les autres résultats sont null (non évaluables).",
     "MAE hPa des gradients barométriques diffusée même quand les événements sont trop rares pour produire un score.",
-    "Échantillons horaires issus des mêmes runs : ils ne sont pas statistiquement indépendants."
+    "Échantillons horaires issus des mêmes runs : ils ne sont pas statistiquement indépendants.",
+    "ICON Global J+1 à J+7 : ajout sur l'échantillon historique intégral reproduit (IFS, ERA5, mêmes runs, lieux et échéances). Les anciens scores et leur identifiant de génération sont conservés."
   ],
   "models": {
     "ifs": "ecmwf_ifs025",
     "aifs": "ecmwf_aifs025_single",
     "aigfs": "ncep_aigfs025",
-    "gfs": "ncep_gfs_global"
+    "gfs": "ncep_gfs_global",
+    "icon": "icon_global"
   },
   "points": {
     "greenland": [
@@ -141,6 +143,23 @@
           null,
           null,
           null
+        ],
+        "icon": [
+          100.0,
+          null,
+          97.9,
+          95.5,
+          93.5,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ]
       },
       "index_mae_hpa": {
@@ -211,6 +230,23 @@
           7.832,
           10.046,
           9.229
+        ],
+        "icon": [
+          0.879,
+          1.429,
+          2.482,
+          2.489,
+          3.139,
+          4.064,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ]
       },
       "confusion": {
@@ -581,6 +617,98 @@
             "fp": 0,
             "fn": 0
           }
+        ],
+        "icon": [
+          {
+            "tp": 5,
+            "tn": 23,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 4,
+            "tn": 24,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 4,
+            "tn": 23,
+            "fp": 1,
+            "fn": 0
+          },
+          {
+            "tp": 6,
+            "tn": 20,
+            "fp": 2,
+            "fn": 0
+          },
+          {
+            "tp": 5,
+            "tn": 20,
+            "fp": 3,
+            "fn": 0
+          },
+          {
+            "tp": 4,
+            "tn": 24,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          }
         ]
       },
       "n": [
@@ -667,7 +795,26 @@
         7,
         7,
         7
-      ]
+      ],
+      "n_by_model": {
+        "icon": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
     },
     "anticyclone_scandinave": {
       "title": "Anticyclone centré sur la Scandinavie",
@@ -733,6 +880,23 @@
           null
         ],
         "gfs": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "icon": [
           null,
           null,
           null,
@@ -818,6 +982,23 @@
           5.432,
           5.771,
           5.714
+        ],
+        "icon": [
+          0.943,
+          1.639,
+          2.607,
+          3.243,
+          6.389,
+          4.221,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ]
       },
       "confusion": {
@@ -1188,6 +1369,98 @@
             "fp": 0,
             "fn": 0
           }
+        ],
+        "icon": [
+          {
+            "tp": 0,
+            "tn": 28,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 28,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 28,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 28,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 27,
+            "fp": 1,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 28,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          }
         ]
       },
       "n": [
@@ -1274,7 +1547,26 @@
         7,
         7,
         7
-      ]
+      ],
+      "n_by_model": {
+        "icon": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
     },
     "flux_zonal": {
       "title": "Flux d'ouest dominant sur le proche Atlantique et l'Europe",
@@ -1353,6 +1645,23 @@
           null,
           null,
           null
+        ],
+        "icon": [
+          88.9,
+          90.0,
+          92.3,
+          97.4,
+          67.8,
+          87.1,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ]
       },
       "index_mae_hpa": {
@@ -1423,6 +1732,23 @@
           11.614,
           8.496,
           8.1
+        ],
+        "icon": [
+          0.975,
+          1.639,
+          2.389,
+          2.921,
+          4.196,
+          5.518,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ]
       },
       "confusion": {
@@ -1793,6 +2119,98 @@
             "fp": 2,
             "fn": 2
           }
+        ],
+        "icon": [
+          {
+            "tp": 7,
+            "tn": 19,
+            "fp": 0,
+            "fn": 2
+          },
+          {
+            "tp": 8,
+            "tn": 18,
+            "fp": 0,
+            "fn": 2
+          },
+          {
+            "tp": 11,
+            "tn": 15,
+            "fp": 0,
+            "fn": 2
+          },
+          {
+            "tp": 9,
+            "tn": 18,
+            "fp": 1,
+            "fn": 0
+          },
+          {
+            "tp": 2,
+            "tn": 22,
+            "fp": 1,
+            "fn": 3
+          },
+          {
+            "tp": 5,
+            "tn": 20,
+            "fp": 2,
+            "fn": 1
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 0,
+            "fp": 0,
+            "fn": 0
+          }
         ]
       },
       "n": [
@@ -1879,10 +2297,39 @@
         7,
         7,
         5
-      ]
+      ],
+      "n_by_model": {
+        "icon": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
     }
   },
   "errors": [
     "2026-06-01 aigfs: HTTPError: HTTP Error 400: Bad Request"
-  ]
+  ],
+  "icon_run_dates": [
+    "2026-06-05",
+    "2026-06-09",
+    "2026-06-13",
+    "2026-06-17",
+    "2026-06-21",
+    "2026-06-25",
+    "2026-06-29"
+  ],
+  "icon_attempted_utc": "2026-12-04T09:13:11.370274+00:00"
 }

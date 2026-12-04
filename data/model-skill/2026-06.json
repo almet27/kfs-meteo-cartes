@@ -42,7 +42,8 @@
     "ifs": "ecmwf_ifs025",
     "aifs": "ecmwf_aifs025_single",
     "aigfs": "ncep_aigfs025",
-    "gfs": "ncep_gfs_global"
+    "gfs": "ncep_gfs_global",
+    "icon": "icon_global"
   },
   "metrics": {
     "temperature_2m": {
@@ -132,6 +133,42 @@
           3.768,
           3.708,
           4.279
+        ],
+        "icon": [
+          1.52,
+          1.508,
+          1.636,
+          1.57,
+          1.848,
+          1.746,
+          1.769,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "n_by_model": {
+        "icon": [
+          84,
+          84,
+          84,
+          84,
+          84,
+          84,
+          84,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
         ]
       }
     },
@@ -222,11 +259,60 @@
           6.052,
           5.517,
           6.073
+        ],
+        "icon": [
+          0.402,
+          0.613,
+          0.968,
+          1.11,
+          1.448,
+          1.579,
+          2.851,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "n_by_model": {
+        "icon": [
+          84,
+          84,
+          84,
+          84,
+          84,
+          84,
+          84,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
         ]
       }
     }
   },
   "errors": [
     "2026-06-01 aigfs: HTTPError: HTTP Error 400: Bad Request"
+  ],
+  "icon_run_dates": [
+    "2026-06-05",
+    "2026-06-09",
+    "2026-06-13",
+    "2026-06-17",
+    "2026-06-21",
+    "2026-06-25",
+    "2026-06-29"
+  ],
+  "icon_attempted_utc": "2026-12-04T09:10:09.532078+00:00",
+  "notes": [
+    "ICON Global J+1 à J+7 : ajout sur l'échantillon historique intégral reproduit (IFS, ERA5, mêmes runs, lieux et échéances). Les anciens scores et leur identifiant de génération sont conservés."
   ]
 }
