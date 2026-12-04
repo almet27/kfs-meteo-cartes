@@ -1,0 +1,83 @@
+name: KFS archives historiques ICON
+on:
+  push:
+    paths:
+      - scripts/backfill_icon_skill.py
+      - .github/workflows/icon-skill-backfill.yml
+  workflow_dispatch:
+  schedule:
+    - cron: '25 10 * * 3'
+permissions:
+  contents: write
+concurrency:
+  group: kfs-model-skill
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      months: ${{ steps.plan.outputs.months }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          from datetime import date
+          root=Path("data/model-skill")
+          months=[]
+          for path in sorted(root.glob("????-??.json"), reverse=True):
+              m=path.stem
+              if not "2026-04" <= m < date.today().strftime("%Y-%m"):
+                  continue
+              # Latest month is handled by the regular monthly pipeline.
+              try:
+                  docs=[json.loads(path.read_text()),json.loads((root/(m+"-regimes.json")).read_text())]
+                  ready=all(all(len(a.get(key,{}).get("icon",[]))>=6 and all(v is not None for v in a[key]["icon"][:6]) for a in doc[group].values()) for doc,group,key in zip(docs,["metrics","regimes"],["series","index_mae_hpa"]))
+                  if not ready:
+                      months.append(m)
+              except (OSError,ValueError,KeyError):
+                  continue
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              print("months="+json.dumps(months),file=f)
+          print("ICON archives:",months)
+          PY
+  backfill:
+    needs: plan
+    if: needs.plan.outputs.months != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        month: ${{ fromJSON(needs.plan.outputs.months) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Ajouter ICON sur les échantillons historiques
+        env:
+          MONTH: ${{ matrix.month }}
+        run: |
+          python -m py_compile scripts/backfill_icon_skill.py
+          python scripts/backfill_icon_skill.py --month "$MONTH"
+      - name: Publier les scores historiques
+        env:
+          MONTH: ${{ matrix.month }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "data/model-skill/$MONTH.json" "data/model-skill/$MONTH-regimes.json"
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Ajouter ICON Global aux scores historiques $MONTH"
+          for attempt in 1 2 3 4 5; do
+            if git push origin HEAD:main; then exit 0; fi
+            git fetch origin main
+            git rebase origin/main || { git rebase --abort; exit 1; }
+          done
+          exit 1
