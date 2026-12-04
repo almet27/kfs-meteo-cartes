@@ -194,6 +194,13 @@ def main():
     if detail_horizon<0:print("ICON-D2 unavailable; national ICON-EU retained",flush=True)
     out=Path("data/snow-depth");out.mkdir(parents=True,exist_ok=True)
     frames=[]
+    # Preserve the preceding published manifest for clients with cached metadata.
+    previous_files=set()
+    try:
+        prior=json.loads((out/"latest.json").read_text())
+        previous_files={f[k] for f in prior.get("frames",[]) for k in ("file","cover_file") if k in f}
+    except (OSError,ValueError,TypeError):
+        pass
     stamp=eu.strftime("%Y%m%d%H")
     # Retain native depth product and generate a separate, white coverage product.
     observed,hybrid_meta=observed_anchor(start)
@@ -228,8 +235,9 @@ def main():
     # Retain the previous day's images so cached manifests do not break.
     keep={f[key] for f in frames for key in ("file","cover_file")}
     for p in list(out.glob("depth-*.png"))+list(out.glob("cover-*.png")):
-        try:valid=dt.datetime.strptime(p.stem.split("-")[-1],"%Y%m%d%H%M").replace(tzinfo=UTC)
+        if p.name in keep or p.name in previous_files:continue
+        try:cycle=dt.datetime.strptime(p.stem.split("-")[1],"%Y%m%d%H").replace(tzinfo=UTC)
         except ValueError:continue
-        if p.name not in keep and valid<start-dt.timedelta(hours=4):p.unlink()
+        if cycle<start-dt.timedelta(hours=4):p.unlink()
     print(json.dumps(manifest),flush=True)
 if __name__=="__main__":main()
