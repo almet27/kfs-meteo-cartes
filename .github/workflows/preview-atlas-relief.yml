@@ -35,7 +35,7 @@ jobs:
 
           # Exact emprise de la carte Live actuelle (EPSG:4326).
           west,south,east,north = -5.8,40.2923076923,10.0695652174,51.6
-          width,height = 1460,1470
+          width,height = 2190,2205
           bounds=(west,south,east,north)
           xx=west+(np.arange(width)+.5)*(east-west)/width
           yy=north-(np.arange(height)+.5)*(north-south)/height
@@ -43,17 +43,17 @@ jobs:
           session=requests.Session()
           session.headers['User-Agent']='KFS-atlas-preview/1.0'
           def get(url,params=None):
-              r=session.get(url,params=params,timeout=(15,100))
+              r=session.get(url,params=params,timeout=(15,150))
               r.raise_for_status()
               return r.content
 
-          # ETOPO 2022 : échantillonnage à 30 secondes d'arc à partir du MNT 15s.
+          # ETOPO 2022 : résolution native de 15 secondes d'arc, sans sous-échantillonnage.
           # Les longitudes du service vont de 0 à 360 : assembler au méridien de Greenwich.
           base='https://oceanwatch.pifsc.noaa.gov/erddap/griddap/ETOPO_2022_v1_15s.nc'
           segments=[(west+360-.03,359.9979166667),(0.0020833333,east+.03)]
           blocks=[]
           for lo,hi in segments:
-              query=f'z[({south-.03}):2:({north+.03})][({lo}):2:({hi})]'
+              query=f'z[({south-.03}):1:({north+.03})][({lo}):1:({hi})]'
               raw=get(base+'?'+quote(query,safe='[]():,'))
               with tempfile.NamedTemporaryFile(suffix='.nc') as f:
                   f.write(raw); f.flush()
@@ -107,44 +107,70 @@ jobs:
 
           # Palette verte de type atlas, végétation et cultures distinctes.
           veg=np.clip(.53+2.6*(g-r)+.6*(.45-luma),0,1)
-          veg=gaussian_filter(veg,.55)
-          low=palette(veg,[0,.45,1],[(145,151,87),(119,143,77),(63,105,66)])
+          veg=gaussian_filter(veg,.35)
+          low=palette(veg,[0,.45,1],[(151,157,92),(112,140,68),(57,100,57)])
           alpine=palette(np.maximum(z,0),[0,650,1400,2200,3200,4800],
-                         [(111,134,76),(110,130,79),(119,134,90),(147,150,128),(185,188,177),(234,236,230)])
+                         [(109,133,75),(105,126,76),(115,131,84),(143,145,117),(186,186,172),(242,241,233)])
           high=np.clip((z-550)/1800,0,.92)[...,None]
           terrain=low*(1-high)+alpine*high
-          local=np.clip(luma-gaussian_filter(luma,5),-.14,.14)
-          lighting=.68*shade(z,1.1,2.4)+.32*shade(z,3.8,1.8)
-          terrain=terrain*(.78+.35*lighting[...,None])+local[...,None]*.16
+          local=np.clip(luma-gaussian_filter(luma,7),-.19,.19)
+          # Relief directionnel multi-échelles : détails fins, versants et formes régionales.
+          lighting=.52*shade(z,.48,5.8,alt=36)+.33*shade(z,1.7,5.0,alt=36)+.15*shade(z,5.5,4.0,alt=36)
+          relief=np.clip(1+1.02*(lighting-np.sin(np.deg2rad(36))),.57,1.38)
+          terrain=terrain*relief[...,None]+local[...,None]*.34
           # Conserver une lumière de crête claire sans produire de neige fictive.
-          rock=np.clip((z-2350)/1550,0,.48)[...,None]
-          terrain=terrain*(1-rock)+alpine*rock
+          rock=np.clip((z-2350)/1550,0,.38)[...,None]
+          terrain=terrain*(1-rock)+alpine*relief[...,None]*rock
 
           # Mer : interpolation continue selon la profondeur + relief sous-marin doux.
-          depth=np.maximum(-z,0)
+          depth=gaussian_filter(np.maximum(-z,0),2.5)
           water=palette(depth,[0,40,150,500,1500,3500,6500],
-                        [(65,132,151),(52,120,143),(40,105,133),(29,92,122),(23,76,108),(17,63,94),(13,49,78)])
-          sea_shade=shade(z,2.2,1.15,alt=48)
-          water*=.91+.14*sea_shade[...,None]
+                        [(65,138,158),(48,119,145),(39,107,137),(28,93,125),(23,82,114),(18,68,101),(14,54,85)])
+          sea_shade=.6*shade(z,1.0,3.8,alt=43)+.4*shade(z,4.2,3.0,alt=43)
+          water*=np.clip(1+.47*(sea_shade-np.sin(np.deg2rad(43))),.78,1.18)[...,None]
+          # Hydrographie Natural Earth : seuls les tracés réels, sans labels.
+          try:
+              raw=get('https://naturalearth.s3.amazonaws.com/10m_physical/ne_10m_rivers_lake_centerlines.zip')
+              with tempfile.TemporaryDirectory() as td:
+                  with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                      for name in archive.namelist():
+                          if Path(name).name==name and name.endswith(('.shp','.shx','.dbf')):
+                              archive.extract(name,td)
+                  reader=shapefile.Reader(str(Path(td)/'ne_10m_rivers_lake_centerlines.shp'))
+                  lines=[]
+                  for sr in reader.iterShapeRecords():
+                      bb=sr.shape.bbox
+                      if bb[2]<west or bb[0]>east or bb[3]<south or bb[1]>north:
+                          continue
+                      rank=sr.record.as_dict().get('scalerank',5)
+                      if rank is not None and rank>6:
+                          continue
+                      lines.append((sr.shape.__geo_interface__,1))
+                  if lines:
+                      river=rasterize(lines,out_shape=(height,width),transform=from_bounds(*bounds,width,height),fill=0,dtype='uint8')
+                      alpha=gaussian_filter(river.astype('float32'),.40)*.48*land
+                      terrain=terrain*(1-alpha[...,None])+np.array([.16,.39,.45])*alpha[...,None]
+          except Exception as exc:
+              print('Hydrographie optionnelle indisponible:',exc)
           rgb=np.where(land[...,None],terrain,water)
           rgb=np.clip(rgb*255,0,255).astype('uint8')
           out=Image.fromarray(rgb)
           out.save('preview/kfs-atlas-france.jpg',quality=92,optimize=True)
-          out.resize((730,735),Image.Resampling.LANCZOS).save('preview/kfs-atlas-france-apercu.png')
+          out.resize((1095,1102),Image.Resampling.LANCZOS).save('preview/kfs-atlas-france-apercu.png')
           im.resize((730,735),Image.Resampling.LANCZOS).save('preview/nasa-original-apercu.png')
           # World file : centre du premier pixel, aucune reprojection du Live.
           dx=(east-west)/width; dy=(north-south)/height
           Path('preview/kfs-atlas-france.jgw').write_text(f'{dx:.15f}\n0\n0\n{-dy:.15f}\n{west+dx/2:.15f}\n{north-dy/2:.15f}\n')
           Path('preview/metadata.json').write_text(json.dumps({
-              'status':'preview-only','crs':'EPSG:4326','bbox_lonlat':bounds,
-              'size':[width,height],'sources':['NOAA NCEI ETOPO 2022 15 arc-second (stride 2)','Natural Earth 1:10m land polygons','NASA GIBS Blue Marble'],
+              'status':'preview-only','style':'kfs-atlas-relief-hd-v2','crs':'EPSG:4326','bbox_lonlat':bounds,
+              'size':[width,height],'sources':['NOAA NCEI ETOPO 2022 15 arc-second (native)','Natural Earth 1:10m land polygons','NASA GIBS Blue Marble'],
               'attribution':'NOAA NCEI / Natural Earth / NASA GIBS; cartographie KFS',
               'elevation_range_m':[float(z.min()),float(z.max())]},indent=2))
           print('Fond d’essai créé',out.size)
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: kfs-atlas-relief-preview
+          name: kfs-atlas-relief-hd-preview
           path: preview/
           retention-days: 7
           if-no-files-found: error
