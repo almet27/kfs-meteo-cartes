@@ -21,6 +21,7 @@ import cartopy.crs as ccrs
 import cartopy.feature as cf
 import xarray as xr
 from ecmwf.opendata import Client
+from kfs_atlas_z500 import render_z500, STYLE_VERSION
 
 # Hard deadline for optional phase retrieval, independent of HTTP retry delays.
 class PhaseDeadline(BaseException):
@@ -42,7 +43,8 @@ except (FileNotFoundError,ValueError):
 result={"generated_utc":datetime.now(timezone.utc).isoformat(),
         "source":"ECMWF Open Data (CC BY 4.0)",
         "maps":previous.get("maps",{}),"runs_utc":previous.get("runs_utc",{}),
-        "errors":{},"unavailable_fields":previous.get("unavailable_fields",{})}
+        "errors":{},"unavailable_fields":previous.get("unavailable_fields",{}),
+        "z500_style":previous.get("z500_style",{})}
 STAGING=OUT/"_kfs_europe_ecmwf_tmp"
 STAGING.mkdir(parents=True,exist_ok=True)
 NEW={}
@@ -82,7 +84,7 @@ def canvas():
 
 def save_map(fig, model, step, field):
     filename=f"{model}-h{step:03}-{field}.png"
-    fig.savefig(STAGING/filename, bbox_inches="tight", facecolor="white")
+    fig.savefig(STAGING/filename, bbox_inches=None if getattr(fig,"_kfs_full_bleed",False) else "tight", facecolor=fig.get_facecolor())
     plt.close(fig)
     NEW[field] = "forecast-maps/europe/"+filename
 
@@ -137,7 +139,8 @@ for model, title in MODELS.items():
         old_cycle=when(result["runs_utc"][model].get(str(step)))
         missing_phase=bool(result["unavailable_fields"].get(model,{}).get(str(step)))
         retry_phase=os.getenv("KFS_RETRY_MISSING_PHASE","0")=="1"
-        if cycle<old_cycle or (cycle==old_cycle and not (missing_phase and retry_phase)):
+        style_current=result["z500_style"].get(model,{}).get(str(step))==STYLE_VERSION
+        if cycle<old_cycle or (cycle==old_cycle and style_current and not (missing_phase and retry_phase)):
             continue
         NEW={}
         print("EUROPE ECMWF NEW CYCLE",model,step,run_label(cycle),flush=True)
@@ -204,26 +207,7 @@ for model, title in MODELS.items():
                 raise ValueError("Unexpected geopotential height values/units: "+units)
             if not 90000 < np.nanmedian(msl) < 110000:
                 raise ValueError("Unexpected MSL pressure values")
-            fig,ax=canvas()
-            shade=ax.contourf(x,y,gh/10,levels=KFS_Z500_LEVELS,
-                cmap=KFS_Z500_CMAP,norm=KFS_Z500_NORM,
-                              extend="both",transform=ccrs.PlateCarree())
-            # Z500 est colore, les lignes blanches representent UNIQUEMENT la MSLP.
-            # Les isohypses sombres sont supprimees pour ne pas masquer les isobares.
-            lines=ax.contour(
-                x,y,msl/100,levels=np.arange(940,1061,5),
-                colors="#FFFFFF",linewidths=1.25,linestyles="solid",
-                transform=ccrs.PlateCarree())
-            labels=ax.clabel(lines,inline=True,inline_spacing=4,
-                             fmt="%d",fontsize=7.5,colors="#FFFFFF")
-            for label in labels:
-                label.set_path_effects([
-                    pe.Stroke(linewidth=2.0,foreground="#122337"),
-                    pe.Normal(),
-                ])
-            fig.colorbar(shade,ax=ax,orientation="horizontal",pad=.04,shrink=.8,ticks=KFS_Z500_TICKS,
-                         label="Géopotentiel Z500 (dam) · Couleurs KFS météo")
-            ax.set_title(f"KFS MÉTÉO | {title} | Atlantique Nord · Groenland · Europe | +{step} h\nZ500 (dam) et pression au sol (hPa) · {run_label(run_utc)} UTC · Validité : {(datetime.fromisoformat(run_utc.replace('Z','+00:00'))+timedelta(hours=step)).strftime('%d/%m %H:%M')} UTC")
+            fig=render_z500(x,y,gh/10,msl/100,title,run_utc,step,"ECMWF Open Data · CC BY 4.0")
             save_map(fig,model,step,"z500_msl")
         except Exception as exc:
             result["errors"][key+"-z500_msl"]=str(exc)[:350]
@@ -327,6 +311,7 @@ for model, title in MODELS.items():
                 os.replace(STAGING/Path(filename).name,OUT/Path(filename).name)
             result["maps"][model][str(step)]=dict(NEW)
             result["runs_utc"][model][str(step)]=cycle.isoformat()
+            result["z500_style"].setdefault(model,{})[str(step)]=STYLE_VERSION
             missing=sorted({"rain6h","snow6h"}-set(NEW))
             result["unavailable_fields"].setdefault(model,{})[str(step)]=missing
             # Supprimer les anciennes cartes de phase, pour éviter de les présenter sous le nouveau run.

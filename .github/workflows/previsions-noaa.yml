@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/generate_noaa_forecasts.py'
       - 'scripts/poll_noaa_europe.py'
+      - 'scripts/kfs_atlas_z500.py'
       - '.github/workflows/previsions-noaa.yml'
   schedule:
     # Vérifications légères toutes les 15 min ; données GRIB publiées progressivement.

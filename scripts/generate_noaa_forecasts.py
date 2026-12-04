@@ -20,6 +20,7 @@ import numpy as np
 import cartopy.crs as ccrs
 import cartopy.feature as cf
 from herbie import Herbie
+from kfs_atlas_z500 import render_z500, STYLE_VERSION
 
 OUT=Path("forecast-maps/europe")
 OUT.mkdir(parents=True,exist_ok=True)
@@ -34,7 +35,8 @@ metadata={"generated_utc":datetime.now(timezone.utc).isoformat(),
           "run_utc":previous.get("run_utc",""),
           "runs_utc":previous.get("runs_utc",{"gfs":{},"aigfs":{}}),
           "source":"NOAA NCEP NOMADS","maps":previous.get("maps",{}),
-          "derived_estimates":previous.get("derived_estimates",{}),"errors":{}}
+          "derived_estimates":previous.get("derived_estimates",{}),"errors":{},
+          "z500_style":previous.get("z500_style",{})}
 STAGING=OUT/"_kfs_europe_noaa_tmp"
 STAGING.mkdir(parents=True,exist_ok=True)
 NEW={}
@@ -77,7 +79,7 @@ def canvas():
 
 def save(fig,model,step,param):
     filename=f"{model}-h{step:03}-{param}.png"
-    fig.savefig(STAGING/filename,bbox_inches="tight",facecolor="white")
+    fig.savefig(STAGING/filename,bbox_inches=None if getattr(fig,"_kfs_full_bleed",False) else "tight",facecolor=fig.get_facecolor())
     plt.close(fig)
     NEW[param]="forecast-maps/europe/"+filename
 
@@ -195,7 +197,8 @@ for model,title in [("gfs","GFS"),("aigfs","AIGFS")]:
             continue
         candidate=when(latest)
         prior=when(metadata["runs_utc"][model].get(str(step)))
-        if candidate<prior or (candidate==prior and (step not in DIAG_STEPS or diagnostics["models"].get(model,{}).get(str(step),{}).get("run_utc")==candidate.isoformat())):
+        style_current=metadata["z500_style"].get(model,{}).get(str(step))==STYLE_VERSION
+        if candidate<prior or (candidate==prior and style_current and (step not in DIAG_STEPS or diagnostics["models"].get(model,{}).get(str(step),{}).get("run_utc")==candidate.isoformat())):
             continue
         RUN=candidate
         NEW={}
@@ -255,26 +258,7 @@ for model,title in [("gfs","GFS"),("aigfs","AIGFS")]:
             if step in DIAG_STEPS:
                 diag_fields["msl"]=regional_means(lon,lat,msl/100)
                 diag_fields["z500"]=regional_means(lon,lat,z500/10)
-            fig,ax=canvas()
-            shade=ax.contourf(lon,lat,z500/10,levels=KFS_Z500_LEVELS,
-                              cmap=KFS_Z500_CMAP,norm=KFS_Z500_NORM,
-                              extend="both",transform=ccrs.PlateCarree())
-            # Z500 est colore, les lignes blanches representent UNIQUEMENT la MSLP.
-            # Les isohypses sombres sont supprimees pour ne pas masquer les isobares.
-            lines=ax.contour(
-                lon,lat,msl/100,levels=np.arange(940,1061,5),
-                colors="#FFFFFF",linewidths=1.25,linestyles="solid",
-                transform=ccrs.PlateCarree())
-            labels=ax.clabel(lines,inline=True,inline_spacing=4,
-                             fmt="%d",fontsize=7.5,colors="#FFFFFF")
-            for label in labels:
-                label.set_path_effects([
-                    pe.Stroke(linewidth=2.0,foreground="#122337"),
-                    pe.Normal(),
-                ])
-            fig.colorbar(shade,ax=ax,orientation="horizontal",pad=.04,shrink=.8,ticks=KFS_Z500_TICKS,
-                         label="Géopotentiel Z500 (dam) · Couleurs KFS météo")
-            ax.set_title(f"KFS MÉTÉO | {title} | Atlantique Nord · Groenland · Europe | +{step} h\nZ500 (dam) et pression au sol (hPa) · RUN {RUN.strftime('%HZ du %d/%m/%Y')} UTC · Validité : {(RUN+timedelta(hours=step)).strftime('%d/%m %H:%M')} UTC")
+            fig=render_z500(lon,lat,z500/10,msl/100,title,RUN,step,"NOAA NCEP")
             save(fig,model,step,"z500_msl")
         except Exception as e:
             metadata["errors"][key+"-z500_msl"]=str(e)[:350]
@@ -372,6 +356,7 @@ for model,title in [("gfs","GFS"),("aigfs","AIGFS")]:
                 os.replace(STAGING/Path(filename).name,OUT/Path(filename).name)
             metadata["maps"][model][str(step)]=dict(NEW)
             metadata["runs_utc"][model][str(step)]=RUN.isoformat()
+            metadata["z500_style"].setdefault(model,{})[str(step)]=STYLE_VERSION
             if RUN>when(metadata.get("run_utc")):
                 metadata["run_utc"]=RUN.isoformat()
             if step in DIAG_STEPS and pending_diag.get("run_utc")==RUN.isoformat():

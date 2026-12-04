@@ -18,6 +18,8 @@ import cartopy.crs as ccrs
 import cartopy.feature as cf
 from kfs_premium_palettes import KFS_T850_CMAP,KFS_T850_NORM,KFS_T850_LEVELS,KFS_T850_TICKS,KFS_Z500_CMAP,KFS_Z500_NORM,KFS_Z500_LEVELS,KFS_Z500_TICKS
 
+from kfs_atlas_z500 import render_z500, STYLE_VERSION
+
 ROOT=Path("forecast-maps/europe")
 MANIFEST=ROOT/"graphcast-metadata.json"
 CODE="GRAP_v100_IFS"
@@ -78,6 +80,11 @@ def precip(v,u):
     return np.maximum(v,0)
 
 def draw(kind,values,lon,lat,run,step,path):
+    if kind=="z500_msl":
+        fig=render_z500(lon,lat,values[0],values[1],"GraphCast (IFS init.)",run,step,"NOAA/CIRA")
+        try: fig.savefig(path,facecolor=fig.get_facecolor())
+        finally: plt.close(fig)
+        return
     fig=plt.figure(figsize=(14,9),dpi=140)
     try:
         ax=fig.add_subplot(111,projection=ccrs.PlateCarree())
@@ -156,7 +163,7 @@ def main():
     for i in range(4):
         run=cycle-timedelta(hours=12*i)
         if run<previous or NOW-run>timedelta(hours=36):break
-        if run==previous and all(len(old.get("maps",{}).get("graphcast",{}).get(str(s),{}))==len(FIELDS) for s in STEPS):return
+        if run==previous and all(len(old.get("maps",{}).get("graphcast",{}).get(str(s),{}))==len(FIELDS) and old.get("z500_style",{}).get(str(s))==STYLE_VERSION for s in STEPS):return
         url=f"{BASE}/{CODE}/{run:%Y/%m%d}/{CODE}_{run:%Y%m%d%H}_f000_f240_06.nc"
         try:
             if not fs.exists(url):continue
@@ -166,6 +173,9 @@ def main():
                     with xr.open_dataset(handle,engine="h5netcdf",decode_times=True) as ds:
                         maps,errors=generate(ds,run,stage)
                 if not maps:raise ValueError("No verified fields")
+                style={s:STYLE_VERSION for s,r in maps.items() if "z500_msl" in r}
+                if run==previous:
+                    style={**old.get("z500_style",{}),**style}
                 if run==previous:
                     prior=old.get("maps",{}).get("graphcast",{})
                     for s,record in prior.items():
@@ -173,7 +183,7 @@ def main():
                         for kind,path in record.items():
                             if kind not in maps[s] and (ROOT/Path(path).name).is_file():maps[s][kind]=path
                 for path in stage.glob("*.png"):os.replace(path,ROOT/path.name)
-                manifest={"generated_utc":NOW.isoformat(),"run_utc":run.isoformat(),"source":"NOAA/CIRA GraphCast Operational (IFS initialization)","source_url":url,"citation":"Radford et al. 2025, doi:10.1175/BAMS-D-24-0057.1","maps":{"graphcast":maps},"runs_utc":{"graphcast":{s:run.isoformat() for s in maps}},"errors":errors}
+                manifest={"generated_utc":NOW.isoformat(),"run_utc":run.isoformat(),"source":"NOAA/CIRA GraphCast Operational (IFS initialization)","source_url":url,"citation":"Radford et al. 2025, doi:10.1175/BAMS-D-24-0057.1","maps":{"graphcast":maps},"runs_utc":{"graphcast":{s:run.isoformat() for s in maps}},"errors":errors,"z500_style":style}
                 MANIFEST.write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+"\n")
                 print("GraphCast published",run,{s:list(v) for s,v in maps.items()},flush=True)
                 return
