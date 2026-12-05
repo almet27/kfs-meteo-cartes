@@ -4,9 +4,10 @@ on:
   push:
     paths:
       - 'scripts/generate_kfs_consensus.py'
+      - 'scripts/kfs_atlas_z500.py'
       - '.github/workflows/previsions-kfs-consensus.yml'
   schedule:
-    - cron: '17 * * * *'
+    - cron: '2,17,32,47 * * * *'
 permissions:
   contents: write
 concurrency:
@@ -29,6 +30,29 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libeccodes-dev
           python -m pip install ecmwf-opendata herbie-data cfgrib eccodes numpy scipy xarray h5netcdf h5py fsspec aiohttp matplotlib cartopy
+      - name: Régénérer et publier les cartes existantes sans recalcul
+        run: |
+          git pull --ff-only origin main
+          python -m py_compile scripts/generate_kfs_consensus.py scripts/kfs_atlas_z500.py
+          python scripts/generate_kfs_consensus.py --redraw-only
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if [ -f forecast-maps/europe/kfs-model-metadata.json ]; then
+            git add forecast-maps/europe/kfs-h*-z500_msl.png forecast-maps/europe/kfs-model-metadata.json
+            if ! git diff --cached --quiet; then
+              git commit -m 'Régénérer cartes Z500 KFS avec les grilles existantes'
+              published=0
+              for attempt in 1 2 3 4 5 6; do
+                if ! git pull --rebase origin main; then
+                  git rebase --abort || true
+                  exit 1
+                fi
+                if git push origin HEAD:main; then published=1; break; fi
+                sleep 5
+              done
+              test "$published" = 1
+            fi
+          fi
       - name: Vérifier et générer les échéances disponibles
         run: |
           # A queued run must use the latest published manifest, not its trigger snapshot.
