@@ -97,8 +97,8 @@ def grib_array(a, name, run, step):
     return regrid(x[ix],y[iy],CONVERT[name](v,unit(a)))
 
 
-def ecmwf_fields(model, run, temp, steps=STEPS):
-    client=Client(source="ecmwf",model=model,resol="0p25",maximum_retries=2,retry_after=5)
+def _ecmwf_fields_from(source, model, run, temp, steps):
+    client=Client(source=source,model=model,resol="0p25",maximum_retries=1,retry_after=5)
     result={step:{} for step in steps}
     for name,param,var,level in (("msl","msl","msl",None),("gh","gh","gh",500),("t850","t","t",850)):
         path=temp/f"{model}-{name}.grib2"
@@ -121,6 +121,18 @@ def ecmwf_fields(model, run, temp, steps=STEPS):
         finally:
             path.unlink(missing_ok=True)
     return result
+
+def ecmwf_fields(model, run, temp, steps=STEPS):
+    errors=[]
+    for source in ("ecmwf","aws","google","azure"):
+        try:
+            result=_ecmwf_fields_from(source,model,run,temp,steps)
+            print("ECMWF verified",model,source,tuple(steps),flush=True)
+            return result
+        except Exception as exc:
+            errors.append(f"{source}: {exc!r}")
+            print("ECMWF source unavailable",model,source,repr(exc)[:240],flush=True)
+    raise RuntimeError(f"ECMWF {model} unavailable: " + "; ".join(errors))
 
 
 def ifs_plan(run):
