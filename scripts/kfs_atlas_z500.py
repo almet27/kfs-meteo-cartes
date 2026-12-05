@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""KFS atlas Z500 v4 — same scientific scale, geographic domain and labels for all models."""
+"""KFS atlas Z500 v5 — same scientific scale, geographic domain and labels for all models."""
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patheffects as pe
 from matplotlib.colors import LinearSegmentedColormap, BoundaryNorm
-from matplotlib.patches import Rectangle, FancyBboxPatch
 import cartopy.crs as ccrs
 import cartopy.feature as cf
 
-STYLE_VERSION="kfs-z500-v4"
+STYLE_VERSION="kfs-z500-v5"
 EXTENT=(-65,40,30,85)
 NAVY="#0b2444"
 WHITE="#f4f8ff"
@@ -66,11 +66,11 @@ def render_z500(lon,lat,z,p,model,run,step,source):
     if isinstance(run,str):run=datetime.fromisoformat(run.replace("Z","+00:00"))
     if run.tzinfo is None:run=run.replace(tzinfo=timezone.utc)
     run=run.astimezone(timezone.utc);valid=run+timedelta(hours=step)
-    fig=plt.figure(figsize=(14,9),dpi=155,facecolor=NAVY)
+    fig=plt.figure(figsize=(14,8.15),dpi=155,facecolor=NAVY)
     fig._kfs_full_bleed=True
     try:
         # Keep the existing Europe/Atlantic geographic domain and projection.
-        ax=fig.add_axes([.012,.075,.858,.81],projection=ccrs.PlateCarree())
+        ax=fig.add_axes([0,.10,1,.90],projection=ccrs.PlateCarree())
         ax.set_extent(EXTENT,crs=ccrs.PlateCarree())
         ax.set_facecolor("#dceaf3")
         tr=ccrs.PlateCarree()
@@ -88,27 +88,32 @@ def render_z500(lon,lat,z,p,model,run,step,source):
             ax.text(x,y,f"{symbol}\n{v:.0f}",transform=tr,ha="center",va="center",color="white",fontsize=13,
                     fontweight="bold",linespacing=.9,zorder=6,
                     path_effects=[pe.Stroke(linewidth=3,foreground=NAVY),pe.Normal()])
-        ax.spines["geo"].set_edgecolor("#b6d3e6");ax.spines["geo"].set_linewidth(.8)
-        # Exact fixed colorbar, including tails and under/overflow.
-        cax=fig.add_axes([.896,.105,.023,.738])
-        cb=fig.colorbar(shade,cax=cax,orientation="vertical",ticks=np.arange(460,617,12),extend="both")
-        cb.ax.tick_params(colors=WHITE,labelsize=9,length=3,width=.7)
+        ax.spines["geo"].set_visible(False)
+        # Direct-on-map editorial overlays; UTC run and French local validity.
+        local=valid.astimezone(ZoneInfo("Europe/Paris"))
+        days=("Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche")
+        months=("janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre")
+        date_label=f"{days[local.weekday()]} {local.day} {months[local.month-1]} {local.year}"
+        text_outline=[pe.Stroke(linewidth=2.5,foreground="#10233b"),pe.Normal()]
+        ax.text(.014,.979,date_label,transform=ax.transAxes,ha="left",va="top",
+                color="#6ee5ff",fontsize=14,fontweight="bold",zorder=10,path_effects=text_outline)
+        ax.text(.014,.937,f"{local:%H:%M} locale",transform=ax.transAxes,ha="left",va="top",
+                color="#6ee5ff",fontsize=21,fontweight="bold",zorder=10,path_effects=text_outline)
+        ax.text(.986,.979,f"{model}  ·  Run {run:%d/%m/%Y} à {run:%HZ}  ·  +{step} h",
+                transform=ax.transAxes,ha="right",va="top",color="white",fontsize=12,
+                fontweight="bold",zorder=10,bbox=dict(facecolor="#080f18",edgecolor="none",pad=6,alpha=.92))
+        ax.text(.014,.018,"Z500 & pression au sol",transform=ax.transAxes,ha="left",va="bottom",
+                color="white",fontsize=15,fontweight="bold",zorder=10,path_effects=text_outline)
+        ax.text(.986,.018,f"KFS MÉTÉO  ·  {source}",transform=ax.transAxes,ha="right",va="bottom",
+                color="white",fontsize=10,fontweight="bold",zorder=10,path_effects=text_outline)
+        # Compact horizontal legend below the map, preserving fixed levels and extremes.
+        cax=fig.add_axes([.195,.044,.78,.027])
+        cb=fig.colorbar(shade,cax=cax,orientation="horizontal",
+                        ticks=np.arange(452,617,8),extend="both")
+        cb.ax.tick_params(colors=WHITE,labelsize=9,length=3,width=.7,pad=2)
         cb.outline.set_edgecolor("#c8dcec");cb.outline.set_linewidth(.7)
-        fig.text(.886,.869,"Z500 (dam)",color=WHITE,fontsize=11,fontweight="bold")
-        # Header / footer; typography and position deliberately shared.
-        fig.add_artist(Rectangle((.016,.944),.004,.034,transform=fig.transFigure,facecolor="#23c9fa",edgecolor="none"))
-        fig.text(.028,.949,"KFS MÉTÉO",fontsize=22,color=WHITE,fontweight="bold")
-        fig.text(.275,.958,"Z500 / Pression au sol",fontsize=17,color=WHITE,fontweight="bold")
-        fig.text(.275,.932,"Géopotentiel 500 hPa (dam)  ·  Isobares MSLP (hPa)",fontsize=10,color="#bdd5e8")
-        fig.text(.653,.958,model,fontsize=12,color=WHITE,fontweight="bold")
-        fig.text(.653,.932,f"Run {run:%d/%m/%Y · %HZ}",fontsize=10,color="#bdd5e8")
-        fig.add_artist(FancyBboxPatch((.866,.919),.119,.064,boxstyle="round,pad=.004,rounding_size=.008",transform=fig.transFigure,facecolor="#14375a",edgecolor="#40c5ef",linewidth=1))
-        fig.text(.925,.951,"ÉCHÉANCE",color="#c5e1f3",ha="center",fontsize=8,fontweight="bold")
-        fig.text(.925,.927,f"+{step} h",color=WHITE,ha="center",fontsize=18,fontweight="bold")
-        fig.text(.015,.898,f"VALIDITÉ  {valid:%d/%m/%Y à %HZ}  ·  Atlantique Nord / Europe",fontsize=11,color=WHITE,fontweight="bold")
-        fig.text(.016,.038,"KFS MÉTÉO  ·  CARTES MODÈLES",color=WHITE,fontsize=10,fontweight="bold")
-        fig.text(.33,.038,f"Source : {source}  |  Isobares : 4 hPa  |  A / D : extrema locaux de pression",color="#c5dbea",fontsize=9)
-        fig.text(.984,.038,"UTC",color="#44c9f7",fontsize=10,fontweight="bold",ha="right")
+        fig.text(.014,.060,"Z500 (dam)",color=WHITE,fontsize=12,fontweight="bold")
+        fig.text(.014,.029,"Isobares : 4 hPa",color=WHITE,fontsize=10)
         return fig
     except Exception:
         plt.close(fig)
