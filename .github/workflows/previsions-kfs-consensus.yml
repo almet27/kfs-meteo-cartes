@@ -38,9 +38,9 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           if [ -f forecast-maps/europe/kfs-model-metadata.json ]; then
-            git add forecast-maps/europe/kfs-h*-z500_msl.png forecast-maps/europe/kfs-model-metadata.json
+            git add forecast-maps/europe/kfs-h*-z500_msl.png forecast-maps/europe/kfs-h*-t850.png forecast-maps/europe/kfs-model-metadata.json
             if ! git diff --cached --quiet; then
-              git commit -m 'Régénérer cartes Z500 KFS avec les grilles existantes'
+              git commit -m 'Régénérer cartes Z500 et T850 KFS avec les grilles existantes'
               published=0
               for attempt in 1 2 3 4 5 6; do
                 if ! git pull --rebase origin main; then
