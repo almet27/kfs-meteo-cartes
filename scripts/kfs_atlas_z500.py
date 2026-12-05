@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KFS atlas Z500 v2 — same scientific scale, geographic domain and labels for all models."""
+"""KFS atlas Z500 v4 — same scientific scale, geographic domain and labels for all models."""
 from datetime import datetime, timedelta, timezone
 import numpy as np
 import matplotlib.pyplot as plt
@@ -9,17 +9,17 @@ from matplotlib.patches import Rectangle, FancyBboxPatch
 import cartopy.crs as ccrs
 import cartopy.feature as cf
 
-STYLE_VERSION="kfs-z500-v3"
+STYLE_VERSION="kfs-z500-v4"
 EXTENT=(-65,40,30,85)
 NAVY="#0b2444"
 WHITE="#f4f8ff"
-LEVELS=np.arange(452,617,4)
+LEVELS=np.arange(452,617,2)
 # Fixed levels in dam; never autoscale by run, model or lead.
 ANCHORS=[(452,"#350047"),(480,"#7805a8"),(496,"#a519ed"),(508,"#4821d3"),
          (520,"#0833d6"),(532,"#006af4"),(540,"#00b9ef"),(548,"#18dfcd"),
          (556,"#12c776"),(564,"#74e629"),(572,"#f7ef10"),(580,"#ffbe0b"),
          (588,"#f56c12"),(596,"#d92921"),(604,"#a10e18"),(616,"#530a18")]
-CMAP=LinearSegmentedColormap.from_list("kfs_atlas_z500_v2",[(float(v-452)/164,c) for v,c in ANCHORS],N=256)
+CMAP=LinearSegmentedColormap.from_list("kfs_atlas_z500_v4",[(float(v-452)/164,c) for v,c in ANCHORS],N=256)
 CMAP.set_under("#260032")
 CMAP.set_over("#3b0711")
 NORM=BoundaryNorm(LEVELS,CMAP.N)
@@ -75,11 +75,10 @@ def render_z500(lon,lat,z,p,model,run,step,source):
         ax.set_facecolor("#dceaf3")
         tr=ccrs.PlateCarree()
         shade=ax.contourf(lon,lat,z,levels=LEVELS,cmap=CMAP,norm=NORM,extend="both",transform=tr,zorder=1)
-        ax.coastlines("110m",linewidth=.65,color="#14242c",zorder=3)
-        ax.add_feature(cf.BORDERS,linewidth=.43,edgecolor="#14242c",zorder=3)
-        lines=ax.contour(lon,lat,p,levels=np.arange(916,1085,4),colors=WHITE,linewidths=.95,
+        ax.coastlines("110m",linewidth=.82,color="#111820",zorder=3)
+        ax.add_feature(cf.BORDERS,linewidth=.68,edgecolor="#111820",zorder=3)
+        lines=ax.contour(lon,lat,p,levels=np.arange(916,1085,4),colors="#FFFFFF",linewidths=1.20,
                          linestyles="solid",transform=tr,zorder=4)
-        lines.set_path_effects([pe.Stroke(linewidth=1.65,foreground="#1a304a",alpha=.65),pe.Normal()])
         labels=ax.clabel(lines,inline=True,inline_spacing=5,fmt="%d",fontsize=7.8,colors=NAVY)
         for t in labels:
             t.set_fontweight("bold")
