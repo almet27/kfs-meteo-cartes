@@ -36,11 +36,6 @@ def token():
     with urlopen(Request(url,headers={"Authorization":"Bearer "+os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]}),timeout=15) as r:
         TOKEN=json.load(r)["value"]
     TOKEN_AT=time.monotonic()
-    # Diagnose only non-secret identity claims; never log the token.
-    import base64
-    payload=TOKEN.split(".")[1]
-    claims=json.loads(base64.urlsafe_b64decode(payload+"="*(-len(payload)%4)))
-    print("OIDC identity",json.dumps({k:claims.get(k) for k in ("iss","aud","repository","sub","ref","workflow_ref","event_name","exp","nbf")}),"now",int(time.time()),flush=True)
     return TOKEN
 
 def get_state(model):
@@ -113,7 +108,7 @@ def post_pair(model,run,step,paths):
     import requests
     for attempt in range(3):
         with paths[0].open("rb") as a, paths[1].open("rb") as b:
-            r=requests.post(API,headers={"Authorization":"Bearer "+token()},
+            r=requests.post(API,headers={"Authorization":"Bearer "+token(),"User-Agent":"KFS-Meteo-RunPublisher/1.0"},
               data={"model":model,"run":iso(run),"step":str(step)},
               files={"z500":("z500.png",a,"image/png"),"t850":("t850.png",b,"image/png")},timeout=60)
         if r.ok and r.json().get("sent"):
