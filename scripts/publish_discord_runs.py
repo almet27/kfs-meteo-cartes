@@ -14,7 +14,8 @@ import time
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode
 
-API = "https://kfs-meteo-ia.alain-leprevost.workers.dev/api/discord-runs"
+AUDIENCE = "https://kfs-meteo-ia.alain-leprevost.workers.dev/api/discord-runs"
+API = "https://kfs-meteo.fr/api/discord-runs"
 MODELS = ("graphcast", "gfs", "aifs", "ifs", "kfs", "icon")
 LABELS = {"graphcast":"GraphCast (IFS init.)","gfs":"GFS","aifs":"AIFS","ifs":"ECMWF IFS","kfs":"KFS","icon":"ICON-EU"}
 SOURCES = {"graphcast":"NOAA/CIRA","gfs":"NOAA NCEP","aifs":"ECMWF Open Data","ifs":"ECMWF Open Data","icon":"DWD Open Data"}
@@ -31,15 +32,19 @@ def token():
         return TOKEN
     import urllib.parse
     url=os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
-    url+=("&" if "?" in url else "?")+urlencode({"audience":API})
+    url+=("&" if "?" in url else "?")+urlencode({"audience":AUDIENCE})
     with urlopen(Request(url,headers={"Authorization":"Bearer "+os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]}),timeout=15) as r:
         TOKEN=json.load(r)["value"]
     TOKEN_AT=time.monotonic()
     return TOKEN
 
 def get_state(model):
-    with urlopen(Request(API+"?"+urlencode({"model":model}),headers={"Authorization":"Bearer "+token()}),timeout=30) as r:
-        return {(row["run"],int(row["step"])) for row in json.load(r)["sent"]}
+    try:
+        with urlopen(Request(API+"?"+urlencode({"model":model}),headers={"Authorization":"Bearer "+token(),"User-Agent":"KFS-Meteo-RunPublisher/1.0"}),timeout=30) as r:
+            return {(row["run"],int(row["step"])) for row in json.load(r)["sent"]}
+    except __import__("urllib.error",fromlist=["HTTPError"]).HTTPError as e:
+        print("Gateway status",e.code,"content-type",e.headers.get("Content-Type"),"server",e.headers.get("Server"),"body",e.read(200).decode("utf-8","replace"),flush=True)
+        raise
 
 def head(url):
     try:
