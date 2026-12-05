@@ -9,7 +9,7 @@ from matplotlib.colors import LinearSegmentedColormap, BoundaryNorm
 import cartopy.crs as ccrs
 import cartopy.feature as cf
 
-STYLE_VERSION="kfs-z500-v8"
+STYLE_VERSION="kfs-z500-v9"
 EXTENT=(-65,40,30,85)
 NAVY="#0b2444"
 WHITE="#f4f8ff"
@@ -121,8 +121,61 @@ def render_z500(lon,lat,z,p,model,run,step,source):
         raise
 
 
+
+def atlas_field_canvas(extent=EXTENT):
+    """Same full-width map as Z500, with neutral dry-area backgrounds."""
+    fig=plt.figure(figsize=(14,8.15),dpi=155,facecolor="#071321")
+    fig._kfs_full_bleed=True
+    ax=fig.add_axes([0,.12,1,.88],projection=ccrs.PlateCarree())
+    ax.set_extent(extent,crs=ccrs.PlateCarree())
+    ax.add_feature(cf.LAND.with_scale("50m"),facecolor="#f0f0f0",zorder=0)
+    ax.add_feature(cf.OCEAN.with_scale("50m"),facecolor="#dceaf3",zorder=0)
+    ax.coastlines("50m",linewidth=1.05,color="#090909",zorder=3)
+    ax.add_feature(cf.BORDERS.with_scale("50m"),linewidth=.90,edgecolor="#090909",zorder=3)
+    ax.spines["geo"].set_visible(False)
+    return fig,ax
+
+
+def atlas_field_finish(fig,ax,shade,model,run,step,label,source,notes=(),ticks=None,extend=None):
+    """Shared editorial frame; the caller owns all units, thresholds and data."""
+    if isinstance(run,str):
+        run=datetime.fromisoformat(run.replace("Z","+00:00"))
+    if run.tzinfo is None:
+        run=run.replace(tzinfo=timezone.utc)
+    run=run.astimezone(timezone.utc)
+    local=(run+timedelta(hours=step)).astimezone(ZoneInfo("Europe/Paris"))
+    days=("Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche")
+    months=("janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre")
+    box=dict(facecolor="#080f18",edgecolor="none",pad=3,alpha=.88)
+    date=f"{days[local.weekday()]} {local.day} {months[local.month-1]} {local.year}"
+    ax.text(.014,.979,date,transform=ax.transAxes,ha="left",va="top",color="white",fontsize=15,
+            fontfamily="DejaVu Sans Mono",fontweight="bold",zorder=10,bbox=box)
+    ax.text(.014,.927,f"{local:%H:%M} locale",transform=ax.transAxes,ha="left",va="top",color="white",fontsize=21,
+            fontfamily="DejaVu Sans Mono",fontweight="bold",zorder=10,bbox=box)
+    ax.text(.986,.979,f"{model}  ·  Run {run:%d/%m/%Y} à {run:%HZ}  ·  +{step} h",
+            transform=ax.transAxes,ha="right",va="top",color="white",fontsize=12,
+            fontfamily="DejaVu Sans Mono",fontweight="bold",zorder=10,bbox=box)
+    fig.text(.014,.085,"KFS MÉTÉO",color="white",fontsize=17,fontweight="bold")
+    fig.text(.014,.058,label,color="white",fontsize=10,fontweight="bold")
+    fig.text(.014,.038,f"+{step} h  ·  {source}",color="#cadbea",fontsize=8)
+    cax=fig.add_axes([.43,.063,.545,.023])
+    kw={"orientation":"horizontal","drawedges":True}
+    if ticks is not None: kw["ticks"]=ticks
+    if extend is not None: kw["extend"]=extend
+    cb=fig.colorbar(shade,cax=cax,**kw)
+    cb.dividers.set_color((0,0,0,.24))
+    cb.dividers.set_linewidth(.25)
+    cb.ax.tick_params(colors=WHITE,labelsize=8,length=2,width=.5,pad=1)
+    cb.outline.set_edgecolor("#e6edf7")
+    for i,note in enumerate(notes[:2]):
+        fig.text(.014,.019-i*.013,note,color="#cadbea",fontsize=8)
+    return fig
+
+
 def style_atlas_frame(fig):
-    """Unify the non-data frame and legends, never the meteorological palette."""
+    """Unify legacy frames without overriding the shared full-bleed atlas."""
+    if getattr(fig,"_kfs_full_bleed",False):
+        return fig
     fig.set_facecolor(NAVY)
     for ax in fig.axes:
         ax.title.set_color(WHITE)
