@@ -56,8 +56,15 @@ def head(url):
 def ecmwf_url(model,run,step):
     return f"https://data.ecmwf.int/forecasts/{run:%Y%m%d}/{run:%H}z/{model}/0p25/oper/{run:%Y%m%d%H}0000-{step}h-oper-fc.index"
 
-def gfs_url(run,step):
-    return f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod/gfs.{run:%Y%m%d}/{run:%H}/atmos/gfs.t{run:%H}z.pgrb2.0p25.f{step:03}.idx"
+def gfs_ready(run,step):
+    key=f"gfs.{run:%Y%m%d}/{run:%H}/atmos/gfs.t{run:%H}z.pgrb2.0p25.f{step:03}"
+    # A mere index is not sufficient; the matching GRIB must be available.
+    for root in ("https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod/",
+                 "https://noaa-gfs-bdp-pds.s3.amazonaws.com/"):
+        url=root+key
+        if head(url+".idx") and head(url):
+            return True
+    return False
 
 def graphcast_url(run):
     return f"https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/{run:%Y/%m%d}/GRAP_v100_IFS_{run:%Y%m%d%H}_f000_f240_06.nc"
@@ -80,11 +87,11 @@ def ifs_source(run,step):
 
 def ready(model,run,step):
     if model=="graphcast":return head(graphcast_url(run))
-    if model=="gfs":return head(gfs_url(run,step))
+    if model=="gfs":return gfs_ready(run,step)
     if model in ("ifs","aifs"):return head(ecmwf_url("aifs-single" if model=="aifs" else "ifs",run,step))
     if model=="icon":return all(head(icon_url(run,step,p,l)) for p,l in (("pmsl",None),("fi",500),("t",850)))
     src=ifs_source(run,step)
-    return head(gfs_url(run,step)) and head(ecmwf_url("aifs-single",run,step)) and (src is None or head(ecmwf_url("ifs",*src)))
+    return gfs_ready(run,step) and head(ecmwf_url("aifs-single",run,step)) and (src is None or head(ecmwf_url("ifs",*src)))
 
 def plan(model,sent):
     now=datetime.now(timezone.utc)
@@ -229,7 +236,7 @@ def main():
                 x,y,data,source=native_fields(args.model,run,step,tmp,stack,graph)
                 paths=render(args.model,run,step,x,y,data,source,tmp)
             except Exception as exc:
-                print("NATIVE_STEP_UNAVAILABLE",args.model,iso(run),step,repr(exc)[:400],flush=True)
+                print("::warning::NATIVE_STEP_UNAVAILABLE",args.model,iso(run),step,repr(exc)[:600],flush=True)
                 break
             if not post_pair(args.model,run,step,paths):break
             completed+=1
