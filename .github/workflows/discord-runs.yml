@@ -54,6 +54,15 @@ jobs:
           with patch.object(p,"head",side_effect=lambda u: u.endswith((".idx",".index"))):
               assert not p.gfs_ready(run,120)
               assert not p.ecmwf_ready("aifs-single",run,120)
+          run18=run.replace(hour=18)
+          assert next(p.comparison_candidates("gfs",run18,120))==(run18-timedelta(hours=6),126)
+          assert next(p.comparison_candidates("graphcast",run.replace(hour=12),120))==(run.replace(hour=0),132)
+          run0=run.replace(hour=0)
+          assert next(p.comparison_candidates("ifs",run0,120))==(run0-timedelta(hours=12),132)
+          assert list(p.comparison_candidates("icon",run18,120))==[]
+          for model in p.MODELS:
+              for old_run,old_step in p.comparison_candidates(model,run18,72):
+                  assert old_run+timedelta(hours=old_step)==run18+timedelta(hours=72)
           print("Native publisher regression checks passed")
           PY
       - name: Vérifier les sources natives et les échéances déjà publiées
@@ -111,7 +120,7 @@ jobs:
       - name: Installer les bibliothèques météo
         run: |
           python -m pip install ecmwf-opendata herbie-data cfgrib eccodes numpy scipy xarray h5netcdf h5py fsspec aiohttp matplotlib cartopy requests
-      - name: Vérifier et publier progressivement Z500 et T850
+      - name: Publier les comparatifs Z500 à validité identique
         run: |
           python -m py_compile scripts/publish_discord_runs.py
           python -u scripts/publish_discord_runs.py --model "${{ matrix.model }}"
