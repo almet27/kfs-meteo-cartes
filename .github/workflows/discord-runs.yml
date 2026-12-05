@@ -6,8 +6,11 @@ on:
     paths:
       - '.github/workflows/discord-runs.yml'
       - 'scripts/publish_discord_runs.py'
+  workflow_run:
+    workflows: ['EUMETSAT LI — carte des éclairs optiques KFS']
+    types: [completed]
   schedule:
-    - cron: '4,9,14,19,24,29,34,39,44,49,54,59 * * * *' # secours au déclenchement du moniteur KFS
+    - cron: '4,9,14,19,24,29,34,39,44,49,54,59 * * * *' # secours indépendant
 
 permissions:
   contents: read
@@ -15,6 +18,9 @@ permissions:
 
 jobs:
   detect:
+    concurrency:
+      group: discord-native-detect
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
