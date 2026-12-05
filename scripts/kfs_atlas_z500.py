@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KFS atlas Z500 v7 — same scientific scale, geographic domain and labels for all models."""
+"""KFS atlas Z500 v8 — same scientific scale, geographic domain and labels for all models."""
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 import numpy as np
@@ -9,7 +9,7 @@ from matplotlib.colors import LinearSegmentedColormap, BoundaryNorm
 import cartopy.crs as ccrs
 import cartopy.feature as cf
 
-STYLE_VERSION="kfs-z500-v7"
+STYLE_VERSION="kfs-z500-v8"
 EXTENT=(-65,40,30,85)
 NAVY="#0b2444"
 WHITE="#f4f8ff"
@@ -19,7 +19,7 @@ ANCHORS=[(452,"#290039"),(480,"#79009f"),(496,"#bd20ff"),(508,"#4b08e2"),
          (520,"#0526e4"),(532,"#0066ff"),(540,"#00c6ff"),(548,"#00efd4"),
          (556,"#08d263"),(564,"#8af522"),(572,"#fff000"),(580,"#ffb000"),
          (588,"#ff6600"),(596,"#ee271b"),(604,"#b90021"),(616,"#590019")]
-CMAP=LinearSegmentedColormap.from_list("kfs_atlas_z500_v7",[(float(v-452)/164,c) for v,c in ANCHORS],N=256)
+CMAP=LinearSegmentedColormap.from_list("kfs_atlas_z500_v8",[(float(v-452)/164,c) for v,c in ANCHORS],N=256)
 CMAP.set_under("#260032")
 CMAP.set_over("#3b0711")
 NORM=BoundaryNorm(LEVELS,CMAP.N)
@@ -66,7 +66,7 @@ def render_z500(lon,lat,z,p,model,run,step,source):
     if isinstance(run,str):run=datetime.fromisoformat(run.replace("Z","+00:00"))
     if run.tzinfo is None:run=run.replace(tzinfo=timezone.utc)
     run=run.astimezone(timezone.utc);valid=run+timedelta(hours=step)
-    fig=plt.figure(figsize=(14,8.15),dpi=155,facecolor=NAVY)
+    fig=plt.figure(figsize=(14,8.15),dpi=155,facecolor="#071321")
     fig._kfs_full_bleed=True
     try:
         # Keep the existing Europe/Atlantic geographic domain and projection.
@@ -75,14 +75,14 @@ def render_z500(lon,lat,z,p,model,run,step,source):
         ax.set_facecolor("#dceaf3")
         tr=ccrs.PlateCarree()
         shade=ax.contourf(lon,lat,z,levels=LEVELS,cmap=CMAP,norm=NORM,extend="both",transform=tr,zorder=1)
-        ax.coastlines("50m",linewidth=.95,color="#090909",zorder=3)
-        ax.add_feature(cf.BORDERS.with_scale("50m"),linewidth=.82,edgecolor="#090909",zorder=3)
-        lines=ax.contour(lon,lat,p,levels=np.arange(916,1085,4),colors="#FFFFFF",linewidths=1.55,
+        ax.coastlines("50m",linewidth=1.05,color="#090909",zorder=3)
+        ax.add_feature(cf.BORDERS.with_scale("50m"),linewidth=.90,edgecolor="#090909",zorder=3)
+        lines=ax.contour(lon,lat,p,levels=np.arange(916,1085,4),colors="#FFFFFF",linewidths=2.0,
                          linestyles="solid",transform=tr,zorder=4)
-        labels=ax.clabel(lines,inline=True,inline_spacing=5,fmt="%d",fontsize=7.8,colors=NAVY)
+        labels=ax.clabel(lines,inline=True,inline_spacing=3,fmt="%d",fontsize=9.0,colors="#FFFFFF")
         for t in labels:
             t.set_fontweight("bold")
-            t.set_bbox(dict(boxstyle="round,pad=.14",facecolor=WHITE,edgecolor="none",alpha=.97))
+            t.set_path_effects([pe.Stroke(linewidth=2.2,foreground="#111111"),pe.Normal()])
             t.set_zorder(5)
         for x,y,v,symbol in pressure_centres(lon,lat,p):
             ax.text(x,y,f"{symbol}\n{v:.0f}",transform=tr,ha="center",va="center",color="white",fontsize=13,
@@ -94,26 +94,27 @@ def render_z500(lon,lat,z,p,model,run,step,source):
         days=("Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche")
         months=("janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre")
         date_label=f"{days[local.weekday()]} {local.day} {months[local.month-1]} {local.year}"
-        text_outline=[pe.Stroke(linewidth=2.5,foreground="#10233b"),pe.Normal()]
         ax.text(.014,.979,date_label,transform=ax.transAxes,ha="left",va="top",
-                color="#FFFFFF",fontsize=14,fontfamily="DejaVu Sans Mono",fontweight="bold",zorder=10,path_effects=text_outline)
-        ax.text(.014,.937,f"{local:%H:%M} locale",transform=ax.transAxes,ha="left",va="top",
-                color="#FFFFFF",fontsize=21,fontfamily="DejaVu Sans Mono",fontweight="bold",zorder=10,path_effects=text_outline)
+                color="#FFFFFF",fontsize=15,fontfamily="DejaVu Sans Mono",fontweight="bold",zorder=10,
+                bbox=dict(facecolor="#080f18",edgecolor="none",pad=3,alpha=.88))
+        ax.text(.014,.927,f"{local:%H:%M} locale",transform=ax.transAxes,ha="left",va="top",
+                color="#FFFFFF",fontsize=21,fontfamily="DejaVu Sans Mono",fontweight="bold",zorder=10,
+                bbox=dict(facecolor="#080f18",edgecolor="none",pad=3,alpha=.88))
         ax.text(.986,.979,f"{model}  ·  Run {run:%d/%m/%Y} à {run:%HZ}  ·  +{step} h",
                 transform=ax.transAxes,ha="right",va="top",color="white",fontsize=12,
                 fontfamily="DejaVu Sans Mono",fontweight="bold",zorder=10,bbox=dict(facecolor="#080f18",edgecolor="none",pad=6,alpha=.92))
-        ax.text(.014,.018,"Z500 & pression au sol",transform=ax.transAxes,ha="left",va="bottom",
-                color="white",fontsize=15,fontweight="bold",zorder=10,path_effects=text_outline)
-        ax.text(.986,.018,f"KFS MÉTÉO  ·  {source}",transform=ax.transAxes,ha="right",va="bottom",
-                color="white",fontsize=10,fontweight="bold",zorder=10,path_effects=text_outline)
-        # Compact horizontal legend below the map, preserving fixed levels and extremes.
-        cax=fig.add_axes([.195,.044,.78,.027])
+        # Compact footer: title, source and a fixed, finely graduated color scale.
+        fig.text(.014,.066,"KFS MÉTÉO",color="white",fontsize=17,fontweight="bold")
+        fig.text(.014,.035,"Z500 (dam) / Pression (hPa)",color="white",fontsize=9.5,fontweight="bold")
+        fig.text(.014,.013,f"+{step} h  ·  Isobares : 4 hPa",color="#cadbea",fontsize=8)
+        cax=fig.add_axes([.29,.043,.685,.032])
         cb=fig.colorbar(shade,cax=cax,orientation="horizontal",
-                        ticks=np.arange(452,617,8),extend="both")
-        cb.ax.tick_params(colors=WHITE,labelsize=9,length=3,width=.7,pad=2)
-        cb.outline.set_edgecolor("#c8dcec");cb.outline.set_linewidth(.7)
-        fig.text(.014,.060,"Z500 (dam)",color=WHITE,fontsize=12,fontweight="bold")
-        fig.text(.014,.029,"Isobares : 4 hPa",color=WHITE,fontsize=10)
+                        ticks=np.arange(452,617,4),extend="both",drawedges=True)
+        cb.dividers.set_color((0,0,0,.24))
+        cb.dividers.set_linewidth(.25)
+        cb.ax.tick_params(colors=WHITE,labelsize=6.5,length=2,width=.5,pad=1)
+        cb.outline.set_edgecolor("#e6edf7");cb.outline.set_linewidth(.8)
+        fig.text(.975,.011,f"Source : {source}",ha="right",color="#cadbea",fontsize=8)
         return fig
     except Exception:
         plt.close(fig)
