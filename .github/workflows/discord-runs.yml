@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/discord-runs.yml'
       - 'scripts/publish_discord_runs.py'
+      - 'scripts/generate_kfs_consensus.py'
   workflow_run:
     workflows: ['EUMETSAT LI — carte des éclairs optiques KFS']
     branches: [main]
@@ -32,6 +33,29 @@ jobs:
           fetch-depth: 1
           sparse-checkout: scripts/publish_discord_runs.py
           sparse-checkout-cone-mode: false
+      - name: Tester la reprise et les sources de secours
+        run: |
+          python3 - <<'PY'
+          import sys
+          from unittest.mock import patch
+          from datetime import datetime, timezone, timedelta
+          sys.path.insert(0,"scripts")
+          import publish_discord_runs as p
+          now=datetime.now(timezone.utc)
+          run=now.replace(hour=now.hour//6*6,minute=0,second=0,microsecond=0)
+          with patch.object(p,"START",run-timedelta(days=1)), patch.object(p,"ready",return_value=True):
+              sent={(p.iso(run),6),(p.iso(run),12)}
+              actual,missing=p.plan("aifs",sent)
+              assert actual==run and missing[0]==18 and 6 not in missing and 12 not in missing
+              assert p.plan("gfs",{(p.iso(run),s) for s in range(6,361,6)}) is None
+          with patch.object(p,"head",side_effect=lambda u: "amazonaws.com" in u):
+              assert p.gfs_ready(run,120)
+              assert p.ecmwf_ready("aifs-single",run,120)
+          with patch.object(p,"head",side_effect=lambda u: u.endswith((".idx",".index"))):
+              assert not p.gfs_ready(run,120)
+              assert not p.ecmwf_ready("aifs-single",run,120)
+          print("Native publisher regression checks passed")
+          PY
       - name: Vérifier les sources natives et les échéances déjà publiées
         id: plan
         shell: bash
