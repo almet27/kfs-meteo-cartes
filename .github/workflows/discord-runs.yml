@@ -7,7 +7,7 @@ on:
       - '.github/workflows/discord-runs.yml'
       - 'scripts/publish_discord_runs.py'
   schedule:
-    - cron: '4-59/5 * * * *'
+    - cron: '4,9,14,19,24,29,34,39,44,49,54,59 * * * *' # secours au déclenchement du moniteur KFS
 
 permissions:
   contents: read
@@ -32,14 +32,16 @@ jobs:
           set -euo pipefail
           python3 -m py_compile scripts/publish_discord_runs.py
           tmp="$(mktemp -d)"
+          pids=()
           for model in graphcast gfs aifs ifs kfs icon; do
             (
               touch "$tmp/$model"
               GITHUB_OUTPUT="$tmp/$model" python3 scripts/publish_discord_runs.py --model "$model" --plan
             ) &
+            pids+=("$!")
           done
           failed=0
-          for job in $(jobs -p); do wait "$job" || failed=1; done
+          for job in "${pids[@]}"; do wait "$job" || failed=1; done
           models="$(for model in graphcast gfs aifs ifs kfs icon; do if grep -qx 'ready=true' "$tmp/$model"; then echo "$model"; fi; done | jq -Rsc 'split("\n") | map(select(length>0))')"
           echo "models=$models" >> "$GITHUB_OUTPUT"
           echo "Modèles prêts : $models"
