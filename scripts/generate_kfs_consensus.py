@@ -7,6 +7,7 @@ import argparse
 import json
 import math
 import os
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import xarray as xr
@@ -22,7 +23,7 @@ from generate_graphcast_forecasts import (
 )
 from kfs_atlas_z500 import render_z500, STYLE_VERSION, NAVY, WHITE, EXTENT, atlas_field_canvas, atlas_field_finish
 from kfs_premium_palettes import KFS_T850_CMAP, KFS_T850_NORM, KFS_T850_LEVELS
-from check_france_cycles import ecmwf_latest
+from check_france_cycles import noaa_index
 
 ROOT = Path("forecast-maps/europe")
 MANIFEST = ROOT / "kfs-model-metadata.json"
@@ -492,9 +493,79 @@ def self_test():
     w,_,_=weights(72,active,skill=reports[:2],audit=audit)
     assert audit["status"]=="fallback" and w==weights(72,active)[0]
     assert paired_errors(("bad",{k:{**r,"n":[31]*15} for k in SKILL_REGIMES},{}),72,BASE_MODELS) is None
+    # A gap at an earlier lead must not hide a ready later lead.
+    run=datetime(2026,12,5,0,tzinfo=timezone.utc)
+    def fake_probe(model,cycle,lead,hints):
+        return not (model=="gfs" and lead==48)
+    assert available_steps(run,[24,48,72],{},probe=fake_probe)==[24,72]
     real=load_skill(datetime.now(timezone.utc))
     print("Complete skill archive:",[v[0] for v in real],flush=True)
     print("KFS four-cycle and adaptive skill tests passed")
+
+
+def published_source_hints():
+    """Positive hints only: source cards certify fields at their own cycle/lead.
+    Never read pixels or substitute these hints for exact GRIB validation.
+    A later lead in the same cycle is a reason to try earlier missing leads.
+    """
+    hints={}
+    for filename,models in (("metadata.json",("ifs","aifs-single")),
+                            ("noaa-metadata.json",("gfs",))):
+        try:
+            d=json.loads((ROOT/filename).read_text())
+        except (OSError,ValueError):
+            continue
+        for model in models:
+            for lead,value in d.get("runs_utc",{}).get(model,{}).items():
+                record=d.get("maps",{}).get(model,{}).get(lead,{})
+                if not {"z500_msl","t850"}<=set(record):
+                    continue
+                try:
+                    key=(model,utc(value))
+                    hints[key]=max(hints.get(key,0),int(lead))
+                except (ValueError,TypeError):
+                    continue
+    return hints
+
+
+def native_ready(model,run,lead,hints):
+    """Fast positive detection. Retrieval always checks exact cycle and lead."""
+    if hints.get((model,run),-1)>=lead:
+        return True
+    if model=="gfs":
+        if noaa_index("gfs",run,lead):
+            return True
+        return bool(Herbie(run.replace(tzinfo=None),model="gfs",product="pgrb2.0p25",
+                           fxx=lead,verbose=False).grib)
+    # Probe the pressure field actually used by KFS, not 2m temperature.
+    client=Client(source="ecmwf",model=model,resol="0p25",maximum_retries=1,retry_after=2)
+    latest=client.latest(stream="oper",type="fc",step=lead,param="msl")
+    if isinstance(latest,datetime) and latest.tzinfo is None:
+        latest=latest.replace(tzinfo=timezone.utc)
+    return utc(latest)>=run
+
+
+def available_steps(run,needed,hints,probe=native_ready):
+    plan=ifs_plan(run)
+    def check(step):
+        sources=[("aifs-single",run,step),("gfs",run,step)]
+        if step in plan:
+            source,lead=plan[step]
+            sources.append(("ifs",source,lead))
+        missing=[]
+        for model,cycle,lead in sources:
+            try:
+                if not probe(model,cycle,lead,hints):
+                    missing.append(model)
+            except Exception as exc:
+                missing.append(model)
+                print("KFS probe error",model,cycle,lead,str(exc)[:180],flush=True)
+        return step,missing
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        results=list(pool.map(check,needed))
+    print("KFS readiness",run.isoformat(),
+          {str(step):missing or "ready" for step,missing in results},flush=True)
+    return [step for step,missing in results if not missing]
 
 
 def main():
@@ -525,42 +596,33 @@ def main():
                 needed.append(step)
         if not needed:
             continue
-        def ready(step):
-            if utc(ecmwf_latest("aifs-single",step))<run:
-                return False
-            plan=ifs_plan(run)
-            if step in plan:
-                source,lead=plan[step]
-                if utc(ecmwf_latest("ifs",lead))<source:
-                    return False
-            return bool(Herbie(run.replace(tzinfo=None),model="gfs",product="pgrb2.0p25",fxx=step,verbose=False).grib)
-        # Native forecast files arrive approximately in lead order. Binary
-        # search the available prefix, then verify every actual field on read.
-        lo,hi=0,len(needed)
-        while lo<hi:
-            mid=(lo+hi)//2
-            try:
-                available=ready(needed[mid])
-            except Exception as exc:
-                print("Input availability probe:",run,needed[mid],exc,flush=True)
-                available=False
-            if available:
-                lo=mid+1
-            else:
-                hi=mid
-        steps=tuple(needed[:lo])
+        hints=published_source_hints()
+        steps=available_steps(run,needed,hints)
         if not steps:
-            continue
-        # A late/missing field must not prevent publishing a smaller prefix.
-        while steps:
+            # A false-negative probe must not permanently suppress a mature cycle.
+            # Try the actual first missing field bundle after a reasonable lead time.
+            if now-run<timedelta(hours=3):
+                continue
+            steps=needed[:1]
+            print("KFS direct native retrieval fallback",run,steps,flush=True)
+        # Release the first few leads promptly; later invocations fill the rest.
+        if run>previous:
+            steps=steps[:3]
+        # If a group fails, split it and try independent leads rather than
+        # treating an unavailable early lead as evidence against every later one.
+        pending=[tuple(steps)]
+        attempts=0
+        while pending and attempts<8:
+            batch=pending.pop(0)
+            attempts+=1
             try:
-                generate(run,steps,old)
+                generate(run,batch,old)
                 return
             except Exception as exc:
-                print("Progressive batch not yet ready",run,steps,exc,flush=True)
-                if len(steps)==1:
-                    break
-                steps=steps[:max(1,len(steps)//2)]
+                print("KFS native retrieval not ready",run,batch,repr(exc)[:500],flush=True)
+                if len(batch)>1:
+                    mid=max(1,len(batch)//2)
+                    pending[0:0]=[batch[:mid],batch[mid:]]
     print("No newer calculable KFS step; previous maps preserved",flush=True)
 
 
