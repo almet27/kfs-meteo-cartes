@@ -39,22 +39,48 @@ def token():
     return TOKEN
 
 def get_state(model):
-    try:
-        with urlopen(Request(API+"?"+urlencode({"model":model}),headers={"Authorization":"Bearer "+token(),"User-Agent":"KFS-Meteo-RunPublisher/1.0"}),timeout=30) as r:
-            return {(row["run"],int(row["step"])) for row in json.load(r)["sent"]}
-    except __import__("urllib.error",fromlist=["HTTPError"]).HTTPError as e:
-        print("Gateway status",e.code,"content-type",e.headers.get("Content-Type"),"server",e.headers.get("Server"),"body",e.read(200).decode("utf-8","replace"),flush=True)
-        raise
+    global TOKEN
+    from urllib.error import HTTPError, URLError
+    for attempt in range(3):
+        try:
+            with urlopen(Request(API+"?"+urlencode({"model":model}),headers={"Authorization":"Bearer "+token(),"User-Agent":"KFS-Meteo-RunPublisher/1.0"}),timeout=30) as r:
+                return {(row["run"],int(row["step"])) for row in json.load(r)["sent"]}
+        except HTTPError as e:
+            print("Gateway status",model,e.code,flush=True)
+            if e.code==401:
+                TOKEN=None
+            if e.code not in (401,408,429,500,502,503,504) or attempt==2:
+                raise
+            delay=5*(attempt+1)
+            if e.code==429:
+                try: delay=min(30,max(delay,float(e.headers.get("Retry-After",delay))))
+                except ValueError: pass
+        except (URLError,TimeoutError):
+            if attempt==2:raise
+            delay=5*(attempt+1)
+        time.sleep(delay)
+    raise RuntimeError("Unable to read authoritative sent state")
 
 def head(url):
+    from urllib.error import HTTPError, URLError
     try:
-        with urlopen(Request(url,method="HEAD",headers={"User-Agent":"KFS-Meteo/1.0"}),timeout=10) as r:
+        with urlopen(Request(url,method="HEAD",headers={"User-Agent":"KFS-Meteo/1.0"}),timeout=8) as r:
             return r.status==200
-    except Exception:
-        return False
+    except HTTPError as e:
+        if e.code not in (404,410):
+            print("SOURCE_PROBE_HTTP",e.code,url,flush=True)
+    except (URLError,TimeoutError) as e:
+        print("SOURCE_PROBE_NETWORK",url,str(e)[:160],flush=True)
+    return False
 
-def ecmwf_url(model,run,step):
-    return f"https://data.ecmwf.int/forecasts/{run:%Y%m%d}/{run:%H}z/{model}/0p25/oper/{run:%Y%m%d%H}0000-{step}h-oper-fc.index"
+def ecmwf_ready(model,run,step):
+    key=f"{run:%Y%m%d}/{run:%H}z/{model}/0p25/oper/{run:%Y%m%d%H}0000-{step}h-oper-fc"
+    for root in ("https://data.ecmwf.int/forecasts/",
+                 "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/"):
+        url=root+key
+        if head(url+".index") and head(url+".grib2"):
+            return True
+    return False
 
 def gfs_ready(run,step):
     key=f"gfs.{run:%Y%m%d}/{run:%H}/atmos/gfs.t{run:%H}z.pgrb2.0p25.f{step:03}"
@@ -88,10 +114,10 @@ def ifs_source(run,step):
 def ready(model,run,step):
     if model=="graphcast":return head(graphcast_url(run))
     if model=="gfs":return gfs_ready(run,step)
-    if model in ("ifs","aifs"):return head(ecmwf_url("aifs-single" if model=="aifs" else "ifs",run,step))
+    if model in ("ifs","aifs"):return ecmwf_ready("aifs-single" if model=="aifs" else "ifs",run,step)
     if model=="icon":return all(head(icon_url(run,step,p,l)) for p,l in (("pmsl",None),("fi",500),("t",850)))
     src=ifs_source(run,step)
-    return gfs_ready(run,step) and head(ecmwf_url("aifs-single",run,step)) and (src is None or head(ecmwf_url("ifs",*src)))
+    return gfs_ready(run,step) and ecmwf_ready("aifs-single",run,step) and (src is None or ecmwf_ready("ifs",*src))
 
 def plan(model,sent):
     now=datetime.now(timezone.utc)
@@ -112,21 +138,37 @@ def plan(model,sent):
     return None
 
 def post_pair(model,run,step,paths):
+    global TOKEN
     import requests
-    for attempt in range(3):
-        with paths[0].open("rb") as a, paths[1].open("rb") as b:
-            r=requests.post(API,headers={"Authorization":"Bearer "+token(),"User-Agent":"KFS-Meteo-RunPublisher/1.0"},
-              data={"model":model,"run":iso(run),"step":str(step)},
-              files={"z500":("z500.png",a,"image/png"),"t850":("t850.png",b,"image/png")},timeout=60)
-        if r.ok and r.json().get("sent"):
-            print("DISCORD_RUN_SENT",model,iso(run),step,flush=True)
-            return True
-        if r.status_code==429:
-            time.sleep(min(60,max(5,float(r.json().get("after",5)))))
-            continue
-        if r.status_code==409:return False
-        raise RuntimeError(f"Discord gateway HTTP {r.status_code}: {r.text[:200]}")
-    return False
+    for attempt in range(4):
+        delay=5*(attempt+1)
+        try:
+            with paths[0].open("rb") as a, paths[1].open("rb") as b:
+                r=requests.post(API,headers={"Authorization":"Bearer "+token(),"User-Agent":"KFS-Meteo-RunPublisher/1.0"},
+                  data={"model":model,"run":iso(run),"step":str(step)},
+                  files={"z500":("z500.png",a,"image/png"),"t850":("t850.png",b,"image/png")},timeout=60)
+            if r.ok and r.json().get("sent"):
+                print("DISCORD_RUN_SENT",model,iso(run),step,flush=True)
+                return True
+            if r.status_code==401:
+                TOKEN=None
+            elif r.status_code==409:
+                # The gateway holds a lease or is recovering an earlier send.
+                # Never advance without an authoritative acknowledgement.
+                if (iso(run),step) in get_state(model):
+                    print("DISCORD_RUN_ALREADY_SENT",model,iso(run),step,flush=True)
+                    return True
+                raise RuntimeError(f"Discord lease busy: {model} +{step}; next poll will resume")
+            elif r.status_code==429:
+                try: delay=min(60,max(delay,float(r.json().get("after",5))+1))
+                except (ValueError,TypeError): pass
+            elif r.status_code not in (408,500,502,503,504):
+                raise RuntimeError(f"Discord gateway HTTP {r.status_code}: {r.text[:200]}")
+            print("DISCORD_RETRY",model,step,r.status_code,attempt+1,flush=True)
+        except (requests.Timeout,requests.ConnectionError) as e:
+            print("DISCORD_NETWORK_RETRY",model,step,type(e).__name__,attempt+1,flush=True)
+        if attempt<3:time.sleep(delay)
+    raise RuntimeError(f"Discord send unconfirmed: {model} +{step}; next poll will resume")
 
 def native_fields(model,run,step,tmp,stack,graph):
     import numpy as np
@@ -222,6 +264,7 @@ def main():
     sent=get_state(args.model)
     job=plan(args.model,sent)
     if args.plan:
+        print("NATIVE_PLAN",args.model,iso(job[0]) if job else "none",job[1][0] if job else "-",flush=True)
         with open(os.environ["GITHUB_OUTPUT"],"a") as out:out.write("ready="+str(bool(job)).lower()+"\n")
         return
     if job is None:
@@ -236,8 +279,7 @@ def main():
                 x,y,data,source=native_fields(args.model,run,step,tmp,stack,graph)
                 paths=render(args.model,run,step,x,y,data,source,tmp)
             except Exception as exc:
-                print("::warning::NATIVE_STEP_UNAVAILABLE",args.model,iso(run),step,repr(exc)[:600],flush=True)
-                break
+                raise RuntimeError(f"Native source/render failure {args.model} {iso(run)} +{step}; next poll will resume") from exc
             if not post_pair(args.model,run,step,paths):break
             completed+=1
         print("Native run pairs published",args.model,iso(run),completed,flush=True)
