@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KFS atlas Z500 v5 — same scientific scale, geographic domain and labels for all models."""
+"""KFS atlas Z500 v6 — same scientific scale, geographic domain and labels for all models."""
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 import numpy as np
@@ -9,7 +9,7 @@ from matplotlib.colors import LinearSegmentedColormap, BoundaryNorm
 import cartopy.crs as ccrs
 import cartopy.feature as cf
 
-STYLE_VERSION="kfs-z500-v5"
+STYLE_VERSION="kfs-z500-v6"
 EXTENT=(-65,40,30,85)
 NAVY="#0b2444"
 WHITE="#f4f8ff"
@@ -96,12 +96,12 @@ def render_z500(lon,lat,z,p,model,run,step,source):
         date_label=f"{days[local.weekday()]} {local.day} {months[local.month-1]} {local.year}"
         text_outline=[pe.Stroke(linewidth=2.5,foreground="#10233b"),pe.Normal()]
         ax.text(.014,.979,date_label,transform=ax.transAxes,ha="left",va="top",
-                color="#6ee5ff",fontsize=14,fontweight="bold",zorder=10,path_effects=text_outline)
+                color="#FFFFFF",fontsize=14,fontfamily="DejaVu Sans Mono",fontweight="bold",zorder=10,path_effects=text_outline)
         ax.text(.014,.937,f"{local:%H:%M} locale",transform=ax.transAxes,ha="left",va="top",
-                color="#6ee5ff",fontsize=21,fontweight="bold",zorder=10,path_effects=text_outline)
+                color="#FFFFFF",fontsize=21,fontfamily="DejaVu Sans Mono",fontweight="bold",zorder=10,path_effects=text_outline)
         ax.text(.986,.979,f"{model}  ·  Run {run:%d/%m/%Y} à {run:%HZ}  ·  +{step} h",
                 transform=ax.transAxes,ha="right",va="top",color="white",fontsize=12,
-                fontweight="bold",zorder=10,bbox=dict(facecolor="#080f18",edgecolor="none",pad=6,alpha=.92))
+                fontfamily="DejaVu Sans Mono",fontweight="bold",zorder=10,bbox=dict(facecolor="#080f18",edgecolor="none",pad=6,alpha=.92))
         ax.text(.014,.018,"Z500 & pression au sol",transform=ax.transAxes,ha="left",va="bottom",
                 color="white",fontsize=15,fontweight="bold",zorder=10,path_effects=text_outline)
         ax.text(.986,.018,f"KFS MÉTÉO  ·  {source}",transform=ax.transAxes,ha="right",va="bottom",
