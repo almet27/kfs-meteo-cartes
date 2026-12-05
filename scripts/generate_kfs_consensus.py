@@ -147,18 +147,32 @@ def ifs_fields(run,temp,steps=STEPS):
 def gfs_fields(run,steps=STEPS):
     result={}
     for step in steps:
-        h=Herbie(run.replace(tzinfo=None),model="gfs",product="pgrb2.0p25",fxx=step,verbose=False)
-        row={}
-        for name,pattern in (("msl",":PRMSL:mean sea level:"),("gh",":HGT:500 mb:"),("t850",":TMP:850 mb:")):
-            ds=h.xarray(pattern,remove_grib=True)
-            if not isinstance(ds,xr.Dataset) or len(ds.data_vars)!=1:
-                raise ValueError(f"GFS field not unique: {name} +{step}")
+        errors=[]
+        # NOMADS may expose its index before the full GRIB is reachable.
+        # Try each official NOAA distribution independently, including AWS.
+        for source in ("nomads","aws","google","azure"):
             try:
-                row[name]=grib_array(next(iter(ds.data_vars.values())),name,run,step)
-            finally:
-                ds.close()
-        result[step]=row
-        print("GFS verified",step,flush=True)
+                h=Herbie(run.replace(tzinfo=None),model="gfs",product="pgrb2.0p25",
+                         fxx=step,priority=[source],verbose=False)
+                if not h.grib or not h.idx:
+                    raise FileNotFoundError(f"GFS GRIB/index not ready on {source}")
+                row={}
+                for name,pattern in (("msl",":PRMSL:mean sea level:"),("gh",":HGT:500 mb:"),("t850",":TMP:850 mb:")):
+                    ds=h.xarray(pattern,remove_grib=True)
+                    if not isinstance(ds,xr.Dataset) or len(ds.data_vars)!=1:
+                        raise ValueError(f"GFS field not unique: {name} +{step}")
+                    try:
+                        row[name]=grib_array(next(iter(ds.data_vars.values())),name,run,step)
+                    finally:
+                        ds.close()
+                result[step]=row
+                print("GFS verified",step,source,flush=True)
+                break
+            except Exception as exc:
+                errors.append(f"{source}: {exc!r}")
+                print("GFS source unavailable",step,source,repr(exc)[:240],flush=True)
+        else:
+            raise RuntimeError(f"GFS +{step} unavailable: " + "; ".join(errors))
     return result
 
 
