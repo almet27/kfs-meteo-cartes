@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish verified native 6-hour Z500/MSLP and T850 pairs directly to Discord.
+"""Publish native Z500/MSLP comparisons at identical validity directly to Discord.
 No PNG commits and no Discord credentials in GitHub; short-lived GitHub OIDC.
 """
 import argparse
@@ -137,16 +137,30 @@ def plan(model,sent):
         if any(r==iso(run) for r,s in sent):return None
     return None
 
-def post_pair(model,run,step,paths):
+def comparison_candidates(model,run,step):
+    spacing=12 if model=="graphcast" else 6
+    for lag in range(1,4):
+        age=lag*spacing
+        old_run=run-timedelta(hours=age)
+        old_step=step+age
+        if old_step<=horizon(model,old_run):
+            yield old_run,old_step
+
+def post_pair(model,run,step,paths,previous=None):
     global TOKEN
     import requests
     for attempt in range(4):
         delay=5*(attempt+1)
         try:
-            with paths[0].open("rb") as a, paths[1].open("rb") as b:
+            with ExitStack() as opened:
+                data={"model":model,"run":iso(run),"step":str(step),"format":"run-comparison-v1"}
+                files={"z500":("z500.png",opened.enter_context(paths[0].open("rb")),"image/png")}
+                if previous is not None:
+                    old_run,old_step=previous
+                    data.update(previous_run=iso(old_run),previous_step=str(old_step))
+                    files["previous"]=("previous.png",opened.enter_context(paths[1].open("rb")),"image/png")
                 r=requests.post(API,headers={"Authorization":"Bearer "+token(),"User-Agent":"KFS-Meteo-RunPublisher/1.0"},
-                  data={"model":model,"run":iso(run),"step":str(step)},
-                  files={"z500":("z500.png",a,"image/png"),"t850":("t850.png",b,"image/png")},timeout=60)
+                  data=data,files=files,timeout=60)
             if r.ok and r.json().get("sent"):
                 print("DISCORD_RUN_SENT",model,iso(run),step,flush=True)
                 return True
@@ -231,30 +245,35 @@ def native_fields(model,run,step,tmp,stack,graph):
         finally:path.unlink(missing_ok=True)
     return grid[0],grid[1],data,SOURCES[model]
 
-def render(model,run,step,x,y,data,source,tmp):
-    import numpy as np
+def render_synoptic(model,run,step,x,y,data,source,path):
     import matplotlib.pyplot as plt
     import cartopy.crs as ccrs
-    from kfs_atlas_z500 import render_z500,atlas_field_canvas,atlas_field_finish
-    from kfs_premium_palettes import KFS_T850_LEVELS,KFS_T850_CMAP,KFS_T850_NORM
-    paths=[tmp/"z500.png",tmp/"t850.png"]
-    label=LABELS[model]
+    from kfs_atlas_z500 import render_z500
     extent=[max(-65,float(min(x))),min(40,float(max(x))),max(30,float(min(y))),min(85,float(max(y)))]
-    fig=render_z500(x,y,data["gh"],data["msl"],label,run,step,source)
+    fig=render_z500(x,y,data["gh"],data["msl"],LABELS[model],run,step,source)
     try:
         if model=="icon":fig.axes[0].set_extent(extent,crs=ccrs.PlateCarree())
-        fig.savefig(paths[0],dpi=110,facecolor=fig.get_facecolor())
+        fig.savefig(path,dpi=110,facecolor=fig.get_facecolor())
     finally:plt.close(fig)
-    fig,ax=atlas_field_canvas(extent=extent)
-    try:
-        tr=ccrs.PlateCarree()
-        shade=ax.contourf(x,y,data["t850"],levels=KFS_T850_LEVELS,cmap=KFS_T850_CMAP,norm=KFS_T850_NORM,extend="both",transform=tr)
-        lines=ax.contour(x,y,data["t850"],levels=np.arange(-40,41,5),colors="#18212a",linewidths=.6,transform=tr)
-        ax.clabel(lines,fmt="%d",fontsize=8)
-        atlas_field_finish(fig,ax,shade,label,run,step,"Température 850 hPa (°C)",source,ticks=np.arange(-30,31,10))
-        fig.savefig(paths[1],dpi=110,facecolor=fig.get_facecolor())
-    finally:plt.close(fig)
-    return paths
+
+def render_comparison(model,run,step,tmp,stack,graphs):
+    # The current map is mandatory. The comparison must never block its release.
+    x,y,data,source=native_fields(model,run,step,tmp,stack,graphs.setdefault(run,{}))
+    current=tmp/"z500.png"
+    render_synoptic(model,run,step,x,y,data,source,current)
+    for old_run,old_step in comparison_candidates(model,run,step):
+        try:
+            if not ready(model,old_run,old_step):continue
+            x,y,data,source=native_fields(model,old_run,old_step,tmp,stack,graphs.setdefault(old_run,{}))
+            previous=tmp/"previous.png"
+            render_synoptic(model,old_run,old_step,x,y,data,source,previous)
+            print("RUN_COMPARISON",model,iso(run),step,iso(old_run),old_step,flush=True)
+            return [current,previous],(old_run,old_step)
+        except Exception as exc:
+            print("COMPARISON_SOURCE_UNAVAILABLE",model,iso(old_run),old_step,repr(exc)[:240],flush=True)
+    print("RUN_COMPARISON_UNAVAILABLE",model,iso(run),step,flush=True)
+    return [current],None
+
 
 def main():
     parser=argparse.ArgumentParser()
@@ -276,11 +295,10 @@ def main():
             if completed>=12:break
             if completed and not ready(args.model,run,step):break
             try:
-                x,y,data,source=native_fields(args.model,run,step,tmp,stack,graph)
-                paths=render(args.model,run,step,x,y,data,source,tmp)
+                paths,previous=render_comparison(args.model,run,step,tmp,stack,graph)
             except Exception as exc:
                 raise RuntimeError(f"Native source/render failure {args.model} {iso(run)} +{step}; next poll will resume") from exc
-            if not post_pair(args.model,run,step,paths):break
+            if not post_pair(args.model,run,step,paths,previous):break
             completed+=1
         print("Native run pairs published",args.model,iso(run),completed,flush=True)
 
