@@ -21,7 +21,7 @@ import cartopy.crs as ccrs
 import cartopy.feature as cf
 import xarray as xr
 from ecmwf.opendata import Client
-from kfs_atlas_z500 import render_z500, STYLE_VERSION, style_atlas_frame
+from kfs_atlas_z500 import render_z500, STYLE_VERSION, style_atlas_frame, atlas_field_canvas, atlas_field_finish
 
 # Hard deadline for optional phase retrieval, independent of HTTP retry delays.
 class PhaseDeadline(BaseException):
@@ -73,14 +73,8 @@ def read(path, name):
         ds.close()
 
 def canvas():
-    fig = plt.figure(figsize=(14,9), dpi=155)
-    ax = fig.add_subplot(111, projection=ccrs.PlateCarree())
-    ax.set_extent(EXTENT, crs=ccrs.PlateCarree())
-    ax.add_feature(cf.LAND, facecolor="#f0f0f0")
-    ax.add_feature(cf.OCEAN, facecolor="#dceaf3")
-    ax.coastlines("110m", linewidth=.7)
-    ax.add_feature(cf.BORDERS, linewidth=.4)
-    return fig, ax
+    return atlas_field_canvas(EXTENT)
+
 
 def save_map(fig, model, step, field):
     style_atlas_frame(fig)
@@ -110,18 +104,15 @@ def render_precip(x,y,data,model,title,step,run_utc,kind,filename):
     labels={"rain":"Pluie (neige déduite du cumul total)",
             "snow":"Neige (équivalent-eau, PAS une épaisseur au sol)",
             "total":"Pluie + neige (cumul total)"}
-    fig.colorbar(shade,ax=ax,orientation="horizontal",pad=.04,shrink=.8,
-                 extend="max",ticks=[.1,.5,1,2,5,12,30,65],
-                 label=labels[kind]+" — mm / 6 h")
     if kind=="snow":
-        note="La carte indique les mm d'équivalent-eau, pas des cm de neige."
+        note="Équivalent-eau : mm, pas une épaisseur de neige au sol."
     elif kind=="rain":
-        note="Cumul liquide estimé = précipitations totales - équivalent-eau neige."
+        note="Cumul liquide estimé : précipitations totales moins équivalent-eau neige."
     else:
-        note="Cumul total, incluant pluie et neige."
-    ax.set_title(f"KFS MÉTÉO | {title} | Atlantique Nord · Groenland · Europe | +{step} h\n"
-                 f"{labels[kind]} | période +{step-6} à +{step} h\n"
-                 f"{run_label(run_utc)} UTC · {note}")
+        note="Cumul total incluant pluie et neige."
+    short={"rain":"Pluie (mm / 6 h)","snow":"Neige (mm équiv.-eau / 6 h)","total":"Pluie + neige (mm / 6 h)"}[kind]
+    atlas_field_finish(fig,ax,shade,title,run_utc,step,short,"ECMWF Open Data · CC BY 4.0",
+                       notes=(f"Période +{step-6} à +{step} h. "+note,),ticks=[.1,.5,1,2,5,12,30,65],extend="max")
     save_map(fig,model,step,filename)
 
 for model, title in MODELS.items():
@@ -188,9 +179,7 @@ for model, title in MODELS.items():
                     pe.Stroke(linewidth=1.5,foreground="#EAF3EC"),
                     pe.Normal(),
                 ])
-            fig.colorbar(shade,ax=ax,orientation="horizontal",pad=.04,shrink=.8,ticks=KFS_T850_TICKS,
-                         label="Température à 850 hPa (°C) · Couleurs KFS météo")
-            ax.set_title(f"KFS MÉTÉO | {title} | Atlantique Nord · Groenland · Europe | +{step} h\nTempérature 850 hPa · {run_label(run_utc)} UTC · Validité : {(datetime.fromisoformat(run_utc.replace('Z','+00:00'))+timedelta(hours=step)).strftime('%d/%m %H:%M')} UTC")
+            atlas_field_finish(fig,ax,shade,title,run_utc,step,"Température 850 hPa (°C)","ECMWF Open Data · CC BY 4.0",ticks=KFS_T850_TICKS)
             save_map(fig,model,step,"t850")
         except Exception as exc:
             result["errors"][key+"-t850"]=str(exc)[:350]
@@ -234,9 +223,7 @@ for model, title in MODELS.items():
             skip=(slice(None,None,max(1,len(y)//22)),slice(None,None,max(1,len(x)//26)))
             ax.quiver(xx[skip],yy[skip],u[skip],v[skip],color="#233245",alpha=.78,
                       scale=680,width=.0016,transform=ccrs.PlateCarree())
-            fig.colorbar(shade,ax=ax,orientation="horizontal",pad=.04,shrink=.8,
-                         label="Vitesse du vent à 10 m (km/h) — flèches : direction")
-            ax.set_title(f"KFS MÉTÉO | {title} | Atlantique Nord · Groenland · Europe | +{step} h\nVent 10 m · {run_label(run_u)} UTC · Validité : {(datetime.fromisoformat(run_u.replace('Z','+00:00'))+timedelta(hours=step)).strftime('%d/%m %H:%M')} UTC")
+            atlas_field_finish(fig,ax,shade,title,run_u,step,"Vent à 10 m (km/h)","ECMWF Open Data · CC BY 4.0",notes=("Flèches : direction du vent.",))
             save_map(fig,model,step,"wind10m")
         except Exception as exc:
             result["errors"][key+"-wind10m"]=str(exc)[:350]
