@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KFS atlas Z500 v6 — same scientific scale, geographic domain and labels for all models."""
+"""KFS atlas Z500 v7 — same scientific scale, geographic domain and labels for all models."""
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 import numpy as np
@@ -9,17 +9,17 @@ from matplotlib.colors import LinearSegmentedColormap, BoundaryNorm
 import cartopy.crs as ccrs
 import cartopy.feature as cf
 
-STYLE_VERSION="kfs-z500-v6"
+STYLE_VERSION="kfs-z500-v7"
 EXTENT=(-65,40,30,85)
 NAVY="#0b2444"
 WHITE="#f4f8ff"
 LEVELS=np.arange(452,617,2)
 # Fixed levels in dam; never autoscale by run, model or lead.
-ANCHORS=[(452,"#350047"),(480,"#7805a8"),(496,"#a519ed"),(508,"#4821d3"),
-         (520,"#0833d6"),(532,"#006af4"),(540,"#00b9ef"),(548,"#18dfcd"),
-         (556,"#12c776"),(564,"#74e629"),(572,"#f7ef10"),(580,"#ffbe0b"),
-         (588,"#f56c12"),(596,"#d92921"),(604,"#a10e18"),(616,"#530a18")]
-CMAP=LinearSegmentedColormap.from_list("kfs_atlas_z500_v4",[(float(v-452)/164,c) for v,c in ANCHORS],N=256)
+ANCHORS=[(452,"#290039"),(480,"#79009f"),(496,"#bd20ff"),(508,"#4b08e2"),
+         (520,"#0526e4"),(532,"#0066ff"),(540,"#00c6ff"),(548,"#00efd4"),
+         (556,"#08d263"),(564,"#8af522"),(572,"#fff000"),(580,"#ffb000"),
+         (588,"#ff6600"),(596,"#ee271b"),(604,"#b90021"),(616,"#590019")]
+CMAP=LinearSegmentedColormap.from_list("kfs_atlas_z500_v7",[(float(v-452)/164,c) for v,c in ANCHORS],N=256)
 CMAP.set_under("#260032")
 CMAP.set_over("#3b0711")
 NORM=BoundaryNorm(LEVELS,CMAP.N)
@@ -75,9 +75,9 @@ def render_z500(lon,lat,z,p,model,run,step,source):
         ax.set_facecolor("#dceaf3")
         tr=ccrs.PlateCarree()
         shade=ax.contourf(lon,lat,z,levels=LEVELS,cmap=CMAP,norm=NORM,extend="both",transform=tr,zorder=1)
-        ax.coastlines("110m",linewidth=.82,color="#111820",zorder=3)
-        ax.add_feature(cf.BORDERS,linewidth=.68,edgecolor="#111820",zorder=3)
-        lines=ax.contour(lon,lat,p,levels=np.arange(916,1085,4),colors="#FFFFFF",linewidths=1.20,
+        ax.coastlines("50m",linewidth=.95,color="#090909",zorder=3)
+        ax.add_feature(cf.BORDERS.with_scale("50m"),linewidth=.82,edgecolor="#090909",zorder=3)
+        lines=ax.contour(lon,lat,p,levels=np.arange(916,1085,4),colors="#FFFFFF",linewidths=1.55,
                          linestyles="solid",transform=tr,zorder=4)
         labels=ax.clabel(lines,inline=True,inline_spacing=5,fmt="%d",fontsize=7.8,colors=NAVY)
         for t in labels:
