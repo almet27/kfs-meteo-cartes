@@ -49,7 +49,7 @@ def main():
                 continue
             latest=max(newer)
             published=utc(stored.get("runs_utc",{}).get(model,{}).get(str(step)))
-            if latest>published or (latest==published and stored.get("z500_style",{}).get(model,{}).get(str(step))!="kfs-z500-v4"):
+            if latest>published or (latest==published and stored.get("z500_style",{}).get(model,{}).get(str(step))!="kfs-z500-v5"):
                 missing.append((model,step,latest.isoformat(),published.isoformat()))
     needs=bool(missing)
     for model,step,new,old in missing:
