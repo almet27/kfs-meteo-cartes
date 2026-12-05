@@ -6,8 +6,12 @@ on:
       - 'scripts/generate_kfs_consensus.py'
       - 'scripts/kfs_atlas_z500.py'
       - '.github/workflows/previsions-kfs-consensus.yml'
+  workflow_run:
+    workflows: ['Cartes prévisions Europe IFS AIFS', 'Prévisions Europe GFS AIGFS']
+    types: [completed]
+    branches: [main]
   schedule:
-    - cron: '2,17,32,47 * * * *'
+    - cron: '3-58/5 * * * *'
 permissions:
   contents: write
 concurrency:
@@ -15,6 +19,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   consensus:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 115
     steps:
