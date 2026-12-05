@@ -8,6 +8,7 @@ on:
       - 'scripts/publish_discord_runs.py'
   workflow_run:
     workflows: ['EUMETSAT LI — carte des éclairs optiques KFS']
+    branches: [main]
     types: [completed]
   schedule:
     - cron: '4,9,14,19,24,29,34,39,44,49,54,59 * * * *' # secours indépendant
@@ -51,7 +52,13 @@ jobs:
           models="$(for model in graphcast gfs aifs ifs kfs icon; do if grep -qx 'ready=true' "$tmp/$model"; then echo "$model"; fi; done | jq -Rsc 'split("\n") | map(select(length>0))')"
           echo "models=$models" >> "$GITHUB_OUTPUT"
           echo "Modèles prêts : $models"
-          if [ "$failed" = 1 ]; then echo "::warning::Certaines vérifications de sources ont échoué"; fi
+          if [ "$failed" = 1 ]; then
+            if [ "$models" = "[]" ]; then
+              echo "::error::Vérification des sources incomplète; aucun modèle prêt ne peut être confirmé"
+              exit 1
+            fi
+            echo "::warning::Certaines vérifications de sources ont échoué"
+          fi
 
   publish:
     needs: detect
