@@ -1,22 +1,22 @@
 {
-  "generated_utc": "2026-12-05T09:39:07.123898+00:00",
+  "generated_utc": "2026-12-05T09:55:00.805652+00:00",
   "run_utc": "2026-12-05T06:00:00+00:00",
   "runs_utc": {
     "gfs": {
       "24": "2026-12-05T06:00:00+00:00",
-      "48": "2026-12-05T00:00:00+00:00",
-      "72": "2026-12-05T00:00:00+00:00",
+      "48": "2026-12-05T06:00:00+00:00",
+      "72": "2026-12-05T06:00:00+00:00",
       "120": "2026-12-05T00:00:00+00:00",
       "168": "2026-12-05T00:00:00+00:00",
       "240": "2026-12-05T00:00:00+00:00",
       "360": "2026-12-05T00:00:00+00:00"
     },
     "aigfs": {
-      "24": "2026-12-05T00:00:00+00:00",
-      "48": "2026-12-05T00:00:00+00:00",
-      "72": "2026-12-05T00:00:00+00:00",
-      "120": "2026-12-05T00:00:00+00:00",
-      "168": "2026-12-05T00:00:00+00:00",
+      "24": "2026-12-05T06:00:00+00:00",
+      "48": "2026-12-05T06:00:00+00:00",
+      "72": "2026-12-05T06:00:00+00:00",
+      "120": "2026-12-05T06:00:00+00:00",
+      "168": "2026-12-05T06:00:00+00:00",
       "240": "2026-12-05T00:00:00+00:00",
       "360": "2026-12-05T00:00:00+00:00"
     }
@@ -139,15 +139,15 @@
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 16217,
-        "wet_cells_total": 47067
+        "wet_cells_with_valid_phase": 16660,
+        "wet_cells_total": 46053
       },
       "72": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 13951,
-        "wet_cells_total": 40549
+        "wet_cells_with_valid_phase": 13563,
+        "wet_cells_total": 42831
       },
       "120": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
@@ -179,12 +179,7 @@
       }
     }
   },
-  "errors": {
-    "aigfs-h024-t850": "\nNo index file was found for None\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
-    "aigfs-h024-z500_msl": "[Errno 2] No such file or directory: '/home/runner/data/aigfs/20261205/subset_660e0967__aigfs.t06z.sfc.f024.grib2'",
-    "aigfs-h024-wind10m": "[Errno 2] No such file or directory: '/home/runner/data/aigfs/20261205/subset_660e795e__aigfs.t06z.sfc.f024.grib2'",
-    "aigfs-h024-precip6h": "[Errno 2] No such file or directory: '/home/runner/data/aigfs/20261205/subset_660e88ed__aigfs.t06z.sfc.f024.grib2'"
-  },
+  "errors": {},
   "z500_style": {
     "gfs": {
       "24": "kfs-z500-v9",
