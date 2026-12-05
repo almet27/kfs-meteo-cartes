@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""Publish verified native 6-hour Z500/MSLP and T850 pairs directly to Discord.
+No PNG commits and no Discord credentials in GitHub; short-lived GitHub OIDC.
+"""
+import argparse
+import bz2
+from contextlib import ExitStack
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import json
+import os
+import time
+from urllib.request import Request, urlopen
+from urllib.parse import urlencode
+
+API = "https://kfs-meteo-ia.alain-leprevost.workers.dev/api/discord-runs"
+MODELS = ("graphcast", "gfs", "aifs", "ifs", "kfs", "icon")
+LABELS = {"graphcast":"GraphCast (IFS init.)","gfs":"GFS","aifs":"AIFS","ifs":"ECMWF IFS","kfs":"KFS","icon":"ICON-EU"}
+SOURCES = {"graphcast":"NOAA/CIRA","gfs":"NOAA NCEP","aifs":"ECMWF Open Data","ifs":"ECMWF Open Data","icon":"DWD Open Data"}
+START = datetime(2026,12,5,6,tzinfo=timezone.utc)
+TOKEN = None
+TOKEN_AT = 0
+
+def iso(run):
+    return run.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00","Z")
+
+def token():
+    global TOKEN, TOKEN_AT
+    if TOKEN and time.monotonic()-TOKEN_AT<150:
+        return TOKEN
+    import urllib.parse
+    url=os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+    url+=("&" if "?" in url else "?")+urlencode({"audience":API})
+    with urlopen(Request(url,headers={"Authorization":"Bearer "+os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]}),timeout=15) as r:
+        TOKEN=json.load(r)["value"]
+    TOKEN_AT=time.monotonic()
+    return TOKEN
+
+def get_state(model):
+    with urlopen(Request(API+"?"+urlencode({"model":model}),headers={"Authorization":"Bearer "+token()}),timeout=30) as r:
+        return {(row["run"],int(row["step"])) for row in json.load(r)["sent"]}
+
+def head(url):
+    try:
+        with urlopen(Request(url,method="HEAD",headers={"User-Agent":"KFS-Meteo/1.0"}),timeout=10) as r:
+            return r.status==200
+    except Exception:
+        return False
+
+def ecmwf_url(model,run,step):
+    return f"https://data.ecmwf.int/forecasts/{run:%Y%m%d}/{run:%H}z/{model}/0p25/oper/{run:%Y%m%d%H}0000-{step}h-oper-fc.index"
+
+def gfs_url(run,step):
+    return f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod/gfs.{run:%Y%m%d}/{run:%H}/atmos/gfs.t{run:%H}z.pgrb2.0p25.f{step:03}.idx"
+
+def graphcast_url(run):
+    return f"https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/{run:%Y/%m%d}/GRAP_v100_IFS_{run:%Y%m%d%H}_f000_f240_06.nc"
+
+def icon_url(run,step,param,level=None):
+    kind="pressure-level" if level else "single-level"
+    suffix=f"_{level}" if level else ""
+    return f"https://opendata.dwd.de/weather/nwp/icon-eu/grib/{run:%H}/{param}/icon-eu_europe_regular-lat-lon_{kind}_{run:%Y%m%d%H}_{step:03}{suffix}_{param.upper()}.grib2.bz2"
+
+def horizon(model,run):
+    if model=="graphcast": return 240
+    if model=="icon": return 120
+    if model=="ifs" and run.hour in (6,18): return 90
+    return 360
+
+def ifs_source(run,step):
+    if run.hour in (6,18) and step>90:
+        return (run-timedelta(hours=6),step+6) if step+6<=360 else None
+    return run,step
+
+def ready(model,run,step):
+    if model=="graphcast":return head(graphcast_url(run))
+    if model=="gfs":return head(gfs_url(run,step))
+    if model in ("ifs","aifs"):return head(ecmwf_url("aifs-single" if model=="aifs" else "ifs",run,step))
+    if model=="icon":return all(head(icon_url(run,step,p,l)) for p,l in (("pmsl",None),("fi",500),("t",850)))
+    src=ifs_source(run,step)
+    return head(gfs_url(run,step)) and head(ecmwf_url("aifs-single",run,step)) and (src is None or head(ecmwf_url("ifs",*src)))
+
+def plan(model,sent):
+    now=datetime.now(timezone.utc)
+    spacing=12 if model=="graphcast" else 6
+    base=now.replace(hour=now.hour//spacing*spacing,minute=0,second=0,microsecond=0)
+    # Newest available run first; allow a late previous cycle until the next is available.
+    for lag in range(3):
+        run=base-timedelta(hours=lag*spacing)
+        if run<START:continue
+        missing=[s for s in range(6,horizon(model,run)+1,6) if (iso(run),s) not in sent]
+        if not missing:
+            if any(r==iso(run) for r,s in sent):return None
+            continue
+        if ready(model,run,missing[0]):
+            return run,missing
+        # Already publishing this cycle: do not go backwards if the next step is not yet there.
+        if any(r==iso(run) for r,s in sent):return None
+    return None
+
+def post_pair(model,run,step,paths):
+    import requests
+    for attempt in range(3):
+        with paths[0].open("rb") as a, paths[1].open("rb") as b:
+            r=requests.post(API,headers={"Authorization":"Bearer "+token()},
+              data={"model":model,"run":iso(run),"step":str(step)},
+              files={"z500":("z500.png",a,"image/png"),"t850":("t850.png",b,"image/png")},timeout=60)
+        if r.ok and r.json().get("sent"):
+            print("DISCORD_RUN_SENT",model,iso(run),step,flush=True)
+            return True
+        if r.status_code==429:
+            time.sleep(min(60,max(5,float(r.json().get("after",5)))))
+            continue
+        if r.status_code==409:return False
+        raise RuntimeError(f"Discord gateway HTTP {r.status_code}: {r.text[:200]}")
+    return False
+
+def native_fields(model,run,step,tmp,stack,graph):
+    import numpy as np
+    import xarray as xr
+    from generate_kfs_consensus import ecmwf_fields,gfs_fields,weights,load_skill,LON,LAT,FIELDS,regrid,unit,check_time
+    from generate_graphcast_forecasts import pick,field,temperature,pressure,height
+    if model in ("aifs","ifs","gfs"):
+        data=gfs_fields(run,(step,))[step] if model=="gfs" else ecmwf_fields("aifs-single" if model=="aifs" else "ifs",run,tmp,(step,))[step]
+        return LON,LAT,data,SOURCES[model]
+    if model=="kfs":
+        inputs={"aifs-single":ecmwf_fields("aifs-single",run,tmp,(step,))[step],"gfs":gfs_fields(run,(step,))[step]}
+        src=ifs_source(run,step)
+        age=0
+        if src:
+            inputs["ifs"]=ecmwf_fields("ifs",src[0],tmp,(src[1],))[src[1]]
+            age=int((run-src[0]).total_seconds()/3600)
+        w,_,_=weights(step,inputs,age,run.hour in (6,18),load_skill(run))
+        data={k:sum(w[m]*g[k] for m,g in inputs.items()).astype(np.float32) for k in FIELDS}
+        return LON,LAT,data,("IFS -6h / " if age else "IFS / " if src else "")+"AIFS / GFS"
+    if model=="graphcast":
+        import fsspec
+        if not graph:
+            fs=fsspec.filesystem("https",client_kwargs={"trust_env":True})
+            handle=stack.enter_context(fs.open(graphcast_url(run),"rb",block_size=1024*1024,cache_type="readahead"))
+            ds=stack.enter_context(xr.open_dataset(handle,engine="h5netcdf",decode_times=True))
+            lat=pick(ds,("latitude","lat"));lon=pick(ds,("longitude","lon"));t=pick(ds,("time","valid_time","forecast_time"))
+            times=ds[t].values
+            expected=np.datetime64(run.replace(tzinfo=None),"m")+np.arange(0,241,6).astype("timedelta64[h]")
+            if not np.issubdtype(times.dtype,np.datetime64) or not np.array_equal(times.astype("datetime64[m]"),expected):
+                raise ValueError("GraphCast run/validity mismatch")
+            y=np.asarray(ds[lat].values);x=(np.asarray(ds[lon].values)+180)%360-180
+            iy=np.flatnonzero((y>=28)&(y<=87));ix=np.flatnonzero((x>=-67)&(x<=42));ix=ix[np.argsort(x[ix])]
+            if len(iy)<200 or len(ix)<400:raise ValueError("Incomplete GraphCast grid")
+            graph.update(ds=ds,lat=lat,lon=lon,t=t,x=x[ix],y=y[iy],ix=ix,iy=iy)
+        def get(names,lev=None):
+            return field(graph["ds"],names,graph["lat"],graph["lon"],graph["t"],step,graph["iy"],graph["ix"],lev)
+        data={"gh":height(*get(("z500","geopotential_500","geopotential_500hPa","gh500","z","geopotential","geopotential_height","gh"),500)),
+              "msl":pressure(*get(("mslp","msl","prmsl","mean_sea_level_pressure","pressure_msl"))),
+              "t850":temperature(*get(("t850","temperature_850","temperature_850hPa","t","temperature","air_temperature","tmp"),850))}
+        return graph["x"],graph["y"],data,SOURCES[model]
+    data={};grid=None
+    for key,param,lev,convert in (("msl","pmsl",None,pressure),("gh","fi",500,height),("t850","t",850,temperature)):
+        url=icon_url(run,step,param,lev)
+        with urlopen(Request(url,headers={"User-Agent":"KFS-Meteo/1.0"}),timeout=45) as r:
+            packed=r.read(15*1024*1024+1)
+        if len(packed)>15*1024*1024:raise ValueError("ICON payload too large")
+        path=tmp/f"{param}.grib2";path.write_bytes(bz2.decompress(packed))
+        try:
+            with xr.open_dataset(path,engine="cfgrib",backend_kwargs={"indexpath":""}) as ds:
+                if len(ds.data_vars)!=1:raise ValueError("ICON field not unique")
+                a=next(iter(ds.data_vars.values())).squeeze()
+                check_time(a,run,step)
+                x=(np.asarray(a.longitude.values)+180)%360-180;y=np.asarray(a.latitude.values)
+                ix=np.argsort(x);iy=np.argsort(y)
+                v=a.transpose("latitude","longitude").values[np.ix_(iy,ix)]
+                if not np.isfinite(v).all():raise ValueError("Nonfinite ICON grid")
+                if grid is None:grid=(x[ix],y[iy])
+                elif not np.array_equal(grid[0],x[ix]) or not np.array_equal(grid[1],y[iy]):raise ValueError("ICON grids differ")
+                data[key]=convert(v,unit(a))
+        finally:path.unlink(missing_ok=True)
+    return grid[0],grid[1],data,SOURCES[model]
+
+def render(model,run,step,x,y,data,source,tmp):
+    import numpy as np
+    import matplotlib.pyplot as plt
+    import cartopy.crs as ccrs
+    from kfs_atlas_z500 import render_z500,atlas_field_canvas,atlas_field_finish
+    from kfs_premium_palettes import KFS_T850_LEVELS,KFS_T850_CMAP,KFS_T850_NORM
+    paths=[tmp/"z500.png",tmp/"t850.png"]
+    label=LABELS[model]
+    extent=[max(-65,float(min(x))),min(40,float(max(x))),max(30,float(min(y))),min(85,float(max(y)))]
+    fig=render_z500(x,y,data["gh"],data["msl"],label,run,step,source)
+    try:
+        if model=="icon":fig.axes[0].set_extent(extent,crs=ccrs.PlateCarree())
+        fig.savefig(paths[0],dpi=110,facecolor=fig.get_facecolor())
+    finally:plt.close(fig)
+    fig,ax=atlas_field_canvas(extent=extent)
+    try:
+        tr=ccrs.PlateCarree()
+        shade=ax.contourf(x,y,data["t850"],levels=KFS_T850_LEVELS,cmap=KFS_T850_CMAP,norm=KFS_T850_NORM,extend="both",transform=tr)
+        lines=ax.contour(x,y,data["t850"],levels=np.arange(-40,41,5),colors="#18212a",linewidths=.6,transform=tr)
+        ax.clabel(lines,fmt="%d",fontsize=8)
+        atlas_field_finish(fig,ax,shade,label,run,step,"Température 850 hPa (°C)",source,ticks=np.arange(-30,31,10))
+        fig.savefig(paths[1],dpi=110,facecolor=fig.get_facecolor())
+    finally:plt.close(fig)
+    return paths
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--model",choices=MODELS,required=True)
+    parser.add_argument("--plan",action="store_true")
+    args=parser.parse_args()
+    sent=get_state(args.model)
+    job=plan(args.model,sent)
+    if args.plan:
+        with open(os.environ["GITHUB_OUTPUT"],"a") as out:out.write("ready="+str(bool(job)).lower()+"\n")
+        return
+    if job is None:
+        print("No newly available native step",args.model);return
+    run,steps=job
+    with TemporaryDirectory() as d,ExitStack() as stack:
+        tmp=Path(d);graph={};completed=0
+        for step in steps:
+            if completed>=12:break
+            if completed and not ready(args.model,run,step):break
+            try:
+                x,y,data,source=native_fields(args.model,run,step,tmp,stack,graph)
+                paths=render(args.model,run,step,x,y,data,source,tmp)
+            except Exception as exc:
+                print("NATIVE_STEP_UNAVAILABLE",args.model,iso(run),step,repr(exc)[:400],flush=True)
+                break
+            if not post_pair(args.model,run,step,paths):break
+            completed+=1
+        print("Native run pairs published",args.model,iso(run),completed,flush=True)
+
+if __name__=="__main__":
+    main()
