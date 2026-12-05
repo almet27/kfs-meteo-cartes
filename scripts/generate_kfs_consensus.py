@@ -424,6 +424,52 @@ def generate(run,steps=STEPS,old=None):
     print("KFS progressive cycle",run,updated,"updated",finalized,"finalized",flush=True)
 
 
+
+def redraw_saved_maps():
+    """Refresh Z500 PNGs from verified saved grids, without changing forecasts."""
+    if not MANIFEST.exists():
+        print("No published KFS grids to redraw",flush=True)
+        return
+    old=json.loads(MANIFEST.read_text())
+    if old.get("style")==STYLE_VERSION:
+        print("KFS map style already current",flush=True)
+        return
+    grids=old.get("grids",{})
+    maps=old.get("maps",{}).get("kfs",{})
+    runs=old.get("runs_utc",{}).get("kfs",{})
+    if not grids or set(grids)!=set(maps):
+        raise ValueError("Incomplete saved grid manifest")
+    with TemporaryDirectory(dir=ROOT) as td:
+        stage=Path(td)
+        for key,grid in grids.items():
+            step=int(key)
+            run=utc(runs[key])
+            if grid!=f"forecast-maps/europe/kfs-h{step:03}-grid.npz":
+                raise ValueError("Unexpected grid path")
+            name=f"kfs-h{step:03}-z500_msl.png"
+            if maps[key].get("z500_msl")!=f"forecast-maps/europe/{name}":
+                raise ValueError("Unexpected map path")
+            with np.load(grid,allow_pickle=False) as g:
+                if utc(g["run_utc"].item())!=run or utc(g["valid_utc"].item())!=run+timedelta(hours=step):
+                    raise ValueError(f"Incorrect saved grid time at +{step}")
+                detail=old.get("details",{}).get(key,{})
+                weights_used=detail.get("weights",{})
+                if not weights_used:
+                    raise ValueError(f"Missing source weights at +{step}")
+                source=("IFS (-6h) / " if detail.get("ifs_age_hours") else "IFS / " if "ifs" in weights_used else "")+"AIFS / GFS"
+                if "graphcast" in weights_used:
+                    source+=" / GraphCast"
+                fig=render_z500(g["lon"],g["lat"],g["z500_dam"],g["msl_hpa"],"KFS",run,step,source)
+                try:fig.savefig(stage/name,facecolor=fig.get_facecolor())
+                finally:plt.close(fig)
+        for p in stage.glob("*.png"):
+            os.replace(p,ROOT/p.name)
+    old["style"]=STYLE_VERSION
+    old["style_updated_utc"]=datetime.now(timezone.utc).isoformat()
+    MANIFEST.write_text(json.dumps(old,ensure_ascii=False,indent=2)+"\n")
+    print("KFS saved maps redrawn",len(grids),STYLE_VERSION,flush=True)
+
+
 def self_test():
     shape=(len(LAT),len(LON))
     fake={"msl":np.full(shape,1010.),"gh":np.full(shape,550.),"t850":np.full(shape,5.)}
@@ -468,7 +514,11 @@ def self_test():
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--self-test",action="store_true")
+    parser.add_argument("--redraw-only",action="store_true")
     args=parser.parse_args()
+    if args.redraw_only:
+        redraw_saved_maps()
+        return
     if args.self_test:
         self_test()
         return
