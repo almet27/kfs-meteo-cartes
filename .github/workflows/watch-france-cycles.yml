@@ -36,29 +36,7 @@ jobs:
         run: |
           git fetch origin main
           git checkout -B main origin/main
-      - name: Déclencher la surveillance Discord des runs natifs
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          workflow=discord-runs.yml
-          state="$(gh api "repos/$GH_REPO/actions/workflows/$workflow" --jq .state)"
-          if [ "$state" = disabled_inactivity ]; then
-            gh workflow enable "$workflow" --repo "$GH_REPO"
-          elif [ "$state" != active ]; then
-            echo "::warning::Discord runs: workflow $state, désactivation respectée."
-            exit 0
-          fi
-          recent="$(gh run list --repo "$GH_REPO" --workflow "$workflow" --limit 3 --json createdAt,status)"
-          if python -c 'import json,sys; from datetime import datetime,timezone,timedelta; r=json.load(sys.stdin); now=datetime.now(timezone.utc); sys.exit(0 if any(now-datetime.fromisoformat(x["createdAt"].replace("Z","+00:00"))<timedelta(minutes=4) for x in r) else 1)' <<< "$recent"; then
-            echo "Discord runs : contrôle récent, aucun doublon."
-            exit 0
-          fi
-          gh workflow run "$workflow" --repo "$GH_REPO" --ref main
-          echo "Discord runs : contrôle des six modèles demandé."
-        continue-on-error: true
+      # Discord runs has its own schedule and workflow_run trigger; no API dispatch needed.
       - name: Surveiller la generation ARÔME HD Live
         env:
           GH_TOKEN: ${{ github.token }}
