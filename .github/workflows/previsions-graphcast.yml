@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'scripts/generate_graphcast_forecasts.py'
+      - 'scripts/kfs_atlas_z500.py'
       - '.github/workflows/previsions-graphcast.yml'
   schedule:
     - cron: '35 3,6,9,15,18,21 * * *'
