@@ -20,7 +20,7 @@ import numpy as np
 import cartopy.crs as ccrs
 import cartopy.feature as cf
 from herbie import Herbie
-from kfs_atlas_z500 import render_z500, STYLE_VERSION, style_atlas_frame
+from kfs_atlas_z500 import render_z500, STYLE_VERSION, style_atlas_frame, atlas_field_canvas, atlas_field_finish
 
 OUT=Path("forecast-maps/europe")
 OUT.mkdir(parents=True,exist_ok=True)
@@ -68,14 +68,8 @@ def field(model,step,product,pattern):
     return subset(ds)
 
 def canvas():
-    fig=plt.figure(figsize=(14,9),dpi=155)
-    ax=fig.add_subplot(111,projection=ccrs.PlateCarree())
-    ax.set_extent([-65,40,30,85],crs=ccrs.PlateCarree())
-    ax.add_feature(cf.LAND,facecolor="#f0f0f0")
-    ax.add_feature(cf.OCEAN,facecolor="#dceaf3")
-    ax.coastlines("110m",linewidth=.7)
-    ax.add_feature(cf.BORDERS,linewidth=.4)
-    return fig,ax
+    return atlas_field_canvas()
+
 
 def save(fig,model,step,param):
     style_atlas_frame(fig)
@@ -98,12 +92,9 @@ def render_precip_total(lon,lat,total,model,title,step):
     display=np.ma.masked_where(~np.isfinite(total)|(total<.1),total)
     shade=ax.pcolormesh(lon,lat,display,cmap=cmap,norm=norm,shading="auto",
                         transform=ccrs.PlateCarree(),rasterized=True)
-    fig.colorbar(shade,ax=ax,orientation="horizontal",pad=.04,shrink=.8,
-                 extend="max",ticks=[.1,.5,1,2,5,12,30,65],
-                 label="Pluie + neige (cumul TOTAL, mm équivalent-eau / 6 h)")
-    ax.set_title(f"KFS MÉTÉO | {title} | Atlantique Nord · Groenland · Europe | +{step} h\n"
-                 f"Précipitations TOTALES (pluie et neige non séparables) | période +{step-6} à +{step} h\n"
-                 f"RUN {RUN.strftime('%HZ du %d/%m/%Y')} UTC · zones sèches (<0,1 mm) en blanc")
+    atlas_field_finish(fig,ax,shade,title,RUN,step,"Pluie + neige (mm / 6 h)","NOAA NCEP",
+                       notes=(f"Période +{step-6} à +{step} h. Cumul total équivalent-eau, phases non séparables.",),
+                       ticks=[.1,.5,1,2,5,12,30,65],extend="max")
     save(fig,model,step,"precip6h")
 
 
@@ -126,13 +117,11 @@ def render_gfs_phase(lon,lat,quantity,uncertain,step,kind):
     ax.pcolormesh(lon,lat,unknown,cmap=ListedColormap(["#c4cbd3"]),
                   vmin=0,vmax=1,shading="auto",transform=ccrs.PlateCarree(),rasterized=True)
     name="Pluie estimée" if kind=="rain" else "Précipitations gelées estimées (dont neige)"
-    fig.colorbar(shade,ax=ax,orientation="horizontal",pad=.04,shrink=.8,
-                 extend="max",ticks=[.1,.5,1,2,5,12,30,65],
-                 label=name+" (mm équivalent-eau sur 6 h)")
-    ax.set_title(f"KFS MÉTÉO | GFS | Atlantique Nord · Groenland · Europe | +{step} h\n"
-                 f"{name} · ESTIMATION indicative, période +{step-6} à +{step} h\n"
-                 f"APCP 6 h × fraction CPOFP instantanée à +{step} h · RUN {RUN.strftime('%HZ du %d/%m/%Y')} UTC\n"
-                 "Gris : précipitations présentes, mais phase non déterminée ; blanc : temps sec")
+    short="Pluie estimée (mm / 6 h)" if kind=="rain" else "Précip. gelées estimées (mm / 6 h)"
+    atlas_field_finish(fig,ax,shade,"GFS",RUN,step,short,"NOAA NCEP",
+                       notes=(f"Estimation indicative : APCP 6 h × fraction CPOFP à +{step} h ; équivalent-eau.",
+                              "Gris : précipitations présentes, phase non déterminée ; zones sèches non coloriées."),
+                       ticks=[.1,.5,1,2,5,12,30,65],extend="max")
     save(fig,"gfs",step,kind+"6h")
 
 
@@ -243,9 +232,7 @@ for model,title in [("gfs","GFS"),("aigfs","AIGFS")]:
                     pe.Stroke(linewidth=1.5,foreground="#EAF3EC"),
                     pe.Normal(),
                 ])
-            fig.colorbar(shade,ax=ax,orientation="horizontal",pad=.04,shrink=.8,ticks=KFS_T850_TICKS,
-                         label="Température à 850 hPa (°C) · Couleurs KFS météo")
-            ax.set_title(f"KFS MÉTÉO | {title} | Atlantique Nord · Groenland · Europe | +{step} h\nTempérature 850 hPa · RUN {RUN.strftime('%HZ du %d/%m/%Y')} UTC · Validité : {(RUN+timedelta(hours=step)).strftime('%d/%m %H:%M')} UTC")
+            atlas_field_finish(fig,ax,shade,title,RUN,step,"Température 850 hPa (°C)","NOAA NCEP",ticks=KFS_T850_TICKS)
             save(fig,model,step,"t850")
         except Exception as e:
             metadata["errors"][key+"-t850"]=str(e)[:350]
@@ -303,9 +290,7 @@ for model,title in [("gfs","GFS"),("aigfs","AIGFS")]:
             skip=(slice(None,None,max(1,len(lat)//22)),slice(None,None,max(1,len(lon)//26)))
             ax.quiver(xx[skip],yy[skip],uw[skip],vw[skip],color="#233245",alpha=.78,
                       scale=680,width=.0016,transform=ccrs.PlateCarree())
-            fig.colorbar(shade,ax=ax,orientation="horizontal",pad=.04,shrink=.8,
-                         label="Vitesse du vent à 10 m (km/h) — flèches : direction")
-            ax.set_title(f"KFS MÉTÉO | {title} | Atlantique Nord · Groenland · Europe | +{step} h\nVent à 10 m · RUN {RUN.strftime('%HZ du %d/%m/%Y')} UTC · Validité : {(RUN+timedelta(hours=step)).strftime('%d/%m %H:%M')} UTC")
+            atlas_field_finish(fig,ax,shade,title,RUN,step,"Vent à 10 m (km/h)","NOAA NCEP",notes=("Flèches : direction du vent.",))
             save(fig,model,step,"wind10m")
         except Exception as e:
             metadata["errors"][key+"-wind10m"]=str(e)[:350]
