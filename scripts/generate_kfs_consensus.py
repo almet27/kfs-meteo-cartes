@@ -20,7 +20,7 @@ from herbie import Herbie
 from generate_graphcast_forecasts import (
     CODE, temperature, pressure, height,
 )
-from kfs_atlas_z500 import render_z500, STYLE_VERSION, NAVY, WHITE, EXTENT
+from kfs_atlas_z500 import render_z500, STYLE_VERSION, NAVY, WHITE, EXTENT, atlas_field_canvas, atlas_field_finish
 from kfs_premium_palettes import KFS_T850_CMAP, KFS_T850_NORM, KFS_T850_LEVELS
 from check_france_cycles import ecmwf_latest
 
@@ -296,34 +296,12 @@ def weights(step, active, ifs_age=0, intermediate=False, skill=None, audit=None)
 
 
 def render_temperature(values,run,step,source):
-    from matplotlib.patches import Rectangle, FancyBboxPatch
-    fig=plt.figure(figsize=(14,9),dpi=155,facecolor=NAVY)
-    ax=fig.add_axes([.012,.075,.858,.81],projection=ccrs.PlateCarree())
+    fig,ax=atlas_field_canvas()
     tr=ccrs.PlateCarree()
-    ax.set_extent(EXTENT,crs=tr)
     shade=ax.contourf(LON,LAT,values,levels=KFS_T850_LEVELS,cmap=KFS_T850_CMAP,norm=KFS_T850_NORM,extend="both",transform=tr)
-    ax.coastlines("110m",linewidth=.65,color="#14242c")
-    ax.add_feature(cf.BORDERS,linewidth=.43,edgecolor="#14242c")
     lines=ax.contour(LON,LAT,values,levels=np.arange(-40,41,5),colors="#18212a",linewidths=.6,transform=tr)
     ax.clabel(lines,fmt="%d",fontsize=8)
-    cax=fig.add_axes([.896,.105,.023,.738])
-    cb=fig.colorbar(shade,cax=cax,orientation="vertical",ticks=np.arange(-40,41,10))
-    cb.ax.tick_params(colors=WHITE,labelsize=9)
-    fig.text(.886,.869,"T850 (°C)",color=WHITE,fontsize=11,fontweight="bold")
-    fig.add_artist(Rectangle((.016,.944),.004,.034,transform=fig.transFigure,facecolor="#23c9fa",edgecolor="none"))
-    fig.text(.028,.949,"KFS MÉTÉO",fontsize=22,color=WHITE,fontweight="bold")
-    fig.text(.275,.958,"Température à 850 hPa",fontsize=17,color=WHITE,fontweight="bold")
-    fig.text(.275,.932,"Température en altitude (°C)",fontsize=10,color="#bdd5e8")
-    fig.text(.653,.958,"KFS",fontsize=12,color=WHITE,fontweight="bold")
-    fig.text(.653,.932,f"Run {run:%d/%m/%Y · %HZ}",fontsize=10,color="#bdd5e8")
-    fig.add_artist(FancyBboxPatch((.866,.919),.119,.064,boxstyle="round,pad=.004,rounding_size=.008",transform=fig.transFigure,facecolor="#14375a",edgecolor="#40c5ef",linewidth=1))
-    fig.text(.925,.951,"ÉCHÉANCE",color="#c5e1f3",ha="center",fontsize=8,fontweight="bold")
-    fig.text(.925,.927,f"+{step} h",color=WHITE,ha="center",fontsize=18,fontweight="bold")
-    fig.text(.015,.898,f"VALIDITÉ  {run+timedelta(hours=step):%d/%m/%Y à %HZ}  ·  Atlantique Nord / Europe",fontsize=11,color=WHITE,fontweight="bold")
-    fig.text(.016,.038,"KFS MÉTÉO  ·  CARTES MODÈLES",color=WHITE,fontsize=10,fontweight="bold")
-    fig.text(.33,.038,f"Source : {source} | Consensus expérimental",color="#c5dbea",fontsize=9)
-    fig.text(.984,.038,"UTC",color="#44c9f7",fontsize=10,fontweight="bold",ha="right")
-    return fig
+    return atlas_field_finish(fig,ax,shade,"KFS",run,step,"Température 850 hPa (°C)",source,ticks=np.arange(-30,31,10))
 
 
 def sample(grids):
@@ -461,6 +439,14 @@ def redraw_saved_maps():
                     source+=" / GraphCast"
                 fig=render_z500(g["lon"],g["lat"],g["z500_dam"],g["msl_hpa"],"KFS",run,step,source)
                 try:fig.savefig(stage/name,facecolor=fig.get_facecolor())
+                finally:plt.close(fig)
+                temp_name=f"kfs-h{step:03}-t850.png"
+                if maps[key].get("t850")!=f"forecast-maps/europe/{temp_name}":
+                    raise ValueError("Unexpected temperature map path")
+                if not (np.array_equal(g["lon"],LON) and np.array_equal(g["lat"],LAT)):
+                    raise ValueError("Unexpected saved temperature grid")
+                fig=render_temperature(g["t850_c"],run,step,source)
+                try:fig.savefig(stage/temp_name,facecolor=fig.get_facecolor())
                 finally:plt.close(fig)
         for p in stage.glob("*.png"):
             os.replace(p,ROOT/p.name)
