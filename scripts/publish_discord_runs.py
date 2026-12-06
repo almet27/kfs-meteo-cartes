@@ -5,6 +5,7 @@ No PNG commits and no Discord credentials in GitHub; short-lived GitHub OIDC.
 import argparse
 import bz2
 from contextlib import ExitStack
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -69,19 +70,61 @@ def head(url):
             return r.status==200
     except HTTPError as e:
         if e.code not in (404,410):
-            print("SOURCE_PROBE_HTTP",e.code,url,flush=True)
+            print("SOURCE_PROBE_HTTP",e.code,url.split("?")[0],flush=True)
     except (URLError,TimeoutError) as e:
-        print("SOURCE_PROBE_NETWORK",url,str(e)[:160],flush=True)
+        print("SOURCE_PROBE_NETWORK",url.split("?")[0],type(e).__name__,flush=True)
     return False
 
-def ecmwf_ready(model,run,step):
+ECMWF_ROOTS = {
+    "ecmwf": "https://data.ecmwf.int/forecasts/",
+    "aws": "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/",
+    "google": "https://storage.googleapis.com/ecmwf-open-data/",
+    "azure": "https://ai4edataeuwest.blob.core.windows.net/ecmwf/",
+}
+def ecmwf_probe(source,key):
+    suffix=""
+    if source=="azure":
+        try:
+            url="https://planetarycomputer.microsoft.com/api/sas/v1/token/ai4edataeuwest/ecmwf"
+            with urlopen(Request(url,headers={"User-Agent":"KFS-Meteo/1.0"}),timeout=5) as r:
+                suffix="?"+str(json.load(r)["token"]).lstrip("?")
+        except Exception as exc:
+            print("ECMWF_AZURE_TOKEN_UNAVAILABLE",type(exc).__name__,flush=True)
+            return False
+    url=ECMWF_ROOTS[source]+key
+    return head(url+".index"+suffix) and head(url+".grib2"+suffix)
+
+def ecmwf_first_source(model,run,step):
     key=f"{run:%Y%m%d}/{run:%H}z/{model}/0p25/oper/{run:%Y%m%d%H}0000-{step}h-oper-fc"
-    for root in ("https://data.ecmwf.int/forecasts/",
-                 "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/"):
-        url=root+key
-        if head(url+".index") and head(url+".grib2"):
-            return True
-    return False
+    pool=ThreadPoolExecutor(max_workers=4)
+    futures={pool.submit(ecmwf_probe,source,key):source for source in ECMWF_ROOTS}
+    try:
+        for future in as_completed(futures):
+            source=futures[future]
+            try:
+                if future.result():
+                    print("ECMWF_FIRST_READY",model,iso(run),step,source,datetime.now(timezone.utc).isoformat(),flush=True)
+                    return source
+            except Exception as exc:
+                print("ECMWF_PROBE_FAILURE",source,type(exc).__name__,flush=True)
+        return None
+    finally:
+        pool.shutdown(wait=False,cancel_futures=True)
+
+def ecmwf_ready(model,run,step):
+    return ecmwf_first_source(model,run,step) is not None
+
+def fast_ecmwf_fields(fetch,model,run,temp,step):
+    preferred=ecmwf_first_source(model,run,step)
+    if preferred:
+        from generate_kfs_consensus import _ecmwf_fields_from
+        try:
+            result=_ecmwf_fields_from(preferred,model,run,temp,(step,))
+            print("ECMWF_FAST_VERIFIED",model,iso(run),step,preferred,flush=True)
+            return result
+        except Exception as exc:
+            print("ECMWF_FAST_FALLBACK",preferred,type(exc).__name__,flush=True)
+    return fetch(model,run,temp,(step,))
 
 def gfs_ready(run,step):
     key=f"gfs.{run:%Y%m%d}/{run:%H}/atmos/gfs.t{run:%H}z.pgrb2.0p25.f{step:03}"
@@ -191,14 +234,14 @@ def native_fields(model,run,step,tmp,stack,graph):
     from generate_kfs_consensus import ecmwf_fields,gfs_fields,weights,load_skill,LON,LAT,FIELDS,regrid,unit,check_time
     from generate_graphcast_forecasts import pick,field,temperature,pressure,height
     if model in ("aifs","ifs","gfs"):
-        data=gfs_fields(run,(step,))[step] if model=="gfs" else ecmwf_fields("aifs-single" if model=="aifs" else "ifs",run,tmp,(step,))[step]
+        data=gfs_fields(run,(step,))[step] if model=="gfs" else fast_ecmwf_fields(ecmwf_fields,"aifs-single" if model=="aifs" else "ifs",run,tmp,step)[step]
         return LON,LAT,data,SOURCES[model]
     if model=="kfs":
-        inputs={"aifs-single":ecmwf_fields("aifs-single",run,tmp,(step,))[step],"gfs":gfs_fields(run,(step,))[step]}
+        inputs={"aifs-single":fast_ecmwf_fields(ecmwf_fields,"aifs-single",run,tmp,step)[step],"gfs":gfs_fields(run,(step,))[step]}
         src=ifs_source(run,step)
         age=0
         if src:
-            inputs["ifs"]=ecmwf_fields("ifs",src[0],tmp,(src[1],))[src[1]]
+            inputs["ifs"]=fast_ecmwf_fields(ecmwf_fields,"ifs",src[0],tmp,src[1])[src[1]]
             age=int((run-src[0]).total_seconds()/3600)
         w,_,_=weights(step,inputs,age,run.hour in (6,18),load_skill(run))
         data={k:sum(w[m]*g[k] for m,g in inputs.items()).astype(np.float32) for k in FIELDS}
