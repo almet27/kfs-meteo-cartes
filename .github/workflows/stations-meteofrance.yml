@@ -3,7 +3,8 @@ name: KFS Meteo - Cartes des stations Météo-France
 on:
   workflow_dispatch:
   schedule:
-    - cron: "25,55 * * * *"
+    # Cloudflare dispatches every 30 minutes; this is a staggered backup.
+    - cron: "55 * * * *"
   push:
     branches:
       - main
@@ -25,58 +26,95 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
+      - name: Protect Live API quota
+        id: budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          remaining="$(gh api rate_limit --jq '.resources.core.remaining' || echo 0)"
+          echo "GitHub core remaining: $remaining"
+          if [[ "$remaining" =~ ^[0-9]+$ ]] && (( remaining >= 100 )); then
+            echo "collect=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "collect=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Station maps postponed to protect critical Live publications"
+          fi
       - name: Checkout project
+        if: steps.budget.outputs.collect == 'true'
         uses: actions/checkout@v4
       - name: Set up Python
+        if: steps.budget.outputs.collect == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install drawing libraries
+        if: steps.budget.outputs.collect == 'true'
         run: python -m pip install --disable-pip-version-check "matplotlib>=3.9,<4" "Pillow>=11,<13" "scipy>=1.14,<2"
       - name: Validate conversions and aggregations
+        if: steps.budget.outputs.collect == 'true'
         run: python scripts/generate_station_maps.py --self-test
       - name: Diagnose Météo-France API subscriptions (status codes only)
+        if: steps.budget.outputs.collect == 'true'
         env:
           METEOFRANCE_BASIC_AUTH: ${{ secrets.METEOFRANCE_BASIC_AUTH }}
         run: python scripts/check_station_api.py
       - name: Generate maps from real stations
+        if: steps.budget.outputs.collect == 'true'
         env:
           METEOFRANCE_BASIC_AUTH: ${{ secrets.METEOFRANCE_BASIC_AUTH }}
         run: python scripts/generate_station_maps.py
       - name: Validate the map output
+        if: steps.budget.outputs.collect == 'true'
         run: |
           test -s station-maps/manifest.json
           test -s station-maps/fr-temperature.png
           test -s station-maps/r14-temperature.png
           test "$(find station-maps -type f -name '*.png' | wc -l)" -eq 147
-      - name: Prepare lightweight live temperatures
-        run: |
-          python - <<'PY'
-          import json, math
-          from pathlib import Path
-          d=json.loads(Path("station-maps/manifest.json").read_text())
-          rows=[[r[0],r[1],r[2],str(r[4] if len(r)>4 else "")[:40]] for r in d["web_points"]["temperature"] if len(r)>=3 and all(isinstance(x,(int,float)) and math.isfinite(x) for x in r[:3]) and -55<=r[2]<=55]
-          assert rows and d["web_points_schema"]==1
-          Path("station-maps/live-temperatures.json").write_text(json.dumps({"schema":1,"observation_utc":d["observation_utc"],"generated_utc":d["generated_utc"],"rows":rows},ensure_ascii=False,separators=(",",":")))
-          PY
       - name: Archive proof for inspection
+        if: steps.budget.outputs.collect == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: cartes-stations-meteofrance
           path: station-maps/
           retention-days: 3
-      - name: Publish public images without adding binaries to Git history
-        if: github.ref == 'refs/heads/main'
+      - name: Publish station manifest before optional maps
+        if: github.ref == 'refs/heads/main' && steps.budget.outputs.collect == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view stations-live >/dev/null 2>&1; then
-            gh release create stations-live \
-              --title "Cartes des stations KFS Météo" \
-              --notes "Observations des stations. Source : Météo-France ; contours : IGN / Admin Express." \
-              --prerelease
+          set -euo pipefail
+          remaining="$(gh api rate_limit --jq '.resources.core.remaining' || echo 0)"
+          if ! [[ "$remaining" =~ ^[0-9]+$ ]] || (( remaining < 100 )); then
+            echo "::warning::Station manifest deferred; preserve last valid publication"
+            exit 0
           fi
-          gh release upload stations-live station-maps/live-temperatures.json --clobber
-          gh release upload stations-live station-maps/*.png station-maps/manifest.json --clobber
+          # Never overwrite the independent live-temperatures.json feed.
+          gh release upload stations-live station-maps/manifest.json --clobber
+          remaining="$(gh api rate_limit --jq '.resources.core.remaining' || echo 0)"
+          if ! [[ "$remaining" =~ ^[0-9]+$ ]] || (( remaining < 1500 )); then
+            echo "::warning::147 optional images postponed; Live quota reserve protected"
+            exit 0
+          fi
+          # Only replace the PNG batch once an hour; retain the fresh JSON manifest.
+          gh release view stations-live --json assets > /tmp/station-assets.json
+          python3 - <<'PY'
+          import json, datetime, pathlib
+          now=datetime.datetime.now(datetime.timezone.utc)
+          assets=json.loads(pathlib.Path('/tmp/station-assets.json').read_text())['assets']
+          png=[a for a in assets if a['name'].endswith('.png')]
+          fresh=False
+          if len(png)>=147:
+              try:
+                  fresh=all(now-datetime.datetime.fromisoformat(a['updatedAt'].replace('Z','+00:00'))<datetime.timedelta(minutes=55) for a in png)
+              except (ValueError, KeyError, TypeError):
+                  pass
+          pathlib.Path('/tmp/station-png-fresh').write_text('yes' if fresh else 'no')
+          PY
+          if [ "$(cat /tmp/station-png-fresh)" = yes ]; then
+            echo "Optional station PNGs already updated in the last 55 minutes."
+            exit 0
+          fi
+          gh release upload stations-live station-maps/*.png --clobber
 
 # Relance ponctuelle demandée le 2026-11-08 pour publier les dégradés de température.
