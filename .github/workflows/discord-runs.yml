@@ -1,140 +1,107 @@
 name: Discord – runs natifs 24 h
 on:
-  # Automatic model generation disabled to protect KFS Live.
-  # Manual recovery remains available with the existing quota guard.
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Modèle KFS 15 jours']
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '12,27,42,57 * * * *'
 
 permissions:
   contents: read
   id-token: write
 
-jobs:
-  detect:
-    concurrency:
-      group: discord-native-detect
-      cancel-in-progress: false
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      models: ${{ steps.plan.outputs.models || '[]' }}
-    steps:
-      - name: Reserve capacity for critical Live feeds
-        id: budget
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          remaining="$(gh api rate_limit --jq '.resources.core.remaining' || echo 0)"
-          if [[ "$remaining" =~ ^[0-9]+$ ]] && (( remaining >= 1200 )); then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Discord model generation deferred to protect Live."
-          fi
-      - uses: actions/checkout@v4
-        if: steps.budget.outputs.run == 'true'
-        with:
-          fetch-depth: 1
-          sparse-checkout: scripts/publish_discord_runs.py
-          sparse-checkout-cone-mode: false
-      - name: Tester la reprise et les sources de secours
-        if: steps.budget.outputs.run == 'true'
-        run: |
-          python3 - <<'PY'
-          import sys
-          from unittest.mock import patch
-          from datetime import datetime, timezone, timedelta
-          sys.path.insert(0,"scripts")
-          import publish_discord_runs as p
-          now=datetime.now(timezone.utc)
-          run=now.replace(hour=now.hour//6*6,minute=0,second=0,microsecond=0)
-          with patch.object(p,"START",run-timedelta(days=1)), patch.object(p,"ready",return_value=True):
-              sent={(p.iso(run),6),(p.iso(run),12),(p.iso(run),24),(p.iso(run),48)}
-              actual,missing=p.plan("aifs",sent)
-              assert actual==run and missing[0]==72 and all(s%24==0 for s in missing) and 24 not in missing and 48 not in missing
-              assert p.PUBLISH_STEP==24
-              assert p.plan("icon",set())[1]==[24,48,72,96,120]
-              assert p.plan("gfs",{(p.iso(run),s) for s in range(24,361,24)}) is None
-          with patch.object(p,"urlopen",side_effect=OSError("test offline")), patch.object(p,"head",side_effect=lambda u: "amazonaws.com" in u):
-              assert p.gfs_ready(run,120)
-              assert p.ecmwf_ready("aifs-single",run,120)
-          with patch.object(p,"urlopen",side_effect=OSError("test offline")), patch.object(p,"head",side_effect=lambda u: u.endswith((".idx",".index"))):
-              assert not p.gfs_ready(run,120)
-              assert not p.ecmwf_ready("aifs-single",run,120)
-          with patch.object(p,"ecmwf_probe",side_effect=lambda source,key: source=="google"):
-              assert p.ecmwf_first_source("ifs",run,24)=="google"
-          with patch.object(p,"ecmwf_probe",side_effect=lambda source,key: source=="azure"):
-              assert p.ecmwf_first_source("ifs",run,24)=="azure"
-          with patch.object(p,"ecmwf_probe",return_value=False):
-              assert not p.ecmwf_ready("ifs",run,24)
-          run18=run.replace(hour=18)
-          assert next(p.comparison_candidates("gfs",run18,120))==(run18-timedelta(hours=6),126)
-          assert next(p.comparison_candidates("graphcast",run.replace(hour=12),120))==(run.replace(hour=0),132)
-          run0=run.replace(hour=0)
-          assert next(p.comparison_candidates("ifs",run0,120))==(run0-timedelta(hours=12),132)
-          assert list(p.comparison_candidates("icon",run18,120))==[]
-          for model in p.MODELS:
-              for old_run,old_step in p.comparison_candidates(model,run18,72):
-                  assert old_run+timedelta(hours=old_step)==run18+timedelta(hours=72)
-          print("Native publisher regression checks passed")
-          PY
-      - name: Vérifier les sources natives et les échéances déjà publiées
-        if: steps.budget.outputs.run == 'true'
-        id: plan
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 -m py_compile scripts/publish_discord_runs.py
-          tmp="$(mktemp -d)"
-          pids=()
-          for model in graphcast gfs aifs ifs kfs icon; do
-            (
-              touch "$tmp/$model"
-              GITHUB_OUTPUT="$tmp/$model" python3 scripts/publish_discord_runs.py --model "$model" --plan
-            ) &
-            pids+=("$!")
-          done
-          failed=0
-          for job in "${pids[@]}"; do wait "$job" || failed=1; done
-          models="$(for model in graphcast gfs aifs ifs kfs icon; do if grep -qx 'ready=true' "$tmp/$model"; then echo "$model"; fi; done | jq -Rsc 'split("\n") | map(select(length>0))')"
-          echo "models=$models" >> "$GITHUB_OUTPUT"
-          echo "Modèles prêts : $models"
-          if [ "$failed" = 1 ]; then
-            if [ "$models" = "[]" ]; then
-              echo "::error::Vérification des sources incomplète; aucun modèle prêt ne peut être confirmé"
-              exit 1
-            fi
-            echo "::warning::Certaines vérifications de sources ont échoué"
-          fi
+concurrency:
+  group: discord-native-run-kfs
+  cancel-in-progress: false
 
+jobs:
   publish:
-    needs: detect
-    if: needs.detect.outputs.models != '[]'
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        model: ${{ fromJSON(needs.detect.outputs.models) }}
-    concurrency:
-      group: discord-native-run-${{ matrix.model }}
-      cancel-in-progress: false
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: 1
+          fetch-depth: 250
+          filter: blob:none
           sparse-checkout: |
-            scripts
-            data/model-skill
+            /scripts/publish_discord_runs.py
+            /forecast-maps/europe/kfs-model-metadata.json
+            /forecast-maps/europe/kfs-h*-z500_msl.png
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Installer les bibliothèques météo
+      - name: Publier uniquement les cartes KFS déjà vérifiées
         run: |
-          python -m pip install ecmwf-opendata herbie-data cfgrib eccodes numpy scipy xarray h5netcdf h5py fsspec aiohttp matplotlib cartopy requests
-      - name: Publier les comparatifs Z500 à validité identique
-        run: |
-          python -m py_compile scripts/publish_discord_runs.py
-          python -u scripts/publish_discord_runs.py --model "${{ matrix.model }}"
+          python -m pip install requests
+          python - <<'PY'
+          import json, sys, subprocess
+          from pathlib import Path
+          from datetime import datetime, timedelta, timezone
+          from tempfile import TemporaryDirectory
+          sys.path.insert(0,"scripts")
+          from publish_discord_runs import get_state, post_pair, iso
+          root=Path("forecast-maps/europe")
+          manifest=root/"kfs-model-metadata.json"
+          def utc(x):
+              return datetime.fromisoformat(x.replace("Z","+00:00")).astimezone(timezone.utc)
+          def valid(d,run,s):
+              k=str(s)
+              detail=d.get("details",{}).get(k,{})
+              return (utc(d["runs_utc"]["kfs"][k])==run
+                      and utc(detail["valid_utc"])==run+timedelta(hours=s)
+                      and detail.get("publication_status")=="final"
+                      and bool(detail.get("weights"))
+                      and set(detail["weights"]) <= {"ifs","aifs-single","gfs"}
+                      and d["maps"]["kfs"][k]["z500_msl"]==str(root/f"kfs-h{s:03}-z500_msl.png"))
+          def verified(d,run,s):
+              try: return valid(d,run,s)
+              except (KeyError,ValueError,TypeError): return False
+          def git(*args):
+              return subprocess.check_output(["git",*args],stderr=subprocess.DEVNULL,timeout=25)
+          d=json.loads(manifest.read_text())
+          run=utc(d["run_utc"])
+          if datetime.now(timezone.utc)-run>timedelta(hours=24):
+              print("KFS manifest too old; no Discord replay")
+              sys.exit(0)
+          sent=get_state("kfs")
+          steps=[s for s in range(24,361,24) if verified(d,run,s) and (iso(run),s) not in sent]
+          if not steps:
+              print("No new verified KFS step")
+              sys.exit(0)
+          # Only compare actual archived KFS maps at the same valid time.
+          # The comparison must not delay publication if history is unavailable.
+          history=[]
+          try:
+              for sha in git("log","-n","25","--format=%H","--",str(manifest)).decode().splitlines():
+                  try:
+                      old=json.loads(git("show",f"{sha}:{manifest}"))
+                      oldrun=utc(old["run_utc"])
+                      if oldrun<run and (run-oldrun).total_seconds()%86400==0:
+                          history.append((sha,old,oldrun))
+                  except Exception: continue
+          except Exception as exc:
+              print("Comparison history unavailable",type(exc).__name__)
+          with TemporaryDirectory() as td:
+              previous=Path(td)/"previous.png"
+              for s in steps:
+                  current=root/f"kfs-h{s:03}-z500_msl.png"
+                  if not current.is_file(): raise FileNotFoundError(current)
+                  paths=[current]
+                  comparison=None
+                  for sha,old,oldrun in history:
+                      oldstep=s+int((run-oldrun).total_seconds()/3600)
+                      if oldstep>360 or not verified(old,oldrun,oldstep): continue
+                      try:
+                          previous.write_bytes(git("show",f"{sha}:{root}/kfs-h{oldstep:03}-z500_msl.png"))
+                          if not previous.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"): continue
+                          paths.append(previous)
+                          comparison=(oldrun,oldstep)
+                          break
+                      except Exception: continue
+                  if not post_pair("kfs",run,s,paths,comparison): break
+          PY
