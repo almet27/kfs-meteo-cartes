@@ -28,11 +28,34 @@ jobs:
         env:
           METEOFRANCE_BASIC_AUTH: ${{ secrets.METEOFRANCE_BASIC_AUTH }}
         run: python3 -u scripts/generate_live_station_feed.py
-      - name: Publish compact Live feed only
+      - name: Publish lightweight independent Live snapshot
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          test -s station-live/live-temperatures.json
+          # Dedicated rolling branch; no REST API calls and no changes to main history.
+          ref=refs/heads/kfs-live-stations-snapshot
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          previous="$(git ls-remote origin "$ref" | cut -f1)"
+          export GIT_INDEX_FILE="$(mktemp)"
+          rm -f "$GIT_INDEX_FILE"
+          trap 'rm -f "$GIT_INDEX_FILE"' EXIT
+          git read-tree --empty
+          blob="$(git hash-object -w station-live/live-temperatures.json)"
+          git update-index --add --cacheinfo "100644,$blob,live-temperatures.json"
+          tree="$(git write-tree)"
+          commit="$(printf 'KFS Live observation snapshot\n' | git commit-tree "$tree")"
+          git push --force-with-lease="$ref:$previous" origin "$commit:$ref"
+      - name: Refresh legacy release only when quota permits
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test -s station-live/live-temperatures.json
-          gh release upload stations-live station-live/live-temperatures.json --clobber
+          remaining="$(gh api rate_limit --jq '.resources.core.remaining' || echo 0)"
+          if [[ "$remaining" =~ ^[0-9]+$ ]] && (( remaining >= 100 )); then
+            gh release upload stations-live station-live/live-temperatures.json --clobber || echo "::warning::Legacy release unavailable; independent snapshot already published"
+          else
+            echo "::warning::Legacy release deferred; independent snapshot already published"
+          fi
