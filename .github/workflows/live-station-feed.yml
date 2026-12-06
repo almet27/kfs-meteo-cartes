@@ -1,0 +1,38 @@
+name: KFS - températures Live légères
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/generate_live_station_feed.py
+      - .github/workflows/live-station-feed.yml
+  schedule:
+    - cron: '2,12,22,32,42,52 * * * *'
+permissions:
+  contents: write
+concurrency:
+  group: kfs-live-station-feed
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: scripts
+      - name: Validate compact observations
+        run: python3 scripts/generate_live_station_feed.py --self-test
+      - name: Retrieve current observed temperatures and weather
+        env:
+          METEOFRANCE_BASIC_AUTH: ${{ secrets.METEOFRANCE_BASIC_AUTH }}
+        run: python3 -u scripts/generate_live_station_feed.py
+      - name: Publish compact Live feed only
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -s station-live/live-temperatures.json
+          gh release upload stations-live station-live/live-temperatures.json --clobber
