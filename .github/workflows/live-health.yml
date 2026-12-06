@@ -1,0 +1,80 @@
+name: KFS - surveillance fraîcheur Live
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/live-health.yml
+  schedule:
+    - cron: '6,21,36,51 * * * *'
+permissions: {}
+concurrency:
+  group: kfs-live-health
+  cancel-in-progress: false
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify actual public Live data
+        env:
+          KFS_LIVE_ALERT_WEBHOOK: ${{ secrets.KFS_LIVE_ALERT_WEBHOOK }}
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures, datetime, json, os, sys, urllib.request
+          from urllib.parse import urlparse
+          ROOT="https://kfs-meteo.fr"
+          now=datetime.datetime.now(datetime.timezone.utc)
+          def fetch(path):
+              req=urllib.request.Request(ROOT+path,headers={"User-Agent":"KFS-Live-Health/1","Accept":"application/json"})
+              with urllib.request.urlopen(req,timeout=15) as response:
+                  return json.load(response)
+          def minutes(value):
+              t=datetime.datetime.fromisoformat(str(value).replace("Z","+00:00"))
+              if t.tzinfo is None: raise ValueError("timestamp without timezone")
+              age=(now-t).total_seconds()/60
+              if age < -5: raise ValueError("future observation")
+              return max(0,age)
+          def check(name,path,field,max_age,validator):
+              try:
+                  d=fetch(path)
+                  if not validator(d): raise ValueError("missing or invalid data")
+                  age=minutes(d[field])
+                  return name,age<=max_age,f"{age:.1f} min (seuil {max_age} min)"
+              except Exception as exc:
+                  return name,False,f"source inaccessible ou invalide ({type(exc).__name__})"
+          checks=[
+              ("Radar HD","/api/mf-radar-hd/manifest.json","derniere_observation_utc",15,
+               lambda d:d.get("schema")==1 and bool(d.get("web_frames"))),
+              ("Températures","/api/live-temperatures.json","observation_utc",35,
+               lambda d:d.get("schema")==1 and len(d.get("rows",[]))>=100),
+              ("Observations au sol (source des pictogrammes)","/api/station-map/manifest.json","observation_utc",35,
+               lambda d:d.get("web_weather_schema")==1 and len(d.get("web_weather",[]))>=30),
+              ("PIAF","/api/piaf/index.json","run_utc",20,
+               lambda d:bool(d.get("run_utc"))),
+          ]
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+              results=list(pool.map(lambda c:check(*c),checks))
+          failures=[]
+          for name,ok,detail in results:
+              print(f"{'OK' if ok else 'ALERTE'} — {name}: {detail}",flush=True)
+              if not ok: failures.append(f"{name}: {detail}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as summary:
+              summary.write("### Fraîcheur KFS Live\n\n")
+              for name,ok,detail in results:
+                  summary.write(f"- {'OK' if ok else 'ALERTE'} — {name}: {detail}\n")
+          if failures:
+              hook=os.environ.get("KFS_LIVE_ALERT_WEBHOOK","").strip()
+              # Optional private Discord webhook; never log credentials or HTTP error bodies.
+              u=urlparse(hook)
+              if u.scheme=="https" and u.hostname in ("discord.com","discordapp.com") and u.path.startswith("/api/webhooks/"):
+                  try:
+                      payload=json.dumps({"content":"KFS Live — contrôle de fraîcheur\n"+"\n".join(failures),"allowed_mentions":{"parse":[]}},ensure_ascii=False).encode()
+                      req=urllib.request.Request(hook,data=payload,headers={"Content-Type":"application/json","User-Agent":"KFS-Live-Health/1"},method="POST")
+                      with urllib.request.urlopen(req,timeout=10) as response: print("Private Discord alert accepted:",response.status)
+                  except Exception as exc:
+                      print("Private Discord alert failed:",type(exc).__name__)
+              else:
+                  print("Private Discord webhook not configured; see workflow failure notification.")
+              sys.exit(1)
+          PY
