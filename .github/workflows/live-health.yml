@@ -23,6 +23,7 @@ jobs:
           python3 - <<'PY'
           import concurrent.futures, datetime, json, os, sys, urllib.request
           from urllib.parse import urlparse
+          from urllib.error import HTTPError, URLError
           ROOT="https://kfs-meteo.fr"
           now=datetime.datetime.now(datetime.timezone.utc)
           def fetch(path):
@@ -41,8 +42,20 @@ jobs:
                   if not validator(d): raise ValueError("missing or invalid data")
                   age=minutes(d[field])
                   return name,age<=max_age,f"{age:.1f} min (seuil {max_age} min)"
+              except HTTPError as exc:
+                  # Cloudflare quota, upstream quota and missing files must be distinguishable.
+                  return name,False,f"HTTP {exc.code} (source inaccessible)"
+              except URLError as exc:
+                  return name,False,f"connexion impossible ({type(exc.reason).__name__})"
               except Exception as exc:
                   return name,False,f"source inaccessible ou invalide ({type(exc).__name__})"
+          try:
+              with urllib.request.urlopen(urllib.request.Request(ROOT+"/",headers={"User-Agent":"KFS-Live-Health/1"}),timeout=15) as page:
+                  print("Accueil HTTP",page.status,flush=True)
+          except HTTPError as exc:
+              print("Accueil HTTP",exc.code,flush=True)
+          except URLError as exc:
+              print("Accueil inaccessible:",type(exc.reason).__name__,flush=True)
           checks=[
               ("Radar HD","/api/mf-radar-hd/manifest.json","derniere_observation_utc",15,
                lambda d:d.get("schema")==1 and bool(d.get("web_frames"))),
