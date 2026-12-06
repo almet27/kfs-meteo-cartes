@@ -114,7 +114,100 @@ def ecmwf_first_source(model,run,step):
 def ecmwf_ready(model,run,step):
     return ecmwf_first_source(model,run,step) is not None
 
+# WMO Core deterministic HRES: public 0.5-degree GRIB2 fields.
+# Official listing, not a guessed WMO bulletin identifier. Never use ENS files.
+WMO_ROOT = "https://essential.ecmwf.int/ecpds/home/wmo/"
+WMO_FIELDS = {"gh":"gh_500hPa","msl":"msl","t850":"t_850hPa"}
+_WMO_LISTINGS = {}
+_WMO_USED = set()
+
+def wmo_supported(run,step):
+    return step >= 0 and step % 24 == 0 and step <= (72 if run.hour in (6,18) else 240)
+
+def wmo_files(run,step):
+    if not wmo_supported(run,step): return {}
+    import re
+    directory=WMO_ROOT+run.strftime("%Y%m%d%H")+"0000/"
+    now=time.monotonic()
+    cached=_WMO_LISTINGS.get(directory)
+    if cached and now-cached[0]<20:
+        names=cached[1]
+    else:
+        try:
+            with urlopen(Request(directory,headers={"User-Agent":"KFS-Meteo/1.0","Accept":"text/html"}),timeout=7) as r:
+                body=r.read(2*1024*1024+1)
+            if len(body)>2*1024*1024: raise ValueError("Oversized WMO listing")
+            names=set(re.findall(r"A_[A-Z0-9]+ECMF[0-9]{6}_C_ECMF_[0-9]{14}_[A-Za-z0-9_]+_global_0p5deg_grib2[.]bin",body.decode("utf-8","replace")))
+        except Exception as exc:
+            print("WMO_LISTING_UNAVAILABLE",iso(run),type(exc).__name__,flush=True)
+            names=set()
+        _WMO_LISTINGS[directory]=(now,names)
+    stamp=run.strftime("%Y%m%d%H")+"0000"
+    lead="an" if step==0 else f"{step}h"
+    result={}
+    for key,field in WMO_FIELDS.items():
+        suffix=f"_C_ECMF_{stamp}_{lead}_{field}_global_0p5deg_grib2.bin"
+        found=[n for n in names if n.endswith(suffix)]
+        if len(found)!=1: return {}
+        result[key]=directory+found[0]
+    return result
+
+def wmo_ready(run,step):
+    files=wmo_files(run,step)
+    if len(files)!=len(WMO_FIELDS):return False
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        ok=all(list(pool.map(head,files.values())))
+    if ok:
+        print("ECMWF_FIRST_READY ifs",iso(run),step,"wmo-core",datetime.now(timezone.utc).isoformat(),flush=True)
+    return ok
+
+def wmo_fields(run,step,temp):
+    import xarray as xr
+    from generate_kfs_consensus import grib_array
+    files=wmo_files(run,step)
+    if len(files)!=len(WMO_FIELDS):raise FileNotFoundError("Incomplete WMO Core fields")
+    row={}
+    for name,url in files.items():
+        path=temp/f"wmo-{name}.grib2"
+        try:
+            with urlopen(Request(url,headers={"User-Agent":"KFS-Meteo/1.0"}),timeout=20) as r:
+                data=r.read(4*1024*1024+1)
+            if len(data)>4*1024*1024 or not data.startswith(b"GRIB") or not data.endswith(b"7777"):
+                raise ValueError("Invalid WMO GRIB2 payload")
+            path.write_bytes(data)
+            with xr.open_dataset(path,engine="cfgrib",backend_kwargs={"indexpath":""}) as ds:
+                if len(ds.data_vars)!=1:raise ValueError("WMO field not unique")
+                a=next(iter(ds.data_vars.values()))
+                expected={"gh":"gh","msl":"msl","t850":"t"}[name]
+                if a.attrs.get("GRIB_shortName",a.name)!=expected:raise ValueError("Wrong WMO field")
+                level={"gh":500,"t850":850}.get(name)
+                if level is not None and ("isobaricInhPa" not in a.coords or float(a.isobaricInhPa.values)!=level):
+                    raise ValueError("Wrong WMO pressure level")
+                row[name]=grib_array(a,name,run,step)
+        finally:path.unlink(missing_ok=True)
+    _WMO_USED.add((run,step))
+    print("ECMWF_FAST_VERIFIED ifs",iso(run),step,"wmo-core",flush=True)
+    return {step:row}
+
+def ifs_ready(run,step):
+    # Race both public datasets: WMO must not delay an already available 0.25-degree file.
+    if not wmo_supported(run,step):return ecmwf_ready("ifs",run,step)
+    pool=ThreadPoolExecutor(max_workers=2)
+    futures=[pool.submit(wmo_ready,run,step),pool.submit(ecmwf_ready,"ifs",run,step)]
+    try:
+        for future in as_completed(futures):
+            try:
+                if future.result():return True
+            except Exception as exc:print("IFS_PROBE_FAILURE",type(exc).__name__,flush=True)
+        return False
+    finally:pool.shutdown(wait=False,cancel_futures=True)
+
 def fast_ecmwf_fields(fetch,model,run,temp,step):
+    if model=="ifs" and wmo_supported(run,step):
+        try:
+            if wmo_ready(run,step):return wmo_fields(run,step,temp)
+        except Exception as exc:
+            print("WMO_FALLBACK",iso(run),step,type(exc).__name__,flush=True)
     preferred=ecmwf_first_source(model,run,step)
     if preferred:
         from generate_kfs_consensus import _ecmwf_fields_from
@@ -158,10 +251,11 @@ def ifs_source(run,step):
 def ready(model,run,step):
     if model=="graphcast":return head(graphcast_url(run))
     if model=="gfs":return gfs_ready(run,step)
-    if model in ("ifs","aifs"):return ecmwf_ready("aifs-single" if model=="aifs" else "ifs",run,step)
+    if model=="ifs":return ifs_ready(run,step)
+    if model=="aifs":return ecmwf_ready("aifs-single",run,step)
     if model=="icon":return all(head(icon_url(run,step,p,l)) for p,l in (("pmsl",None),("fi",500),("t",850)))
     src=ifs_source(run,step)
-    return gfs_ready(run,step) and ecmwf_ready("aifs-single",run,step) and (src is None or ecmwf_ready("ifs",*src))
+    return gfs_ready(run,step) and ecmwf_ready("aifs-single",run,step) and (src is None or ifs_ready(*src))
 
 def plan(model,sent):
     now=datetime.now(timezone.utc)
@@ -235,7 +329,7 @@ def native_fields(model,run,step,tmp,stack,graph):
     from generate_graphcast_forecasts import pick,field,temperature,pressure,height
     if model in ("aifs","ifs","gfs"):
         data=gfs_fields(run,(step,))[step] if model=="gfs" else fast_ecmwf_fields(ecmwf_fields,"aifs-single" if model=="aifs" else "ifs",run,tmp,step)[step]
-        return LON,LAT,data,SOURCES[model]
+        return LON,LAT,data,("ECMWF WMO Core 0.5°" if model=="ifs" and (run,step) in _WMO_USED else SOURCES[model])
     if model=="kfs":
         inputs={"aifs-single":fast_ecmwf_fields(ecmwf_fields,"aifs-single",run,tmp,step)[step],"gfs":gfs_fields(run,(step,))[step]}
         src=ifs_source(run,step)
