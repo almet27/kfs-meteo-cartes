@@ -30,6 +30,11 @@ jobs:
         run: |
           set -euo pipefail
           remaining="$(gh api rate_limit --jq '.resources.core.remaining' || echo 0)"
+          if [[ "$remaining" =~ ^[0-9]+$ ]] && (( remaining >= 300 )); then
+            echo "live=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "live=false" >> "$GITHUB_OUTPUT"
+          fi
           if [[ "$remaining" =~ ^[0-9]+$ ]] && (( remaining >= 1200 )); then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
@@ -49,7 +54,7 @@ jobs:
           git checkout -B main origin/main
       # Discord runs has its own schedule and workflow_run trigger; no API dispatch needed.
       - name: Surveiller la generation ARÔME HD Live
-        if: steps.budget.outputs.run == 'true'
+        if: steps.budget.outputs.live == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -73,7 +78,7 @@ jobs:
           echo "AROME Live: recovery generation requested."
         continue-on-error: true
       - name: Surveiller les previsions horaires et les phases Live
-        if: steps.budget.outputs.run == 'true'
+        if: steps.budget.outputs.live == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
