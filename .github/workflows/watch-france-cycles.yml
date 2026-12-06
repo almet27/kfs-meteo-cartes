@@ -7,10 +7,6 @@ on:
       - 'scripts/check_france_cycles.py'
       - 'scripts/check_europe_cycles.py'
       - '.github/workflows/watch-france-cycles.yml'
-  workflow_run:
-    workflows:
-      - 'Publier radar RainViewer pour Discord'
-    types: [completed]
   schedule:
     - cron: '2-59/5 * * * *' # secours : contrôle toutes les 5 minutes
 
@@ -24,20 +20,36 @@ concurrency:
 
 jobs:
   verifier:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
+      - name: Reserve GitHub API quota for Live
+        id: budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          remaining="$(gh api rate_limit --jq '.resources.core.remaining' || echo 0)"
+          if [[ "$remaining" =~ ^[0-9]+$ ]] && (( remaining >= 1200 )); then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Model monitor deferred to preserve the Live quota ($remaining remaining)."
+          fi
       - uses: actions/checkout@v4
+        if: steps.budget.outputs.run == 'true'
       - uses: actions/setup-python@v5
+        if: steps.budget.outputs.run == 'true'
         with:
           python-version: '3.11'
       - name: Synchroniser avec l'etat le plus recent du depot
+        if: steps.budget.outputs.run == 'true'
         run: |
           git fetch origin main
           git checkout -B main origin/main
       # Discord runs has its own schedule and workflow_run trigger; no API dispatch needed.
       - name: Surveiller la generation ARÔME HD Live
+        if: steps.budget.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -52,7 +64,7 @@ jobs:
             echo "::warning::AROME Live: workflow state $state; not overriding an explicit disable."
             exit 0
           fi
-          recent="$(gh run list --repo "$GH_REPO" --workflow "$workflow" --limit 5 --json status,createdAt)"
+          recent="$(gh run list --repo "$GH_REPO" --workflow "$workflow" --limit 5 --json status,createdAt)" || exit 0
           if python -c 'import json,sys; from datetime import datetime,timezone,timedelta; r=json.load(sys.stdin); now=datetime.now(timezone.utc); sys.exit(0 if any(x["status"]!="completed" or now-datetime.fromisoformat(x["createdAt"].replace("Z","+00:00"))<timedelta(minutes=30) for x in r) else 1)' <<< "$recent"; then
             echo "AROME Live: generation active or checked within 30 minutes."
             exit 0
@@ -61,6 +73,7 @@ jobs:
           echo "AROME Live: recovery generation requested."
         continue-on-error: true
       - name: Surveiller les previsions horaires et les phases Live
+        if: steps.budget.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -84,6 +97,7 @@ jobs:
           done
         continue-on-error: true
       - name: Relancer /tendance dès que le cycle IFS complet est disponible
+        if: steps.budget.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -165,18 +179,22 @@ jobs:
           gh workflow run tendance-analyse.yml --repo "$GH_REPO" --ref main
           echo "Tendance : génération demandée; nouvelle vérification au prochain contrôle."
       - name: Installer le client legere ECMWF
+        if: steps.budget.outputs.run == 'true'
         run: python -m pip install 'ecmwf-opendata>=0.3'
       - name: Identifier les dernieres sorties disponibles
+        if: steps.budget.outputs.run == 'true'
         id: poll
         run: |
           python -m py_compile scripts/check_france_cycles.py
           python scripts/check_france_cycles.py
       - name: Vérifier les nouveaux runs Europe
+        if: steps.budget.outputs.run == 'true'
         id: europe
         run: |
           python -m py_compile scripts/check_europe_cycles.py
           python scripts/check_europe_cycles.py
       - name: Déclencher /modele Europe dès disponibilité des sources
+        if: steps.budget.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -193,7 +211,7 @@ jobs:
               workflow="previsions-europe.yml"
             fi
             recent_json="$(gh run list --repo "$GH_REPO" --workflow "$workflow" --limit 4 \
-              --json createdAt,status 2>/dev/null || echo '[]')"
+              --json createdAt,status 2>/dev/null)" || { echo "::warning::Cannot confirm current runs; defer dispatch."; exit 0; }
             last_time="$(printf '%s' "$recent_json" | jq -r '.[0].createdAt // empty')"
             last_status="$(printf '%s' "$recent_json" | jq -r '.[0].status // empty')"
             if [ -n "$last_time" ]; then
@@ -208,6 +226,7 @@ jobs:
             echo "Europe $family : nouvelle édition /modele demandée."
           done
       - name: Mettre a jour l'etat seulement si les cycles changent
+        if: steps.budget.outputs.run == 'true'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -230,6 +249,7 @@ jobs:
             exit 1
           fi
       - name: Déclencher les derniers runs encore non publiés et réessayer les échecs
+        if: steps.budget.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -245,9 +265,15 @@ jobs:
             local folder
             folder="$(mktemp -d)"
             local cycle=""
-            if gh release download "$tag" --repo "$GH_REPO" \
-                --pattern metadata.json --dir "$folder" --clobber >/dev/null 2>&1; then
-              cycle="$(jq -r '.run_utc // ""' "$folder/metadata.json" 2>/dev/null || true)"
+            # Public immutable release URL; avoids authenticated asset-list calls.
+            local status
+            if ! status="$(curl -sSL --max-time 15 -o "$folder/metadata.json" -w '%{http_code}' "https://github.com/$GH_REPO/releases/download/$tag/metadata.json")"; then
+              rm -rf "$folder"; return 1
+            fi
+            if [ "$status" = 200 ]; then
+              cycle="$(jq -er '.run_utc | select(type=="string" and length>0)' "$folder/metadata.json")" || { rm -rf "$folder"; return 1; }
+            elif [ "$status" != 404 ]; then
+              rm -rf "$folder"; return 1
             fi
             rm -rf "$folder"
             printf '%s' "$cycle"
@@ -264,7 +290,7 @@ jobs:
               continue
             fi
             if [ -n "$full" ] && [ "$full" = "$latest" ]; then
-              previous="$(published_cycle "france-$model")"
+              previous="$(published_cycle "france-$model")" || { echo "::warning::Publication state unavailable; no duplicate dispatch."; continue; }
               if [ -z "$previous" ] || [[ "$full" > "$previous" ]]; then
                 echo "Nouveau run COMPLET $model : $full ; publié: $previous"
                 gh workflow run france-h72.yml --repo "$GH_REPO" --ref main \
@@ -273,7 +299,7 @@ jobs:
                 echo "Complet $model déjà publié ($previous)"
               fi
             elif [ -n "$early" ] && [ "$early" = "$latest" ]; then
-              previous="$(published_cycle "france-$model-early")"
+              previous="$(published_cycle "france-$model-early")" || { echo "::warning::Publication state unavailable; no duplicate dispatch."; continue; }
               if [ -z "$previous" ] || [[ "$early" > "$previous" ]]; then
                 echo "Nouveau run PRÉCOCE $model : $early (+12 h), complet non disponible"
                 gh workflow run france-h72.yml --repo "$GH_REPO" --ref main \
