@@ -14,26 +14,29 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     env:
       GH_TOKEN: ${{ github.token }}
       METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_API_KEY }}
     steps:
       - uses: actions/checkout@v4
-      - name: Check official timestamp before downloading large radar files
+        with:
+          sparse-checkout: scripts/kfs_mf_radar_hd.py
+          sparse-checkout-cone-mode: false
+      - name: Load independent rolling radar snapshot
         id: catalog
         shell: bash
         run: |
           set -euo pipefail
-          remaining="$(gh api rate_limit --jq '.resources.core.remaining' || echo 0)"
-          if ! [[ "$remaining" =~ ^[0-9]+$ ]] || (( remaining < 50 )); then
-            echo "::error::Radar publication deferred: GitHub API quota too low; previous release untouched."
-            exit 1
+          ref=refs/heads/kfs-live-radar-snapshot
+          mkdir -p radar-live-snapshot
+          previous="$(git ls-remote origin "$ref" | cut -f1)"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          if [ -n "$previous" ]; then
+            git fetch --depth=1 origin "$ref"
+            test "$(git rev-parse FETCH_HEAD)" = "$previous"
+            git archive FETCH_HEAD | tar -x -C radar-live-snapshot
           fi
-          # Never treat a failed read as an empty release. Keep the last valid manifest.
-          curl -fsSL --retry 1 --max-time 20 "https://github.com/${{ github.repository }}/releases/download/mf-radar-hd/manifest.json" -o previous.json
-          python3 -c 'import json; d=json.load(open("previous.json")); assert d["schema"]==1 and d["web_frames"]'
-          gh release view mf-radar-hd --json assets > previous-assets.json
           python3 - <<'PY'
           import json, os, urllib.request
           from pathlib import Path
@@ -41,19 +44,18 @@ jobs:
           from urllib.parse import urlparse, parse_qs
           skip=False
           try:
+              p=Path('radar-live-snapshot')
+              old=json.loads((p/'manifest.json').read_text())
               req=urllib.request.Request('https://public-api.meteofrance.fr/public/DPRadar/v1/mosaiques/METROPOLE/observations/LAME_D_EAU',headers={'apikey':os.environ['METEOFRANCE_API_KEY']})
-              with urllib.request.urlopen(req, timeout=12) as response:
+              with urllib.request.urlopen(req,timeout=12) as response:
                   links=[l for l in json.load(response)['links'] if l.get('rel','').endswith('/data') and parse_qs(urlparse(l['href']).query).get('maille')==['500']]
               if len(links)!=1: raise ValueError('Unexpected catalog')
               t=datetime.fromisoformat(links[0]['validity_time'].replace('Z','+00:00'))
-              old=json.loads(Path('previous.json').read_text())
-              assets={a['name'] for a in json.loads(Path('previous-assets.json').read_text())['assets']}
               name=t.strftime('%Y%m%d%H%M')
-              required={'manifest.json',f'radar-{name}-730.png',f'radar-{name}-1460.png',f'radar-{name}-2920.png',f'radar-{name}.npz'}
-              skip=(old.get('schema')==1 and old.get('source')=='Météo-France ACRR 500m' and old.get('web_projection')=='KFS-stations-730x735-v2' and datetime.fromisoformat(old['derniere_observation_utc'])==t and timedelta(0)<=datetime.now(timezone.utc)-t<=timedelta(minutes=12) and required<=assets and any(datetime.fromisoformat(f['observation_utc'])==t and f.get('file')==f'radar-{name}-730.png' and f.get('mobile_file')==f'radar-{name}-1460.png' and f.get('hd_file')==f'radar-{name}-2920.png' for f in old.get('web_frames',[])))
-              print('Official radar catalog:', t.isoformat(), 'already published:', skip, flush=True)
+              skip=(old.get('schema')==1 and datetime.fromisoformat(old['derniere_observation_utc'])==t and timedelta(0)<=datetime.now(timezone.utc)-t<=timedelta(minutes=12) and all((p/f'radar-{name}-{w}.png').is_file() for w in (730,1460,2920)))
+              print('Official radar catalog:',t.isoformat(),'already published:',skip,flush=True)
           except Exception as exc:
-              print('Preflight inconclusive; running normal collection:', type(exc).__name__, flush=True)
+              print('Collection required:',type(exc).__name__,flush=True)
           with open(os.environ['GITHUB_OUTPUT'],'a') as out:
               out.write('skip='+('true' if skip else 'false')+'\n')
           PY
@@ -65,67 +67,95 @@ jobs:
           cache-dependency-path: 'scripts/kfs_mf_radar_hd.py'
       - run: pip install -q requests h5py numpy pyproj pillow
         if: steps.catalog.outputs.skip != 'true'
-      - name: Record radar collection start
-        if: steps.catalog.outputs.skip != 'true'
-        run: date -u +'%Y-%m-%dT%H:%M:%SZ'
       - run: python scripts/kfs_mf_radar_hd.py
         if: steps.catalog.outputs.skip != 'true'
-      - name: Publish immutable frames and rolling manifest
+      - name: Publish rolling radar snapshot independently of release API
         if: steps.catalog.outputs.skip != 'true'
+        env:
+          PREVIOUS: ${{ steps.catalog.outputs.previous }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          from datetime import datetime,timezone,timedelta
+          import json,shutil,re
+          p=Path('mf-radar-preview');q=Path('radar-live-snapshot')
+          m=json.loads((p/'manifest.json').read_text());t=datetime.fromisoformat(m['valid_utc']);now=datetime.now(timezone.utc)
+          assert timedelta(0)<=now-t<=timedelta(minutes=20)
+          old=json.loads((q/'manifest.json').read_text()) if (q/'manifest.json').exists() else {}
+          if old and datetime.fromisoformat(old['derniere_observation_utc'])>t:
+              raise SystemExit('Existing radar is newer; do not overwrite')
+          name=t.strftime('%Y%m%d%H%M')
+          for w in (730,1460,2920):
+              f=f'radar-{name}-{w}.png'
+              assert (p/f).stat().st_size>100
+              shutil.copyfile(p/f,q/f)
+          rows={}
+          for f in old.get('web_frames',[]):
+              if now-datetime.fromisoformat(f['observation_utc'])<=timedelta(minutes=45) and all((q/f[k]).is_file() for k in ('file','mobile_file','hd_file')):
+                  rows[f['observation_utc']]=f
+          rows[t.isoformat()]={'observation_utc':t.isoformat(),'file':f'radar-{name}-730.png','hd_file':f'radar-{name}-2920.png','mobile_file':f'radar-{name}-1460.png'}
+          frames=sorted(rows.values(),key=lambda f:f['observation_utc'])[-8:]
+          doc={'schema':1,'source':'Météo-France ACRR 500m','web_projection':'KFS-stations-730x735-v2','web_frames':frames,'derniere_observation_utc':frames[-1]['observation_utc'],'interval_minutes':5,'native_resolution_m':500,'unit':'mm','render_unit':'mm/h equivalent over 5 min','coverage':'grey = missing','validation':'ODIM corner validation; initial matched comparison without detected displacement'}
+          (q/'manifest.json').write_text(json.dumps(doc,indent=2))
+          for f in q.iterdir():
+              if f.name=='manifest.json':continue
+              match=re.fullmatch(r'radar-(\d{12})-(730|1460|2920)\.png',f.name)
+              if not match:raise ValueError('Unexpected snapshot file')
+              stamp=datetime.strptime(match[1],'%Y%m%d%H%M').replace(tzinfo=timezone.utc)
+              if now-stamp>timedelta(minutes=90):f.unlink()
+          print('LIVE RADAR SNAPSHOT',doc['derniere_observation_utc'],len(frames),flush=True)
+          PY
+          ref=refs/heads/kfs-live-radar-snapshot
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          export GIT_INDEX_FILE="$(mktemp)"
+          rm -f "$GIT_INDEX_FILE"
+          trap 'rm -f "$GIT_INDEX_FILE"' EXIT
+          git read-tree --empty
+          for file in radar-live-snapshot/*; do
+            blob="$(git hash-object -w "$file")"
+            git update-index --add --cacheinfo "100644,$blob,$(basename "$file")"
+          done
+          tree="$(git write-tree)"
+          commit="$(printf 'KFS Live radar snapshot\n' | git commit-tree "$tree")"
+          git push --force-with-lease="$ref:$PREVIOUS" origin "$commit:$ref"
+      - name: Refresh legacy release and scientific NPZ only when quota permits
+        if: steps.catalog.outputs.skip != 'true'
+        continue-on-error: true
         run: |
           set -euo pipefail
           remaining="$(gh api rate_limit --jq '.resources.core.remaining' || echo 0)"
-          if ! [[ "$remaining" =~ ^[0-9]+$ ]] || (( remaining < 50 )); then
-            echo "::error::Radar quota exhausted during collection; previous release untouched."
-            exit 1
+          if ! [[ "$remaining" =~ ^[0-9]+$ ]] || (( remaining < 100 )); then
+            echo "::warning::Legacy release deferred; independent radar snapshot already published"
+            exit 0
           fi
           python - <<'PY'
           from pathlib import Path
           from datetime import datetime,timezone,timedelta
-          import json,subprocess
-          p=Path('mf-radar-preview');m=json.loads((p/'manifest.json').read_text())
-          t=datetime.fromisoformat(m['valid_utc']);now=datetime.now(timezone.utc)
-          assert now-t<=timedelta(minutes=20)
-          old=json.loads(Path('previous.json').read_text())
-          if datetime.fromisoformat(old['derniere_observation_utc'])>t:
-              raise SystemExit('Existing radar is newer; do not overwrite')
-          rows={f['observation_utc']:f for f in old.get('web_frames',[]) if now-datetime.fromisoformat(f['observation_utc'])<=timedelta(minutes=45)}
-          tag='mf-radar-hd';name=t.strftime('%Y%m%d%H%M');files=[f'radar-{name}-730.png',f'radar-{name}-2920.png',f'radar-{name}.npz',f'radar-{name}-1460.png']
-          assets=json.loads(Path('previous-assets.json').read_text())['assets']
+          import json,subprocess,re
+          q=Path('radar-live-snapshot');p=Path('mf-radar-preview');doc=json.loads((q/'manifest.json').read_text())
+          tag='mf-radar-hd'
+          assets=json.loads(subprocess.check_output(['gh','release','view',tag,'--json','assets']))['assets']
           existing={a['name'] for a in assets}
-          missing=[str(p/file) for file in files if file not in existing]
+          keep={f[k] for f in doc['web_frames'] for k in ('file','hd_file','mobile_file')}
+          files=[q/n for n in sorted(keep)]+list(p.glob('radar-*.npz'))
+          missing=[str(f) for f in files if f.name not in existing]
           if missing:subprocess.check_call(['gh','release','upload',tag,*missing])
-          rows[t.isoformat()]={'observation_utc':t.isoformat(),'file':files[0],'hd_file':files[1],'mobile_file':files[3]}
-          frames=sorted(rows.values(),key=lambda f:f['observation_utc'])[-8:]
-          doc={'schema':1,'source':'Météo-France ACRR 500m','web_projection':'KFS-stations-730x735-v2','web_frames':frames,'derniere_observation_utc':frames[-1]['observation_utc'],'interval_minutes':5,'native_resolution_m':500,'unit':'mm','render_unit':'mm/h equivalent over 5 min','coverage':'grey = missing','validation':'ODIM corner validation; initial matched comparison without detected displacement'}
-          (p/'manifest.json').write_text(json.dumps(doc,indent=2))
           def budget():
-              try:
-                  return int(subprocess.check_output(['gh','api','rate_limit','--jq','.resources.core.remaining']))
-              except (ValueError,subprocess.CalledProcessError):
-                  return 0
-          if budget()<25:
-              raise SystemExit('Quota low; last valid manifest kept')
-          subprocess.check_call(['gh','release','upload',tag,str(p/'manifest.json'),'--clobber'])
-          print('LIVE RADAR',doc['derniere_observation_utc'],len(frames),flush=True)
-          # Cleanup only after publication, every 15 min, with a bounded API budget.
-          # Keep old PNGs for cached clients rather than deleting them immediately.
-          if t.minute%15!=0 or budget()<1200:
-              print('Optional archive cleanup deferred',flush=True)
-              raise SystemExit(0)
-          keep={f[k] for f in frames for k in ('file','hd_file','mobile_file') if k in f}
+              try:return int(subprocess.check_output(['gh','api','rate_limit','--jq','.resources.core.remaining']))
+              except (ValueError,subprocess.CalledProcessError):return 0
+          if budget()<25:raise SystemExit('Quota low; legacy manifest kept')
+          subprocess.check_call(['gh','release','upload',tag,str(q/'manifest.json'),'--clobber'])
+          t=datetime.fromisoformat(doc['derniere_observation_utc']);now=datetime.now(timezone.utc)
+          if t.minute%15!=0 or budget()<1200:raise SystemExit(0)
           expired=[]
           for a in assets:
-              n=a['name']
-              try:
-                  stamp=datetime.strptime(n.split('-')[1].split('.')[0],'%Y%m%d%H%M').replace(tzinfo=timezone.utc)
-              except (ValueError,IndexError):
-                  continue
-              if not n.startswith('radar-') or n in keep: continue
-              if n.endswith('.png') and now-stamp>timedelta(minutes=90) or n.endswith('.npz') and now-stamp>timedelta(hours=48):
-                  expired.append((stamp,n))
+              n=a['name'];match=re.fullmatch(r'radar-(\d{12})(?:-(?:730|1460|2920))?\.(png|npz)',n)
+              if not match or n in keep:continue
+              stamp=datetime.strptime(match[1],'%Y%m%d%H%M').replace(tzinfo=timezone.utc)
+              if now-stamp>(timedelta(minutes=90) if match[2]=='png' else timedelta(hours=48)):expired.append((stamp,n))
           for _,n in sorted(expired)[:24]:
-              if subprocess.run(['gh','release','delete-asset',tag,n,'--yes'],check=False).returncode:
-                  print('Archive cleanup stopped after failed request',flush=True)
-                  break
+              if subprocess.run(['gh','release','delete-asset',tag,n,'--yes'],check=False).returncode:break
           PY
