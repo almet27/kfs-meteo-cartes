@@ -7,10 +7,6 @@ on:
       - '.github/workflows/discord-runs.yml'
       - 'scripts/publish_discord_runs.py'
       - 'scripts/generate_kfs_consensus.py'
-  workflow_run:
-    workflows: ['EUMETSAT LI — carte des éclairs optiques KFS']
-    branches: [main]
-    types: [completed]
   schedule:
     - cron: '4,9,14,19,24,29,34,39,44,49,54,59 * * * *' # secours indépendant
 
@@ -26,14 +22,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      models: ${{ steps.plan.outputs.models }}
+      models: ${{ steps.plan.outputs.models || '[]' }}
     steps:
+      - name: Reserve capacity for critical Live feeds
+        id: budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          remaining="$(gh api rate_limit --jq '.resources.core.remaining' || echo 0)"
+          if [[ "$remaining" =~ ^[0-9]+$ ]] && (( remaining >= 1200 )); then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Discord model generation deferred to protect Live."
+          fi
       - uses: actions/checkout@v4
+        if: steps.budget.outputs.run == 'true'
         with:
           fetch-depth: 1
           sparse-checkout: scripts/publish_discord_runs.py
           sparse-checkout-cone-mode: false
       - name: Tester la reprise et les sources de secours
+        if: steps.budget.outputs.run == 'true'
         run: |
           python3 - <<'PY'
           import sys
@@ -74,6 +85,7 @@ jobs:
           print("Native publisher regression checks passed")
           PY
       - name: Vérifier les sources natives et les échéances déjà publiées
+        if: steps.budget.outputs.run == 'true'
         id: plan
         shell: bash
         run: |
@@ -106,7 +118,7 @@ jobs:
     if: needs.detect.outputs.models != '[]'
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 2
       matrix:
         model: ${{ fromJSON(needs.detect.outputs.models) }}
     concurrency:
