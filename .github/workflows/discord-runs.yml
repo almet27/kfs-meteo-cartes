@@ -50,12 +50,18 @@ jobs:
               assert p.PUBLISH_STEP==24
               assert p.plan("icon",set())[1]==[24,48,72,96,120]
               assert p.plan("gfs",{(p.iso(run),s) for s in range(24,361,24)}) is None
-          with patch.object(p,"head",side_effect=lambda u: "amazonaws.com" in u):
+          with patch.object(p,"urlopen",side_effect=OSError("test offline")), patch.object(p,"head",side_effect=lambda u: "amazonaws.com" in u):
               assert p.gfs_ready(run,120)
               assert p.ecmwf_ready("aifs-single",run,120)
-          with patch.object(p,"head",side_effect=lambda u: u.endswith((".idx",".index"))):
+          with patch.object(p,"urlopen",side_effect=OSError("test offline")), patch.object(p,"head",side_effect=lambda u: u.endswith((".idx",".index"))):
               assert not p.gfs_ready(run,120)
               assert not p.ecmwf_ready("aifs-single",run,120)
+          with patch.object(p,"ecmwf_probe",side_effect=lambda source,key: source=="google"):
+              assert p.ecmwf_first_source("ifs",run,24)=="google"
+          with patch.object(p,"ecmwf_probe",side_effect=lambda source,key: source=="azure"):
+              assert p.ecmwf_first_source("ifs",run,24)=="azure"
+          with patch.object(p,"ecmwf_probe",return_value=False):
+              assert not p.ecmwf_ready("ifs",run,24)
           run18=run.replace(hour=18)
           assert next(p.comparison_candidates("gfs",run18,120))==(run18-timedelta(hours=6),126)
           assert next(p.comparison_candidates("graphcast",run.replace(hour=12),120))==(run.replace(hour=0),132)
