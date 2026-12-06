@@ -124,7 +124,12 @@ def _ecmwf_fields_from(source, model, run, temp, steps):
 
 def ecmwf_fields(model, run, temp, steps=STEPS):
     errors=[]
-    for source in ("ecmwf","aws","google","azure"):
+    # Prefer the first public mirror with the exact cycle and lead; retrieval
+    # still validates every field and falls back to the remaining mirrors.
+    from publish_discord_runs import ecmwf_first_source
+    preferred=ecmwf_first_source(model,run,steps[0])
+    sources=tuple(dict.fromkeys(([preferred] if preferred else [])+["ecmwf","aws","google","azure"]))
+    for source in sources:
         try:
             result=_ecmwf_fields_from(source,model,run,temp,steps)
             print("ECMWF verified",model,source,tuple(steps),flush=True)
@@ -563,12 +568,10 @@ def native_ready(model,run,lead,hints):
             return True
         return bool(Herbie(run.replace(tzinfo=None),model="gfs",product="pgrb2.0p25",
                            fxx=lead,verbose=False).grib)
-    # Probe the pressure field actually used by KFS, not 2m temperature.
-    client=Client(source="ecmwf",model=model,resol="0p25",maximum_retries=1,retry_after=2)
-    latest=client.latest(stream="oper",type="fc",step=lead,param="msl")
-    if isinstance(latest,datetime) and latest.tzinfo is None:
-        latest=latest.replace(tzinfo=timezone.utc)
-    return utc(latest)>=run
+    # Check the exact native GRIB and index on the four public mirrors in
+    # parallel. Do not depend on another model's map publishing workflow.
+    from publish_discord_runs import ecmwf_first_source
+    return ecmwf_first_source(model,run,lead) is not None
 
 
 def available_steps(run,needed,hints,probe=native_ready):
@@ -609,6 +612,8 @@ def main():
     cycle=now.replace(hour=now.hour//6*6,minute=0,second=0,microsecond=0)
     old=json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
     previous=utc(old["run_utc"]) if old.get("run_utc") else datetime(1970,1,1,tzinfo=timezone.utc)
+    deferred=[]
+    hints=published_source_hints()
     for run in (cycle,cycle-timedelta(hours=6),cycle-timedelta(hours=12)):
         if run<previous:
             break
@@ -622,15 +627,13 @@ def main():
                 needed.append(step)
         if not needed:
             continue
-        hints=published_source_hints()
         steps=available_steps(run,needed,hints)
         if not steps:
-            # A false-negative probe must not permanently suppress a mature cycle.
-            # Try the actual first missing field bundle after a reasonable lead time.
-            if now-run<timedelta(hours=3):
-                continue
-            steps=needed[:1]
-            print("KFS direct native retrieval fallback",run,steps,flush=True)
+            # Check every candidate for real availability before attempting an
+            # expensive speculative download of a newer, incomplete cycle.
+            if now-run>=timedelta(hours=3):
+                deferred.append((run,needed[:1]))
+            continue
         # Release the first few leads promptly; later invocations fill the rest.
         if run>previous:
             steps=steps[:3]
@@ -649,6 +652,13 @@ def main():
                 if len(batch)>1:
                     mid=max(1,len(batch)//2)
                     pending[0:0]=[batch[:mid],batch[mid:]]
+    for run,steps in deferred:
+        print("KFS direct native retrieval fallback",run,steps,flush=True)
+        try:
+            generate(run,steps,old)
+            return
+        except Exception as exc:
+            print("KFS fallback unavailable",run,repr(exc)[:240],flush=True)
     print("No newer calculable KFS step; previous maps preserved",flush=True)
 
 
