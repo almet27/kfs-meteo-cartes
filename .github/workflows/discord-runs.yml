@@ -1,4 +1,4 @@
-name: Discord – runs natifs 6 h
+name: Discord – runs natifs 24 h
 on:
   workflow_dispatch:
   push:
@@ -44,10 +44,12 @@ jobs:
           now=datetime.now(timezone.utc)
           run=now.replace(hour=now.hour//6*6,minute=0,second=0,microsecond=0)
           with patch.object(p,"START",run-timedelta(days=1)), patch.object(p,"ready",return_value=True):
-              sent={(p.iso(run),6),(p.iso(run),12)}
+              sent={(p.iso(run),6),(p.iso(run),12),(p.iso(run),24),(p.iso(run),48)}
               actual,missing=p.plan("aifs",sent)
-              assert actual==run and missing[0]==18 and 6 not in missing and 12 not in missing
-              assert p.plan("gfs",{(p.iso(run),s) for s in range(6,361,6)}) is None
+              assert actual==run and missing[0]==72 and all(s%24==0 for s in missing) and 24 not in missing and 48 not in missing
+              assert p.PUBLISH_STEP==24
+              assert p.plan("icon",set())[1]==[24,48,72,96,120]
+              assert p.plan("gfs",{(p.iso(run),s) for s in range(24,361,24)}) is None
           with patch.object(p,"head",side_effect=lambda u: "amazonaws.com" in u):
               assert p.gfs_ready(run,120)
               assert p.ecmwf_ready("aifs-single",run,120)

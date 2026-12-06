@@ -16,6 +16,7 @@ from urllib.parse import urlencode
 
 AUDIENCE = "https://kfs-meteo-ia.alain-leprevost.workers.dev/api/discord-runs"
 API = "https://kfs-meteo.fr/api/discord-runs"
+PUBLISH_STEP = 24
 MODELS = ("graphcast", "gfs", "aifs", "ifs", "kfs", "icon")
 LABELS = {"graphcast":"GraphCast (IFS init.)","gfs":"GFS","aifs":"AIFS","ifs":"ECMWF IFS","kfs":"KFS","icon":"ICON-EU"}
 SOURCES = {"graphcast":"NOAA/CIRA","gfs":"NOAA NCEP","aifs":"ECMWF Open Data","ifs":"ECMWF Open Data","icon":"DWD Open Data"}
@@ -127,7 +128,7 @@ def plan(model,sent):
     for lag in range(3):
         run=base-timedelta(hours=lag*spacing)
         if run<START:continue
-        missing=[s for s in range(6,horizon(model,run)+1,6) if (iso(run),s) not in sent]
+        missing=[s for s in range(PUBLISH_STEP,horizon(model,run)+1,PUBLISH_STEP) if (iso(run),s) not in sent]
         if not missing:
             if any(r==iso(run) for r,s in sent):return None
             continue
