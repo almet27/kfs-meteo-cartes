@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-06T04:09:08.788065+00:00",
+  "generated_utc": "2026-12-06T04:25:01.261668+00:00",
   "run_utc": "2026-12-06T00:00:00+00:00",
   "runs_utc": {
     "gfs": {
@@ -18,7 +18,7 @@
       "120": "2026-12-06T00:00:00+00:00",
       "168": "2026-12-06T00:00:00+00:00",
       "240": "2026-12-06T00:00:00+00:00",
-      "360": "2026-12-05T18:00:00+00:00"
+      "360": "2026-12-06T00:00:00+00:00"
     }
   },
   "source": "NOAA NCEP NOMADS",
@@ -179,7 +179,12 @@
       }
     }
   },
-  "errors": {},
+  "errors": {
+    "gfs-h168-t850": "[Errno 2] No such file or directory: '/home/runner/data/gfs/20261206/subset_46fe153b__gfs.t00z.pgrb2.0p25.f168'",
+    "gfs-h168-z500_msl": "[Errno 2] No such file or directory: '/home/runner/data/gfs/20261206/subset_46fe795e__gfs.t00z.pgrb2.0p25.f168'",
+    "gfs-h168-wind10m": "[Errno 2] No such file or directory: '/home/runner/data/gfs/20261206/subset_46feace5__gfs.t00z.pgrb2.0p25.f168'",
+    "gfs-h168-precip6h": "[Errno 2] No such file or directory: '/home/runner/data/gfs/20261206/subset_46fed592__gfs.t00z.pgrb2.0p25.f168'"
+  },
   "z500_style": {
     "gfs": {
       "24": "kfs-z500-v9",
