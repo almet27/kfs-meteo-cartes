@@ -1,14 +1,8 @@
 name: Discord – runs natifs 24 h
 on:
+  # Automatic model generation disabled to protect KFS Live.
+  # Manual recovery remains available with the existing quota guard.
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/discord-runs.yml'
-      - 'scripts/publish_discord_runs.py'
-      - 'scripts/generate_kfs_consensus.py'
-  schedule:
-    - cron: '4,9,14,19,24,29,34,39,44,49,54,59 * * * *' # secours indépendant
 
 permissions:
   contents: read
