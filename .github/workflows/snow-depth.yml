@@ -33,6 +33,7 @@ jobs:
           assert classify(a).tolist()==[0,0,1,2,3,4,5,6,7,8,9]
           assert interpolate(np.array([0.,4.]),np.array([4.,0.]),.25).tolist()==[1.,3.]
           PY
+      # Keep the previous verified forecast if an upstream run is temporarily unavailable.
       - run: python scripts/build_snow_depth.py
       - name: Publish validated depth maps
         run: |
