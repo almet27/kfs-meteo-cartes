@@ -1,24 +1,24 @@
 {
-  "generated_utc": "2026-12-06T23:34:49.687992+00:00",
-  "run_utc": "2026-12-06T18:00:00+00:00",
+  "generated_utc": "2026-12-07T04:41:27.709830+00:00",
+  "run_utc": "2026-12-07T00:00:00+00:00",
   "runs_utc": {
     "gfs": {
-      "24": "2026-12-06T18:00:00+00:00",
-      "48": "2026-12-06T18:00:00+00:00",
-      "72": "2026-12-06T18:00:00+00:00",
-      "120": "2026-12-06T18:00:00+00:00",
-      "168": "2026-12-06T18:00:00+00:00",
+      "24": "2026-12-07T00:00:00+00:00",
+      "48": "2026-12-07T00:00:00+00:00",
+      "72": "2026-12-07T00:00:00+00:00",
+      "120": "2026-12-07T00:00:00+00:00",
+      "168": "2026-12-07T00:00:00+00:00",
       "240": "2026-12-06T18:00:00+00:00",
       "360": "2026-12-06T18:00:00+00:00"
     },
     "aigfs": {
-      "24": "2026-12-06T18:00:00+00:00",
-      "48": "2026-12-06T18:00:00+00:00",
-      "72": "2026-12-06T18:00:00+00:00",
-      "120": "2026-12-06T18:00:00+00:00",
-      "168": "2026-12-06T18:00:00+00:00",
-      "240": "2026-12-06T18:00:00+00:00",
-      "360": "2026-12-06T18:00:00+00:00"
+      "24": "2026-12-07T00:00:00+00:00",
+      "48": "2026-12-07T00:00:00+00:00",
+      "72": "2026-12-07T00:00:00+00:00",
+      "120": "2026-12-07T00:00:00+00:00",
+      "168": "2026-12-07T00:00:00+00:00",
+      "240": "2026-12-07T00:00:00+00:00",
+      "360": "2026-12-07T00:00:00+00:00"
     }
   },
   "source": "NOAA NCEP NOMADS",
@@ -132,36 +132,36 @@
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 14361,
-        "wet_cells_total": 40043
+        "wet_cells_with_valid_phase": 12601,
+        "wet_cells_total": 40229
       },
       "48": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 17066,
-        "wet_cells_total": 46802
+        "wet_cells_with_valid_phase": 16946,
+        "wet_cells_total": 46817
       },
       "72": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 18319,
-        "wet_cells_total": 45902
+        "wet_cells_with_valid_phase": 16649,
+        "wet_cells_total": 45707
       },
       "120": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 12341,
-        "wet_cells_total": 39742
+        "wet_cells_with_valid_phase": 12018,
+        "wet_cells_total": 39559
       },
       "168": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 14430,
-        "wet_cells_total": 43404
+        "wet_cells_with_valid_phase": 15809,
+        "wet_cells_total": 43820
       },
       "240": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
@@ -179,7 +179,12 @@
       }
     }
   },
-  "errors": {},
+  "errors": {
+    "gfs-h240-t850": "[Errno 2] No such file or directory: '/home/runner/data/gfs/20261207/subset_e535153b__gfs.t00z.pgrb2.0p25.f240'",
+    "gfs-h240-z500_msl": "[Errno 2] No such file or directory: '/home/runner/data/gfs/20261207/subset_e535795e__gfs.t00z.pgrb2.0p25.f240'",
+    "gfs-h240-wind10m": "[Errno 2] No such file or directory: '/home/runner/data/gfs/20261207/subset_e535ace5__gfs.t00z.pgrb2.0p25.f240'",
+    "gfs-h240-precip6h": "[Errno 2] No such file or directory: '/home/runner/data/gfs/20261207/subset_e535d592__gfs.t00z.pgrb2.0p25.f240'"
+  },
   "z500_style": {
     "gfs": {
       "24": "kfs-z500-v9",
