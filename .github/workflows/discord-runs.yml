@@ -110,7 +110,8 @@ jobs:
           PY
 
   aifs-once:
-    if: github.event_name == 'push' && github.event.head_commit.message == 'Discord: publication ponctuelle AIFS 2026-12-07 12Z'
+    if: >-
+      github.event_name == 'push' && github.event.head_commit.message == 'Discord: publication ponctuelle AIFS 2026-12-07 12Z'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
