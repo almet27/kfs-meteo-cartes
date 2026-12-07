@@ -5,21 +5,50 @@ on:
     paths:
       - 'scripts/generate_kfs_consensus.py'
       - 'scripts/kfs_atlas_z500.py'
+      - 'scripts/kfs_ecmwf_gate.py'
       - '.github/workflows/previsions-kfs-consensus.yml'
   workflow_run:
-    workflows: ['Cartes prévisions Europe IFS AIFS', 'Prévisions Europe GFS AIGFS']
+    workflows: ['Cartes prévisions Europe IFS AIFS']
     types: [completed]
     branches: [main]
   schedule:
-    - cron: '3-58/5 * * * *'
+    - cron: '3,8,13,18,23,28,33,38,43,48,53,58 * * * *'
 permissions:
   contents: write
 concurrency:
   group: europe-kfs-consensus
   cancel-in-progress: false
 jobs:
-  consensus:
+  ecmwf-gate:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      ready: ${{ steps.probe.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: |
+            /scripts/kfs_ecmwf_gate.py
+            /scripts/publish_discord_runs.py
+            /forecast-maps/europe/kfs-model-metadata.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Tester puis surveiller les fichiers natifs ECMWF
+        id: probe
+        run: |
+          python scripts/kfs_ecmwf_gate.py --self-test
+          python scripts/kfs_ecmwf_gate.py --github-output "$GITHUB_OUTPUT"
+  consensus:
+    needs: ecmwf-gate
+    if: needs.ecmwf-gate.outputs.ready == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 115
     steps:
@@ -59,6 +88,7 @@ jobs:
             fi
           fi
       - name: Vérifier et générer les échéances disponibles
+        if: needs.ecmwf-gate.outputs.ready == 'true'
         run: |
           # A queued run must use the latest published manifest, not its trigger snapshot.
           git pull --ff-only origin main
@@ -66,6 +96,7 @@ jobs:
           python scripts/generate_kfs_consensus.py --self-test
           python scripts/generate_kfs_consensus.py
       - name: Publier ensemble cartes, grilles et manifeste
+        if: needs.ecmwf-gate.outputs.ready == 'true'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
