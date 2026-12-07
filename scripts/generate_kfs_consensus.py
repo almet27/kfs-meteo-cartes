@@ -24,13 +24,11 @@ from generate_graphcast_forecasts import (
 from kfs_atlas_z500 import render_z500, STYLE_VERSION, NAVY, WHITE, EXTENT, atlas_field_canvas, atlas_field_finish
 from kfs_premium_palettes import KFS_T850_CMAP, KFS_T850_NORM, KFS_T850_LEVELS
 from check_france_cycles import noaa_index
+from kfs_ecmwf_gate import ifs_plan, fresh_ifs_ready, STEPS, IFS_MAX
 
 ROOT = Path("forecast-maps/europe")
 MANIFEST = ROOT / "kfs-model-metadata.json"
-STEPS = tuple(range(24, 361, 24))
 FIELDS = ("msl", "gh", "t850")
-IFS_SHORT_MAX = 90
-IFS_MAX = 360
 STALE_IFS_FACTOR = .75  # provisional, pending cycle-specific verification
 BASE_MODELS = ("ifs", "aifs-single", "gfs")
 SKILL_ROOT = Path("data/model-skill")
@@ -138,14 +136,6 @@ def ecmwf_fields(model, run, temp, steps=STEPS):
             errors.append(f"{source}: {exc!r}")
             print("ECMWF source unavailable",model,source,repr(exc)[:240],flush=True)
     raise RuntimeError(f"ECMWF {model} unavailable: " + "; ".join(errors))
-
-
-def ifs_plan(run):
-    """Map each KFS lead to the exact native IFS cycle and lead; never extrapolate."""
-    short=run.hour in (6,18)
-    return {s:(run,s) if not short or s<=IFS_SHORT_MAX else
-              (run-timedelta(hours=6),s+6)
-            for s in STEPS if not short or s<=IFS_SHORT_MAX or s+6<=IFS_MAX}
 
 
 def ifs_fields(run,temp,steps=STEPS):
@@ -612,7 +602,6 @@ def main():
     cycle=now.replace(hour=now.hour//6*6,minute=0,second=0,microsecond=0)
     old=json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
     previous=utc(old["run_utc"]) if old.get("run_utc") else datetime(1970,1,1,tzinfo=timezone.utc)
-    deferred=[]
     hints=published_source_hints()
     candidates=[r for r in (cycle,cycle-timedelta(hours=6),cycle-timedelta(hours=12)) if r>=previous]
     # Recover a missed cycle first when it is mature enough; do not spend
@@ -648,6 +637,9 @@ def main():
                 needed.append(step)
         if not needed:
             continue
+        if run > previous and not fresh_ifs_ready(run):
+            print("KFS awaiting fresh native IFS", run.isoformat(), flush=True)
+            continue
         # For a new cycle, try the first three leads before probing every
         # long-range field. If none is ready, still check the later leads.
         if run>previous and len(needed)>3:
@@ -657,10 +649,7 @@ def main():
         else:
             steps=available_steps(run,needed,hints)
         if not steps:
-            # Check every candidate for real availability before attempting an
-            # expensive speculative download of a newer, incomplete cycle.
-            if now-run>=timedelta(hours=3):
-                deferred.append((run,needed[:1]))
+            # Do not download GRIB speculatively while source availability is unconfirmed.
             continue
         # Release the first few leads promptly; later invocations fill the rest.
         if run>previous:
@@ -680,13 +669,6 @@ def main():
                 if len(batch)>1:
                     mid=max(1,len(batch)//2)
                     pending[0:0]=[batch[:mid],batch[mid:]]
-    for run,steps in deferred:
-        print("KFS direct native retrieval fallback",run,steps,flush=True)
-        try:
-            generate(run,steps,old)
-            return
-        except Exception as exc:
-            print("KFS fallback unavailable",run,repr(exc)[:240],flush=True)
     print("No newer calculable KFS step; previous maps preserved",flush=True)
 
 
