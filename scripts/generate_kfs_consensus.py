@@ -614,9 +614,14 @@ def main():
     previous=utc(old["run_utc"]) if old.get("run_utc") else datetime(1970,1,1,tzinfo=timezone.utc)
     deferred=[]
     hints=published_source_hints()
-    for run in (cycle,cycle-timedelta(hours=6),cycle-timedelta(hours=12)):
-        if run<previous:
-            break
+    candidates=[r for r in (cycle,cycle-timedelta(hours=6),cycle-timedelta(hours=12)) if r>=previous]
+    # Recover a missed cycle first when it is mature enough; do not spend
+    # the first attempt on a newer cycle whose native fields may still arrive.
+    missed=previous+timedelta(hours=6)
+    if missed in candidates and missed<cycle and now-missed>=timedelta(hours=3):
+        candidates.remove(missed)
+        candidates.insert(0,missed)
+    for run in candidates:
         runs=old.get("runs_utc",{}).get("kfs",{})
         details=old.get("details",{})
         needed=[]
@@ -627,7 +632,14 @@ def main():
                 needed.append(step)
         if not needed:
             continue
-        steps=available_steps(run,needed,hints)
+        # For a new cycle, try the first three leads before probing every
+        # long-range field. If none is ready, still check the later leads.
+        if run>previous and len(needed)>3:
+            steps=available_steps(run,needed[:3],hints)
+            if not steps:
+                steps=available_steps(run,needed[3:],hints)
+        else:
+            steps=available_steps(run,needed,hints)
         if not steps:
             # Check every candidate for real availability before attempting an
             # expensive speculative download of a newer, incomplete cycle.
