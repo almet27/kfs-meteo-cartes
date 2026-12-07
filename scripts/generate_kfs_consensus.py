@@ -621,6 +621,22 @@ def main():
     if missed in candidates and missed<cycle and now-missed>=timedelta(hours=3):
         candidates.remove(missed)
         candidates.insert(0,missed)
+    # Finish a recently started run before launching the next one whenever
+    # more verified leads are ready. If none are available, fall through to
+    # the newer candidates; never roll back the published cycle.
+    previous_runs=old.get("runs_utc",{}).get("kfs",{})
+    previous_details=old.get("details",{})
+    incomplete=any(
+        previous_runs.get(str(s),old.get("run_utc"))!=previous.isoformat()
+        or str(s) not in previous_details
+        or previous_details[str(s)].get("publication_status")=="provisional"
+        or "graphcast" in previous_details[str(s)].get("weights",{})
+        for s in STEPS
+    )
+    if incomplete and previous in candidates and now-previous<=timedelta(hours=12):
+        candidates.remove(previous)
+        candidates.insert(0,previous)
+        print("KFS priority: complete published cycle",previous,flush=True)
     for run in candidates:
         runs=old.get("runs_utc",{}).get("kfs",{})
         details=old.get("details",{})
