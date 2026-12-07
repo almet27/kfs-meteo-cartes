@@ -1,6 +1,9 @@
 name: Discord – runs natifs 24 h
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/discord-runs.yml']
   workflow_run:
     workflows: ['Modèle KFS 15 jours']
     types: [completed]
@@ -18,7 +21,7 @@ concurrency:
 
 jobs:
   publish:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'push' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -104,4 +107,51 @@ jobs:
                           break
                       except Exception: continue
                   if not post_pair("kfs",run,s,paths,comparison): break
+          PY
+
+  aifs-once:
+    if: github.event_name == 'push' && github.event.head_commit.message == 'Discord: publication ponctuelle AIFS 2026-12-07 12Z'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Protéger la capacité Live
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          remaining="$(gh api rate_limit --jq '.resources.core.remaining' || echo 0)"
+          [[ "$remaining" =~ ^[0-9]+$ ]] && (( remaining >= 1200 ))
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            scripts
+            data/model-skill
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install ecmwf-opendata herbie-data cfgrib eccodes numpy scipy xarray h5netcdf h5py fsspec aiohttp matplotlib cartopy requests
+      - name: Publier seulement AIFS 12Z du 7 décembre
+        run: |
+          python -u - <<'PY'
+          import sys
+          from datetime import datetime, timezone
+          from tempfile import TemporaryDirectory
+          from pathlib import Path
+          from contextlib import ExitStack
+          sys.path.insert(0,"scripts")
+          import publish_discord_runs as p
+          run=datetime(2026,12,7,12,tzinfo=timezone.utc)
+          model="aifs"
+          sent=p.get_state(model)
+          count=0
+          with TemporaryDirectory() as d, ExitStack() as stack:
+              for step in range(24,p.horizon(model,run)+1,24):
+                  if (p.iso(run),step) in sent: continue
+                  if not p.ready(model,run,step):
+                      print("AIFS exact run unavailable at",step,flush=True)
+                      continue
+                  paths,previous=p.render_comparison(model,run,step,Path(d),stack,{})
+                  if not p.post_pair(model,run,step,paths,previous): break
+                  count+=1
+          print("AIFS 12Z newly published:",count,flush=True)
           PY
