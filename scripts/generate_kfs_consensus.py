@@ -124,8 +124,19 @@ def ecmwf_fields(model, run, temp, steps=STEPS):
     errors=[]
     # Prefer the first public mirror with the exact cycle and lead; retrieval
     # still validates every field and falls back to the remaining mirrors.
-    from publish_discord_runs import ecmwf_first_source
+    from publish_discord_runs import ecmwf_first_source, wmo_supported, wmo_ready, wmo_fields
     preferred=ecmwf_first_source(model,run,steps[0])
+    # WMO Core is a native ECMWF IFS 0.5-degree product. Use only exact
+    # verified fields and times; prefer 0.25-degree files when available.
+    if model=="ifs" and not preferred and all(wmo_supported(run,s) for s in steps):
+        try:
+            if all(wmo_ready(run,s) for s in steps):
+                result={}
+                for step in steps:
+                    result.update(wmo_fields(run,step,temp))
+                return result
+        except Exception as exc:
+            print("KFS WMO fallback unavailable",run,steps,repr(exc)[:240],flush=True)
     sources=tuple(dict.fromkeys(([preferred] if preferred else [])+["ecmwf","aws","google","azure"]))
     for source in sources:
         try:
@@ -345,6 +356,7 @@ def generate(run,steps=STEPS,old=None):
         ifs,ifs_runs=ifs_fields(run,tmp,steps)
         inputs={"ifs":ifs,"aifs-single":ecmwf_fields("aifs-single",run,tmp,steps)}
         inputs["gfs"]=gfs_fields(run,steps)
+        from publish_discord_runs import _WMO_USED
         stage=tmp/"publish"
         stage.mkdir()
         old=old or {}
@@ -378,7 +390,9 @@ def generate(run,steps=STEPS,old=None):
             blend={k:sum(w[m]*g[k] for m,g in active.items()).astype(np.float32) for k in FIELDS}
             if not all(np.isfinite(v).all() for v in blend.values()):
                 raise ValueError("Invalid consensus")
-            source=("IFS (-6h) / " if age else "IFS / " if "ifs" in active else "")+"AIFS / GFS"
+            wmo_used="ifs" in active and (ifs_runs[step],int((run+timedelta(hours=step)-ifs_runs[step]).total_seconds()/3600)) in _WMO_USED
+            ifs_label=("IFS WMO 0.5°" if wmo_used else "IFS")+(" (-6h)" if age else "")
+            source=(ifs_label+" / " if "ifs" in active else "")+"AIFS / GFS"
             names={}
             for kind,fig in (("z500_msl",render_z500(LON,LAT,blend["gh"],blend["msl"],"KFS",run,step,source)),
                              ("t850",render_temperature(blend["t850"],run,step,source))):
@@ -393,7 +407,7 @@ def generate(run,steps=STEPS,old=None):
             grids[str(step)]="forecast-maps/europe/"+name
             runs_by_step[str(step)]=run.isoformat()
             details[str(step)]={"generated_utc":generated,"publication_status":"final","valid_utc":(run+timedelta(hours=step)).isoformat(),"weights":w,"bonus_model":bonus,
-                                "normalized_spread":round(spread,3),"skill":audit,"runs_utc":{m:r.isoformat() for m,r in runs.items()},"ifs_age_hours":age if "ifs" in runs else None}
+                                "normalized_spread":round(spread,3),"skill":audit,"runs_utc":{m:r.isoformat() for m,r in runs.items()},"ifs_age_hours":age if "ifs" in runs else None,"ifs_resolution_deg":(.5 if wmo_used else .25) if "ifs" in runs else None}
             archive[str(step)]=sample({**active,"kfs":blend})
             print("KFS verified",step,w,flush=True)
         assert len(list(stage.glob("*.png")))==2*len(steps)
@@ -560,8 +574,8 @@ def native_ready(model,run,lead,hints):
                            fxx=lead,verbose=False).grib)
     # Check the exact native GRIB and index on the four public mirrors in
     # parallel. Do not depend on another model's map publishing workflow.
-    from publish_discord_runs import ecmwf_first_source
-    return ecmwf_first_source(model,run,lead) is not None
+    from kfs_ecmwf_gate import native_ecmwf_ready
+    return native_ecmwf_ready(model,run,lead)
 
 
 def available_steps(run,needed,hints,probe=native_ready):
