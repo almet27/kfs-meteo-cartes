@@ -93,33 +93,41 @@ jobs:
               test "$published" = 1
             fi
           fi
-      - name: Vérifier et générer les échéances disponibles
+      - name: Calculer et publier les échéances disponibles par lots successifs
         if: needs.ecmwf-gate.outputs.ready == 'true'
+        shell: bash
         run: |
-          # A queued run must use the latest published manifest, not its trigger snapshot.
-          git pull --ff-only origin main
-          python -m py_compile scripts/generate_kfs_consensus.py
-          python scripts/generate_kfs_consensus.py --self-test
-          python scripts/generate_kfs_consensus.py
-      - name: Publier ensemble cartes, grilles et manifeste
-        if: needs.ecmwf-gate.outputs.ready == 'true'
-        run: |
+          set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          if [ ! -f forecast-maps/europe/kfs-model-metadata.json ]; then
-            echo "Aucun cycle complet disponible"
-            exit 0
-          fi
-          git add forecast-maps/europe/kfs-h*.png forecast-maps/europe/kfs-h*-grid.npz forecast-maps/europe/kfs-model-metadata.json data/kfs-model-verification/
-          if git diff --cached --quiet; then exit 0; fi
-          git commit -m 'Publier modèle KFS vérifié'
-          for attempt in 1 2 3 4 5 6; do
-            if ! git pull --rebase origin main; then
-              git rebase --abort || true
-              echo 'Publication concurrente : conserver les cartes déjà publiées et recalculer depuis main.'
-              exit 1
+          git pull --ff-only origin main
+          python -m py_compile scripts/generate_kfs_consensus.py scripts/kfs_ecmwf_gate.py
+          python scripts/generate_kfs_consensus.py --self-test
+          # Each batch is independently committed and visible immediately.
+          # Stop on no progress; the scheduled gate retries when data arrives.
+          for batch in 1 2 3 4; do
+            git pull --ff-only origin main
+            echo "KFS publication progressive : lot $batch"
+            python scripts/generate_kfs_consensus.py
+            if [ ! -f forecast-maps/europe/kfs-model-metadata.json ]; then
+              echo "Aucun cycle disponible"
+              break
             fi
-            if git push origin HEAD:main; then exit 0; fi
-            sleep 5
+            git add forecast-maps/europe/kfs-h*.png forecast-maps/europe/kfs-h*-grid.npz forecast-maps/europe/kfs-model-metadata.json data/kfs-model-verification/
+            if git diff --cached --quiet; then
+              echo "Aucune nouvelle échéance vérifiée"
+              break
+            fi
+            git commit -m 'Publier modèle KFS vérifié'
+            published=0
+            for attempt in 1 2 3 4 5 6; do
+              if ! git pull --rebase origin main; then
+                git rebase --abort || true
+                echo 'Publication concurrente : conserver les cartes déjà publiées et recalculer depuis main.'
+                exit 1
+              fi
+              if git push origin HEAD:main; then published=1; break; fi
+              sleep 5
+            done
+            test "$published" = 1
           done
-          exit 1
