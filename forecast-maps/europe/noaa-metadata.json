@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-08T17:02:55.309491+00:00",
+  "generated_utc": "2026-12-08T20:47:55.376140+00:00",
   "run_utc": "2026-12-08T12:00:00+00:00",
   "runs_utc": {
     "gfs": {
@@ -9,12 +9,12 @@
       "120": "2026-12-08T12:00:00+00:00",
       "168": "2026-12-08T12:00:00+00:00",
       "240": "2026-12-08T12:00:00+00:00",
-      "360": "2026-12-08T06:00:00+00:00"
+      "360": "2026-12-08T12:00:00+00:00"
     },
     "aigfs": {
       "24": "2026-12-08T12:00:00+00:00",
       "48": "2026-12-08T12:00:00+00:00",
-      "72": "2026-12-08T00:00:00+00:00",
+      "72": "2026-12-08T12:00:00+00:00",
       "120": "2026-12-08T12:00:00+00:00",
       "168": "2026-12-08T12:00:00+00:00",
       "240": "2026-12-08T12:00:00+00:00",
@@ -174,14 +174,12 @@
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 16926,
-        "wet_cells_total": 45650
+        "wet_cells_with_valid_phase": 11712,
+        "wet_cells_total": 44977
       }
     }
   },
-  "errors": {
-    "aigfs-h072-t850": "[Errno 2] No such file or directory: '/home/runner/data/aigfs/20261208/subset_09f19aeb__aigfs.t12z.pres.f072.grib2'"
-  },
+  "errors": {},
   "z500_style": {
     "gfs": {
       "24": "kfs-z500-v9",
