@@ -1,6 +1,11 @@
 name: Modèle KFS 15 jours
 on:
   workflow_dispatch:
+    inputs:
+      redraw_only:
+        description: 'Redessiner les cartes existantes (sans nouveau calcul)'
+        type: boolean
+        default: false
   push:
     paths:
       - 'scripts/generate_kfs_consensus.py'
@@ -20,7 +25,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   ecmwf-gate:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && !(github.event_name == 'workflow_dispatch' && inputs.redraw_only)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -48,7 +53,7 @@ jobs:
           python scripts/kfs_ecmwf_gate.py --github-output "$GITHUB_OUTPUT"
   consensus:
     needs: ecmwf-gate
-    if: needs.ecmwf-gate.outputs.ready == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: always() && (needs.ecmwf-gate.outputs.ready == 'true' || (github.event_name == 'workflow_dispatch' && inputs.redraw_only) || (github.event_name == 'push' && contains(github.event.head_commit.modified, 'scripts/kfs_atlas_z500.py')))
     runs-on: ubuntu-latest
     timeout-minutes: 115
     steps:
@@ -63,8 +68,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libeccodes-dev
-          python -m pip install ecmwf-opendata herbie-data cfgrib eccodes numpy scipy xarray h5netcdf h5py fsspec aiohttp matplotlib cartopy
+          python -m pip install --disable-pip-version-check ecmwf-opendata herbie-data cfgrib eccodes numpy scipy xarray h5netcdf h5py fsspec aiohttp matplotlib cartopy
       - name: Régénérer et publier les cartes existantes sans recalcul
+        if: needs.ecmwf-gate.outputs.ready != 'true' && ((github.event_name == 'workflow_dispatch' && inputs.redraw_only) || (github.event_name == 'push' && contains(github.event.head_commit.modified, 'scripts/kfs_atlas_z500.py')))
         run: |
           git pull --ff-only origin main
           python -m py_compile scripts/generate_kfs_consensus.py scripts/kfs_atlas_z500.py
