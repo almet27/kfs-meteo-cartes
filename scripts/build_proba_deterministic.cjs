@@ -35,7 +35,9 @@ async function request(model,coords,days,fields){
  if(!r.ok)throw Error('HTTP '+r.status);
  const a=await r.json(),rows=Array.isArray(a)?a:[a];
  if(rows.length!==coords.length)throw Error('point count mismatch');
- return rows;
+ // Reject distant snapped grid points (particularly outside ICON-D2 coverage).
+ const maxDistance=['meteofrance_arome_france','icon_d2'].includes(model)?0.25:0.6;
+ return rows.map((v,i)=>Number.isFinite(v?.latitude)&&Number.isFinite(v?.longitude)&&Math.hypot(v.latitude-coords[i][0],(v.longitude-coords[i][1])*Math.cos(coords[i][0]*Math.PI/180))<=maxDistance?v:{});
 }
 async function main(){
  const zones=JSON.parse(fs.readFileSync(path.join(root,'proba/points-ecmwf.json'),'utf8')).zones;
