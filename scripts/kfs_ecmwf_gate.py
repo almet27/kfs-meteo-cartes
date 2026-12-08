@@ -7,7 +7,7 @@ from functools import lru_cache
 import argparse
 import json
 
-from publish_discord_runs import ecmwf_first_source
+from publish_discord_runs import ecmwf_first_source, wmo_supported, wmo_ready
 
 ROOT = Path("forecast-maps/europe")
 MANIFEST = ROOT / "kfs-model-metadata.json"
@@ -29,7 +29,11 @@ def ifs_plan(run):
 
 
 def native_ecmwf_ready(model, run, lead):
-    return ecmwf_first_source(model, run, lead) is not None
+    if ecmwf_first_source(model, run, lead) is not None:
+        return True
+    if model == "ifs" and wmo_supported(run, lead):
+        return wmo_ready(run, lead)
+    return False
 
 
 def fresh_ifs_ready(run, probe=native_ecmwf_ready):
@@ -120,6 +124,11 @@ def self_test():
     old["details"].pop("360")
     assert detect(run + timedelta(hours=7), old, lambda *args: False)
     assert not detect(run + timedelta(hours=13), old, lambda *args: False)
+    from unittest.mock import patch
+    with patch(__name__+".ecmwf_first_source", return_value=None), patch(__name__+".wmo_ready", return_value=True):
+        assert native_ecmwf_ready("ifs", run, 24)
+        assert not native_ecmwf_ready("aifs-single", run, 24)
+        assert not native_ecmwf_ready("ifs", run, 360)
     print("KFS ECMWF gate tests passed", flush=True)
 
 
