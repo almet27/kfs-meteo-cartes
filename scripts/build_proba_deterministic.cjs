@@ -4,9 +4,9 @@ const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),file=path.join(root,'proba/deterministic-guidance.json');
 const {kfsProbaStormTier,kfsProbaDay,kfsProbaPeriodComplete}=new Function(fs.readFileSync(path.join(root,'cloudflare/kfs-proba-module.js'),'utf8')+';return {kfsProbaStormTier,kfsProbaDay,kfsProbaPeriodComplete};')();
 const models=[
- ['AROME','meteofrance_arome_france',2,3],['ICON-D2','icon_d2',2,3],
- ['ICON-EU','icon_eu',6,6],['IFS','ecmwf_ifs025',6,12],
- ['AIFS','ecmwf_aifs025_single',6,6],['GFS','ncep_gfs_global',6,6]
+ ['AROME','meteofrance_arome_france',2,6],['ICON-D2','icon_d2',2,6],
+ ['ICON-EU','icon_eu',6,12],['IFS','ecmwf_ifs025',6,12],
+ ['AIFS','ecmwf_aifs025_single',6,12],['GFS','ncep_gfs_global',6,12]
 ];
 const groups=[['rain','snowfall','temperature_2m','wind_gusts_10m','weather_code'],['snow_depth'],['cape','precipitation','wind_gusts_10m','weather_code']];
 const finite=Number.isFinite,round=n=>Math.round(n*1000)/1000;
@@ -50,6 +50,9 @@ async function main(){
   const rows=coords.map(()=>({}));
   for(let offset=0;offset<coords.length&&!quota;offset+=50){
    const batch=coords.slice(offset,offset+50);
+   const all=[...new Set(groups.flat())];
+   try{const a=await request(id,batch,days,all);a.forEach((v,i)=>Object.assign(rows[offset+i],v.hourly||{}));continue;}
+   catch(e){if(e.quota){quota=true;break;}console.warn(name,'combined request',String(e));}
    for(const fields of groups){
     try{const a=await request(id,batch,days,fields);a.forEach((v,i)=>Object.assign(rows[offset+i],v.hourly||{}));}
     catch(e){console.warn(name,fields.join(','),String(e));if(e.quota){quota=true;break;}}
