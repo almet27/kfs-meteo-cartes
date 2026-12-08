@@ -7,7 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryFile
 from urllib.request import Request, urlopen
 from urllib.parse import quote
-import bz2, json, re, sys
+import bz2, json, re, sys, shutil, time
+from urllib.error import HTTPError
 import numpy as np
 from PIL import Image
 from kfs_precip_archive import PrecipArchive
@@ -48,9 +49,19 @@ def icon_url(run,h,field):
     return f"{DWD_BASE}{field}/r/{cycle}/s/PT{h:03d}H00M.grib2"
 
 def available(url):
-    try:
-        with urlopen(Request(url,headers=UA,method="HEAD"),timeout=12) as r:return r.status==200
-    except Exception:return False
+    # Match the working SP2 reflectivity probe; log actual HTTP failures.
+    headers={} if url.startswith(AROME_BASE) else UA
+    for attempt in range(2):
+        try:
+            with urlopen(Request(url,headers=headers,method="HEAD"),timeout=12) as r:
+                return r.status==200
+        except HTTPError as e:
+            print("HEAD",e.code,url,flush=True)
+            if e.code in (403,404):return False
+        except (OSError,TimeoutError) as e:
+            print("HEAD failed",type(e).__name__,url,flush=True)
+        if attempt==0:time.sleep(.5)
+    return False
 
 def payload(url):
     with urlopen(Request(url,headers=UA),timeout=90) as r:b=r.read(100_000_001)
@@ -181,12 +192,76 @@ def render(model,run,h,previous,current,out,mapping,archive=None):
     im.save(out/name,transparency=0,optimize=True)
     return {"hour":h,"valid_utc":(run+timedelta(hours=h)).isoformat(),"file":name}
 
+def arome_candidates(base,anchor):
+    # Probe the actual files, all eight daily cycles, and the contiguous
+    # available horizon. Never require H+0: no accumulation before H+1.
+    candidates=[]
+    for i in range(0,9):
+        run=anchor-timedelta(hours=3*i)
+        start=max(1,int((base-run).total_seconds()/3600))
+        first=max(1,start-1)
+        if start>48 or not available(arome_url(run,first)):continue
+        # Prefer a complete horizon but allow a shorter real sequence.
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            checks=list(pool.map(lambda h:available(arome_url(run,h)),range(first+1,49)))
+        end=first
+        for ok in checks:
+            if not ok:break
+            end+=1
+        if end>=start:
+            candidates.append((run,start,end))
+            print("AROME candidate",run,start,end,flush=True)
+        if end==48 and end-start>=24:break
+    # Prefer >=24 future hours; use a shorter horizon only as fallback.
+    return sorted(candidates,key=lambda c:(c[2]-c[1]>=24,c[0],c[2]),reverse=True)
+
+def generate_cycle(model,run,start,end,out,now):
+    grid=icon_grid(run) if model=="icon" else None
+    prev=fetch(model,run,start-1,grid) if start>1 or model=="icon" else {}
+    curr=fetch(model,run,start,grid)
+    x,y=next(iter(curr.values()))[1:3]
+    mapping=(x,y,raster_index(x,y,.01 if model=="arome" else .02))
+    frames=[];archive=PrecipArchive('icon-d2' if model=='icon' else model,run)
+    for h in range(start,end+1):
+        if h!=start:curr=fetch(model,run,h,grid)
+        frames.append(render(model,run,h,prev,curr,out,mapping,archive));prev=curr
+        print(model,run,h,flush=True)
+    doc={"schema":1,"render_version":2,"unit":"mm","interval_hours":1,"model":model,"source":"Météo-France ARÔME HD SP2" if model=="arome" else "DWD ICON-D2",
+         "run_utc":run.isoformat(),"generated_utc":now.isoformat(),"resolution_degrees":.01 if model=="arome" else .02,"bounds":BOUNDS,
+         "levels":LEVELS,"colors":COLORS,"frames":frames}
+    doc["numeric_archive"]=archive.save(out)
+    (out/"manifest.json").write_text(json.dumps(doc,indent=2))
+
 def main(model):
     out=Path(model+"-phase");out.mkdir(exist_ok=True)
     now=datetime.now(timezone.utc);base=now.replace(minute=0,second=0,microsecond=0)
     anchor=base.replace(hour=base.hour//3*3)
     old=Path("previous-"+model+"-phase.json")
     previous=json.loads(old.read_text()) if old.exists() else {}
+    if model=="arome":
+        candidates=arome_candidates(base,anchor)
+        if not candidates:raise RuntimeError("No usable recent AROME SP2 cycle; existing release retained")
+        from tempfile import TemporaryDirectory
+        for run,start,end in candidates:
+            old_frames=previous.get("frames") or []
+            old_end=max((datetime.fromisoformat(f["valid_utc"]) for f in old_frames),default=base)
+            old_start=min((datetime.fromisoformat(f["valid_utc"]) for f in old_frames),default=base)
+            if (previous.get("render_version")==2 and previous.get("run_utc")==run.isoformat()
+                and previous.get("numeric_archive") and old_frames
+                and old_start<=run+timedelta(hours=start) and old_end>=run+timedelta(hours=end)):
+                print("Already published");return
+            # Do not replace a still-usable longer forecast with a short partial one.
+            if end-start<24 and old_start<=base and old_end>=base+timedelta(hours=24):
+                print("Retaining previous longer forecast",flush=True);return
+            try:
+                with TemporaryDirectory() as tmp:
+                    staged=Path(tmp)
+                    generate_cycle(model,run,start,end,staged,now)
+                    for f in staged.iterdir():shutil.move(str(f),out/f.name)
+                return
+            except (OSError,ValueError,RuntimeError) as e:
+                print("AROME cycle rejected",run,start,end,repr(e),flush=True)
+        raise RuntimeError("No validated AROME phase cycle; existing release retained")
     candidates=[]
     for run in (anchor-timedelta(hours=3*i) for i in range(1,6)):
         start=max(1,int((base-run).total_seconds()/3600))
