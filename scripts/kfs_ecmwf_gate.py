@@ -81,6 +81,13 @@ def has_ready_step(run, old, probe=native_ecmwf_ready):
 def detect(now, old, probe=native_ecmwf_ready):
     cycle = now.replace(hour=now.hour // 6 * 6, minute=0, second=0, microsecond=0)
     previous = utc(old["run_utc"]) if old.get("run_utc") else None
+    # A partially published cycle has already passed the fresh IFS gate.
+    # Delegate recovery to the calculator, which checks all source hints and
+    # validates exact native GRIB fields before publishing. Do not let a
+    # newer-cycle network probe or transient HEAD failure block recovery.
+    if previous is not None and timedelta(0) <= now - previous <= timedelta(hours=12) and pending_steps(old, previous):
+        print("KFS_ECMWF_GATE_RESUME", previous.isoformat(), flush=True)
+        return True
     cached = lru_cache(maxsize=256)(probe)
     for lag in (0, 6, 12):
         run = cycle - timedelta(hours=lag)
@@ -108,6 +115,11 @@ def self_test():
     old["runs_utc"]["kfs"]["360"] = run.isoformat()
     old["details"]["360"] = {"publication_status": "final"}
     assert not has_ready_step(run, old, lambda *args: True)
+    # A partially published cycle must be retried even when HEAD probes fail.
+    old["runs_utc"]["kfs"].pop("360")
+    old["details"].pop("360")
+    assert detect(run + timedelta(hours=7), old, lambda *args: False)
+    assert not detect(run + timedelta(hours=13), old, lambda *args: False)
     print("KFS ECMWF gate tests passed", flush=True)
 
 
