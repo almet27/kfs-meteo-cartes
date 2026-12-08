@@ -12,6 +12,7 @@ from eccodes import codes_grib_new_from_file, codes_get, codes_get_array, codes_
 
 BASE = "https://meteofrance-pnt.s3.rbx.io.cloud.ovh.net/pnt/"
 OUT = Path("arome-reflectivity")
+LIVE_HORIZON = 48
 BOUNDS = (-6., 10., 41., 52.)
 LEVELS = [-5,0,5,10,15,20,25,30,35,40,45,50,55,60,65]
 COLORS = ["#415477","#526e9c","#263f80","#2869b1","#42a9e0","#3cbd9b","#28a34d","#a6d739","#f2df32","#ffae22","#f57b20","#e73b38","#b9184b","#be38ba","#f0c8ff"]
@@ -65,16 +66,16 @@ def image_for(run,h,tmp):
 def main():
     OUT.mkdir(exist_ok=True)
     now=datetime.now(timezone.utc);anchor=now.replace(hour=now.hour//3*3,minute=0,second=0,microsecond=0)
-    run=next((r for r in (anchor-timedelta(hours=i*3) for i in range(1,7)) if exists(r,48) and exists(r,1)),None)
+    run=next((r for r in (anchor-timedelta(hours=i*3) for i in range(1,7)) if exists(r,LIVE_HORIZON) and exists(r,1)),None)
     if run is None:raise RuntimeError("No coherent recent HD cycle")
     old=Path("previous-reflectivity.json")
     if old.exists():
         try:
             prev=json.loads(old.read_text())
-            if prev.get("render_version")==2 and prev["run_utc"]==run.isoformat() and len(prev["frames"])>=48:
+            if prev.get("render_version")==2 and prev["run_utc"]==run.isoformat() and [f.get("hour") for f in prev["frames"]]==list(range(1,LIVE_HORIZON+1)):
                 print("Already published");return
         except (ValueError,KeyError):pass
-    horizon=51 if exists(run,51) else 48
+    horizon=LIVE_HORIZON
     with TemporaryDirectory() as tmp,ThreadPoolExecutor(max_workers=3) as pool:
         frames=list(pool.map(lambda h:image_for(run,h,tmp),range(1,horizon+1)))
     doc={"schema":1,"render_version":2,"run_utc":run.isoformat(),"generated_utc":now.isoformat(),"resolution_degrees":.01,"source":"Météo-France ARÔME HD SP2","unit":"dBZ","bounds":BOUNDS,"levels":LEVELS,"colors":COLORS,"frames":frames}
