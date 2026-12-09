@@ -4,6 +4,7 @@ on:
     branches: [experimental/orages-expert]
     paths:
       - scripts/kfs_convective_france.py
+      - scripts/kfs_convective_synthesis.py
       - .github/workflows/orages-expert-france.yml
   workflow_dispatch:
 permissions:
@@ -20,12 +21,14 @@ jobs:
             scripts/kfs_convective_expert.py
             scripts/kfs_convective_ifs_pilot.py
             scripts/kfs_convective_france.py
+            scripts/kfs_convective_synthesis.py
           sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: pip install ecmwf-opendata eccodes numpy matplotlib cartopy
       - run: python scripts/kfs_convective_france.py
+      - run: python scripts/kfs_convective_synthesis.py
       - uses: actions/upload-artifact@v4
         with:
           name: orages-expert-france
