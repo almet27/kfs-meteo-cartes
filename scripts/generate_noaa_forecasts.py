@@ -357,6 +357,18 @@ shutil.rmtree(STAGING,ignore_errors=True)
 if not UPDATED:
     print("NOAA Europe: aucun nouveau pas complet ; conservation des anciennes cartes.")
     raise SystemExit(0)
+# Derive the summary reference from the actual published GFS diagnostics.
+# Individual run_utc values remain authoritative for mixed-cycle horizons.
+gfs_diag_runs=[
+    when(entry.get("run_utc"))
+    for entry in diagnostics["models"]["gfs"].values()
+    if isinstance(entry,dict) and entry.get("run_utc")
+]
+gfs_diag_runs=[run for run in gfs_diag_runs if run.year>1970]
+if gfs_diag_runs:
+    diagnostics["source_run_utc"]=max(gfs_diag_runs).isoformat()
+else:
+    diagnostics.pop("source_run_utc",None)
 (OUT/"noaa-diagnostics.json").write_text(
     json.dumps(diagnostics,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 print("GFS numerical diagnostics",json.dumps({"steps":list(diagnostics["models"]["gfs"]),
