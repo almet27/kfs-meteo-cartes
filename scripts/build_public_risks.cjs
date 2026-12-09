@@ -80,8 +80,16 @@ function kfsAlertIntensity(type,value,elevation){
  if(type==='gel'?amount<=thresholds[i]:type==='pluie'&&i===3?amount>thresholds[i]:amount>=thresholds[i])level=i+1;
  }return level;
 }
+// Preserve local sampled evidence separately from the departmental aggregate.
+function kfsAlertRecordPoint(row,v){
+ if(!Number.isFinite(v.lat)||!Number.isFinite(v.lon)||!Number.isInteger(v.level)||v.level<0||v.level>4)return;
+ const k=v.lat.toFixed(4)+','+v.lon.toFixed(4)+','+v.type;
+ const points=row.points??(row.points=new Map()),old=points.get(k);
+ if(!old||v.level>old.level||(v.level===old.level&&v.deterministic&&!old.deterministic))points.set(k,v);
+}
 function kfsAlertRecordWind(row,amount,lat,lon,elevation){
  if(![amount,lat,lon].every(Number.isFinite)||!kfsAlertPlainElevation(elevation))return;
+ kfsAlertRecordPoint(row,{type:'vent',amount,lat,lon,elevation,level:kfsAlertIntensity('vent',amount,elevation)});
  const points=row.windEvidence??(row.windEvidence=[]);
  const p=points.find(p=>Math.abs(p.lat-lat)<0.001&&Math.abs(p.lon-lon)<0.001);
  if(p){if(amount>p.amount)p.amount=amount;}else points.push({lat,lon,amount});
@@ -145,6 +153,7 @@ async function kfsAlertFreezingHourly(rows,date,day,used,includeWind=false){
    if(includeWind&&name==='ARÔME'){const gi=d.fields?.indexOf('wind_gusts_10m')??-1;const gusts=gi<0?[]:ids.map(i=>r[i]?.[gi]).filter(v=>Number.isFinite(v)&&v>=0&&v<=300);if(gusts.length){const amount=Math.max(...gusts),row=target.row,level=kfsAlertIntensity('vent',amount,elevation),old=row.values.vent;kfsAlertRecordWind(row,amount,lat,lon,elevation);if(level!==null&&(!old?level>=2:level>old.level||(level===old.level&&amount>old.amount))){row.values.vent={type:'vent',level,amount,models:[name],lat,lon,elevation,deterministic:true,partial:true};used.add(name);}}}
    const hits=ids.filter(i=>[56,57,66,67].includes(r[i]?.[ci]));if(!hits.length)continue;let duration=0,streak=0,prev=-1,mm=0;for(const i of hits){streak=prev>=0&&Date.parse(d.times[i])-Date.parse(d.times[prev])===3600000?streak+1:1;duration=Math.max(duration,streak);prev=i;const p=pi>=0?r[i]?.[pi]:null;if(Number.isFinite(p)&&p>=0)mm+=p;}const level=kfsIceLevel(mm,duration);
    const row=target.row,old=row.values.verglas;
+   kfsAlertRecordPoint(row,{type:'verglas',level,amount:mm,duration,elevation,models:[name],lat,lon,deterministic:true,partial:ids.length<24});
    if(!old||old.level<level||(old.level===level&&old.deterministic&&mm>old.amount)){row.values.verglas={type:'verglas',level,amount:mm,duration,elevation,models:[name],lat,lon,deterministic:true,partial:ids.length<24};used.add(name);}
   }
  }
@@ -177,12 +186,14 @@ let geo=prepared?.geo,data=prepared?.ensemble||{};
  if(types.includes('verglas')){
  const values=models.flatMap(m=>{const a=m.p.zones?.[z]?.verglas?.['1'],v=a?.[i];return Array.isArray(a)&&a.length===pts.length&&kfsProbaValidMemberResult(v)&&v.includes_rime===true&&v.members>=5&&kfsAlertPlainElevation(Number.isFinite(v.elevation)?v.elevation:m.p.zones?.[z]?.neige_chutes?.['5']?.[i]?.elevation)?[{m,v}]:[]});
  if(values.length){const probability=values.reduce((a,x)=>a+x.v.pct,0)/values.length,amount=values.reduce((a,x)=>a+x.v.amount,0)/values.length,level=probability<10?0:1,old=row.values.verglas;
+ kfsAlertRecordPoint(row,{type:'verglas',level,amount,probability,models:values.map(x=>x.m.name),lat,lon});
  if(!old||probability>old.probability)row.values.verglas={type:'verglas',level,amount,probability,models:values.map(x=>x.m.name),lat,lon};
  for(const x of values){used.add(x.m.name);times.add(x.m.m.generated_at_utc);}
  }
  }
  for(const type of types.filter(t=>KFS_ALERT_RULES[t]||t==='chaleur'||t==='neige_montagne')){const key=type==='chaleur'?'gel':type==='neige_montagne'?'neige_chutes':type,base=type==='chaleur'?0:KFS_ALERT_RULES[key][0],snow=type==='neige_chutes'||type==='neige_montagne';const v=models.flatMap(m=>{const all=m.p.zones?.[z]?.[key]?.[String(base)],x=all?.[i],amount=type==='chaleur'?x?.tmax:x?.amount;const elevation=Number.isFinite(x?.elevation)?x.elevation:m.p.zones?.[z]?.neige_chutes?.['5']?.[i]?.elevation;return Array.isArray(all)&&all.length===pts.length&&kfsProbaValidMemberResult(x)&&Number.isFinite(amount)&&(!snow||Number.isFinite(elevation)&&(type==='neige_chutes'?elevation<=KFS_ALERT_PLAIN_MAX_ELEVATION:elevation>KFS_ALERT_PLAIN_MAX_ELEVATION))&&(!kfsAlertPlainOnly(type)||kfsAlertPlainElevation(elevation))?[{m,amount,elevation}]:[];});
  if(!v.length)continue;const amount=v.reduce((a,x)=>a+x.amount,0)/v.length,elevation=snow||kfsAlertPlainOnly(type)?Math.max(...v.map(x=>x.elevation)):null,level=kfsAlertIntensity(type,amount,elevation);if(level===null)continue;for(const x of v){used.add(x.m.name);times.add(x.m.m.generated_at_utc);}
+ kfsAlertRecordPoint(row,{level,amount,models:v.map(x=>x.m.name),lat,lon,type,elevation});
  if(type==='vent')kfsAlertRecordWind(row,amount,lat,lon,elevation);
  if(!row.values[type]||level>row.values[type].level||(type==='vent'&&level===row.values[type].level&&amount>row.values[type].amount))row.values[type]={level,amount,models:v.map(x=>x.m.name),lat,lon,type,elevation};}
  }}
@@ -201,7 +212,8 @@ function renderRisk(d,day,date){
  for(const row of d.rows){
   const path=kfsProbaRings(row.f).map(r=>r.map((p,i)=>(i?"L":"M")+X(p[0]).toFixed(1)+" "+Y(p[1]).toFixed(1)).join(" ")+"Z").join(" ");
   const v=row.best,title=row.name+" · "+(v?KFS_ALERT_LEVEL_NAMES[v.level]+" · "+v.type:"Données indisponibles");
-  svg+='<path d="'+path+'" fill="rgb('+kfsAlertColor(v?.level).join(",") +')"><title>'+esc(title)+'</title></path>';
+  const points=[...(row.points?.values()||[])].map(p=>[Number(X(p.lon).toFixed(1)),Number(Y(p.lat).toFixed(1)),p.level,p.type,Number.isFinite(p.amount)?Number(p.amount.toFixed(2)):null,Number.isFinite(p.elevation)?Math.round(p.elevation):null,p.duration??null,p.probability??null,!!p.deterministic]);
+  svg+='<path d="'+path+'" data-kfs-dept="'+esc(row.code)+'" data-kfs-points="'+esc(JSON.stringify(points))+'" fill="rgb('+kfsAlertColor(v?.level).join(",") +')"><title>'+esc(title)+'</title></path>';
  }
  svg+='</g><g data-kfs-layer="risk-icons" pointer-events="none" text-anchor="middle" dominant-baseline="middle" font-family="system-ui,sans-serif" font-size="28">';
  const secondary=[];
