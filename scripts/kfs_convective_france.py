@@ -36,6 +36,10 @@ MAPS={
  "srh_10m_3km_approx_m2s2":("Hélicité relative 10 m – 3 km (approchée)","m²/s²",[-300,-200,-100,-50,0,50,100,150,200,300,450],"RdBu_r"),
  "hail_growth_layer_depth_m":("Épaisseur couche −10 à −30 °C","m",[0,500,1000,1500,2000,2500,3000,3500,4500],"viridis"),
  "temperature_500_c":("Température à 500 hPa","°C",[-45,-40,-35,-30,-25,-20,-15,-10,-5],"RdYlBu_r"),
+ "hail_environment":("Potentiel conditionnel de grêle","classe",[-0.5,0.5,1.5,2.5,3.5],"KFS_ENV"),
+ "large_hail_environment":("Environnement favorable à la grosse grêle","classe",[-0.5,0.5,1.5,2.5,3.5],"KFS_ENV"),
+ "tornado_environment":("Environnement de rotation basse couche","classe",[-0.5,0.5,1.5,2.5,3.5],"KFS_ENV"),
+ "lightning_environment":("Potentiel électrique indirect","classe",[-0.5,0.5,1.5,2.5,3.5],"KFS_ENV"),
  "mucape_shear_product":("Produit vitesse convective × cisaillement","m²/s²",[0,100,250,500,750,1000,1500,2500],"YlOrRd"),
 }
 def read_grid(path,run,step):
@@ -96,6 +100,57 @@ def environment(cape,shear):
     a[valid&(cape>=1000)&(shear>=20)]=3
     return a
 
+EXPERT_KEYS=("hail_environment","large_hail_environment","tornado_environment","lightning_environment")
+
+def expert_classes(a):
+    """Trial thresholds, not calibrated probabilities or predicted diameters.
+    Inspired by doi:10.1175/MWR-D-16-0384.1 and doi:10.5194/nhess-23-3651-2023.
+    Missing ingredients stay missing.
+    """
+    c=a["mucape_jkg"]; s=a["shear_10m_6km_ms"]
+    l=a["lapse_700_500_k_km"]; t=a["temperature_500_c"]
+    z=a["freezing_level_agl_m"]; g=a["hail_growth_layer_depth_m"]
+    lo=a["shear_10m_1km_ms"]; h=a["srh_10m_3km_approx_m2s2"]
+    lcl=a["surface_lcl_approx_agl_m"]; p=a["convective_3h_mm"]
+    def classify(inputs,conditions):
+        valid=np.logical_and.reduce([np.isfinite(x) for x in inputs])
+        out=np.full(c.shape,np.nan); out[valid]=0
+        for i,mask in enumerate(conditions,1):
+            out[valid&mask]=i
+        return out
+    hail=classify((c,l,t,z,g),[
+        (c>=100)&(l>=5.5)&(t<=-10)&(z<=4000)&(g>=500),
+        (c>=350)&(l>=6)&(t<=-15)&(z<=3500)&(g>=1000),
+        (c>=800)&(l>=6.5)&(t<=-18)&(z<=3000)&(g>=1500)])
+    large=classify((c,s,l,t,z,g),[
+        (c>=350)&(s>=12)&(l>=6)&(t<=-15)&(z<=4000)&(g>=1000),
+        (c>=800)&(s>=18)&(l>=6.5)&(t<=-18)&(z<=3500)&(g>=1500),
+        (c>=1500)&(s>=23)&(l>=7)&(t<=-20)&(z<=3500)&(g>=1800)])
+    # Approximate IFS 0-3 km SRH is not near-ground SRH.
+    tornado=classify((c,s,lo,h,lcl),[
+        (c>=100)&(s>=12)&(lo>=5)&(h>=50)&(lcl<=1500),
+        (c>=300)&(s>=18)&(lo>=8)&(h>=100)&(lcl<=1200),
+        (c>=600)&(s>=22)&(lo>=12)&(h>=150)&(lcl<=1000)])
+    electric=classify((c,t,p),[
+        (c>=50)&(t<=-10)&(p>=.1),
+        (c>=250)&(t<=-15)&(p>=.5),
+        (c>=800)&(t<=-20)&(p>=2)])
+    return dict(zip(EXPERT_KEYS,(hail,large,tornado,electric)))
+
+def selftest_expert():
+    a={k:np.array([v,0.,np.nan,v]) for k,v in {
+      "mucape_jkg":1600,"shear_10m_6km_ms":25,"lapse_700_500_k_km":7.5,
+      "temperature_500_c":-25,"freezing_level_agl_m":2500,
+      "hail_growth_layer_depth_m":2200,"shear_10m_1km_ms":14,
+      "srh_10m_3km_approx_m2s2":180,"surface_lcl_approx_agl_m":750,
+      "convective_3h_mm":3}.items()}
+    a["convective_3h_mm"][3]=0
+    for k,v in expert_classes(a).items():
+        assert v[0]==3 and v[1]==0 and np.isnan(v[2])
+        assert v[3]==(0 if k=="lightning_environment" else 3)
+    a["shear_10m_1km_ms"][0]=np.nan
+    assert np.isnan(expert_classes(a)["tornado_environment"][0])
+
 def selftest_environment():
     a=environment(np.array([0,200,600,1200,1200,np.nan]),np.array([30,12,16,22,5,22]))
     assert np.allclose(a[:5],[0,1,2,3,0]) and np.isnan(a[5])
@@ -108,15 +163,15 @@ def render(key,a,run,step,convective=None):
     ax.set_facecolor("#dce4eb")
     coverage=float(np.isfinite(a).mean())
     if coverage<.5:
-        if key in ("srh_10m_3km_approx_m2s2","hail_growth_layer_depth_m","temperature_500_c","shear_10m_1km_ms","shear_10m_3km_ms"):
+        if key in EXPERT_KEYS or key in ("srh_10m_3km_approx_m2s2","hail_growth_layer_depth_m","temperature_500_c","shear_10m_1km_ms","shear_10m_3km_ms"):
             plt.close(fig)
             return {"file":None,"coverage":round(coverage,3),"unit":unit,"status":"insufficient_coverage"}
         raise ValueError("Insufficient coverage for "+key)
-    categorical=key=="severe_environment"
+    categorical=key=="severe_environment" or key in EXPERT_KEYS
     if categorical:
         cmap=ListedColormap(["#e5e9e9","#f6db68","#ec9851","#c7474a"])
     im=ax.contourf(X,Y,np.ma.masked_invalid(a),levels=levels,cmap=cmap,extend="neither" if categorical else "both",transform=ccrs.PlateCarree())
-    if categorical and convective is not None:
+    if categorical and key!="lightning_environment" and convective is not None:
         # Distinguish favorable ingredients from a modelled convection signal.
         if np.any(np.isfinite(convective)&(convective>=.2)):
             ax.contour(X,Y,np.ma.masked_invalid(convective),levels=[.2],colors=["#365aa4"],linewidths=1.2,transform=ccrs.PlateCarree())
@@ -131,8 +186,14 @@ def render(key,a,run,step,convective=None):
     if categorical:
         cb.set_ticks([0,1,2,3],labels=["Non marqué","Faible","Favorable","Très favorable"])
     note="Si un orage se déclenche. Classes heuristiques non calibrées ; ni probabilité ni vigilance." if categorical else "Expérimental : ingrédient environnemental, ni probabilité ni vigilance."
-    if categorical:
+    if categorical and key!="lightning_environment":
         note+="\nContour bleu : pluie convective IFS ≥ 0,2 mm durant les 3 h précédentes, pas confirmation d'orage."
+    if key=="tornado_environment":
+        note+="\nCisaillement / SRH IFS approximatifs : ni détection ni prévision de tornade."
+    elif key=="large_hail_environment":
+        note+="\nAucun diamètre en cm : conditions de croissance uniquement."
+    elif key=="lightning_environment":
+        note="Proxy CAPE / température / pluie convective, non calibré ; ni LPI ni nombre d'éclairs."
     elif key in ("srh_10m_3km_approx_m2s2","shear_10m_1km_ms"):
         note+="\nProfils verticaux espacés : approximation, pas de diagnostic tornadique."
     fig.text(.5,.025,note,ha="center",fontsize=8)
@@ -143,11 +204,13 @@ def render(key,a,run,step,convective=None):
 
 def main():
     selftest_environment()
+    selftest_expert()
     OUT.mkdir(exist_ok=True)
     client=Client(source="ecmwf",model="ifs",resol="0p25")
     run=client.latest(stream="oper",type="fc",step=max(STEPS),param=["mucape"]).replace(tzinfo=timezone.utc)
     base=dict(date=run.strftime("%Y%m%d"),time=run.hour,stream="oper",type="fc")
     catalog={"schema":1,"source":"ECMWF IFS Open Data","run_utc":run.isoformat(),"resolution_deg":RES,"experimental":True,"probability":False,"environment_method":"conditional heuristic MUCAPE and 10m–6km shear; not a severity forecast","helicity_method":"approximate Bunkers-style right mover using height-weighted wind, 10m surface proxy, coarse pressure levels","hail_layer_method":"first downward temperature crossings -10 and -30 C, no hail size forecast","steps":{}}
+    catalog["expert_method"]={"status":"experimental_uncalibrated","source":"IFS 0.25 degree","classes":["Non marqué","Faible","Favorable","Très favorable"],"conditional_hail":True,"hail_diameter_cm":None,"tornado_probability":None,"lightning_flash_rate":None,"lightning_method":"MUCAPE, T500, modelled convective precipitation; not native LPI","references":["https://doi.org/10.1175/MWR-D-16-0384.1","https://doi.org/10.5194/nhess-23-3651-2023"]}
     with TemporaryDirectory() as tmp:
         def retrieve(name,step,params,**kw):
             path=str(Path(tmp)/name)
@@ -166,6 +229,7 @@ def main():
             # Negative differences beyond rounding tolerance mean invalid accumulation.
             a["convective_3h_mm"]=np.where(delta>=-0.01,np.maximum(0,delta),np.nan)
             a["severe_environment"]=environment(a["mucape_jkg"],a["shear_10m_6km_ms"])
+            a.update(expert_classes(a))
             np.savez_compressed(OUT/f"ingredients-h{step:03d}.npz",lat=LAT,lon=LON,**a)
             maps={k:render(k,v,run,step,a["convective_3h_mm"]) for k,v in a.items()}
             catalog["steps"][str(step)]={"valid_utc":(run+timedelta(hours=step)).isoformat(),"maps":maps}
