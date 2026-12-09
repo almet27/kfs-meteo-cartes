@@ -125,7 +125,7 @@ async function kfsAlertShortGusts(rows,date,day,used){
  }}
  return count>0;
 }
-async function kfsAlertFreezingHourly(rows,date,day,used){
+async function kfsAlertFreezingHourly(rows,date,day,used,includeWind=false){
  const models=day<=1?[['ARÔME','arome'],['ECMWF IFS','ifs'],['GFS','gfs']]:[['ECMWF IFS','ifs'],['GFS','gfs']];
  const settled=await Promise.allSettled(models.map(async ([name,id])=>{
   const r=await fetch('https://raw.githubusercontent.com/almet27/kfs-meteo-cartes/main/forecast-maps/france/hourly-web/'+id+'.json',{signal:AbortSignal.timeout(9000),cf:{cacheEverything:true,cacheTtl:300}});
@@ -140,9 +140,10 @@ async function kfsAlertFreezingHourly(rows,date,day,used){
  const bounds=rows.map(row=>({row,b:kfsProbaBBox([row.f])}));
  for(const result of settled){if(result.status!=='fulfilled'||!result.value)continue;const {d,ids,ci,pi,name}=result.value;
   for(let j=0;j<d.points.length;j++){const p=d.points[j],r=d.rows[j];if(!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)||!Array.isArray(r))continue;
-   const hits=ids.filter(i=>[56,57,66,67].includes(r[i]?.[ci]));if(!hits.length)continue;let duration=0,streak=0,prev=-1,mm=0;for(const i of hits){streak=prev>=0&&Date.parse(d.times[i])-Date.parse(d.times[prev])===3600000?streak+1:1;duration=Math.max(duration,streak);prev=i;const p=pi>=0?r[i]?.[pi]:null;if(Number.isFinite(p)&&p>=0)mm+=p;}const level=kfsIceLevel(mm,duration);
    const [lon,lat]=p;const elevation=Array.isArray(d.elevations)?d.elevations[j]:null;if(!kfsAlertPlainElevation(elevation))continue;
    const target=bounds.find(({row,b})=>lon>=b[0]&&lon<=b[2]&&lat>=b[1]&&lat<=b[3]&&kfsProbaInFeature(lon,lat,row.f));if(!target)continue;
+   if(includeWind&&name==='ARÔME'){const gi=d.fields?.indexOf('wind_gusts_10m')??-1;const gusts=gi<0?[]:ids.map(i=>r[i]?.[gi]).filter(v=>Number.isFinite(v)&&v>=0&&v<=300);if(gusts.length){const amount=Math.max(...gusts),row=target.row,level=kfsAlertIntensity('vent',amount,elevation),old=row.values.vent;kfsAlertRecordWind(row,amount,lat,lon,elevation);if(level!==null&&(!old?level>=2:level>old.level||(level===old.level&&amount>old.amount))){row.values.vent={type:'vent',level,amount,models:[name],lat,lon,elevation,deterministic:true,partial:true};used.add(name);}}}
+   const hits=ids.filter(i=>[56,57,66,67].includes(r[i]?.[ci]));if(!hits.length)continue;let duration=0,streak=0,prev=-1,mm=0;for(const i of hits){streak=prev>=0&&Date.parse(d.times[i])-Date.parse(d.times[prev])===3600000?streak+1:1;duration=Math.max(duration,streak);prev=i;const p=pi>=0?r[i]?.[pi]:null;if(Number.isFinite(p)&&p>=0)mm+=p;}const level=kfsIceLevel(mm,duration);
    const row=target.row,old=row.values.verglas;
    if(!old||old.level<level||(old.level===level&&old.deterministic&&mm>old.amount)){row.values.verglas={type:'verglas',level,amount:mm,duration,elevation,models:[name],lat,lon,deterministic:true,partial:ids.length<24};used.add(name);}
   }
@@ -187,7 +188,7 @@ let geo=prepared?.geo,data=prepared?.ensemble||{};
  }}
  const [local,regional]=prepared&&!prepared.manual?[[],[]]:await Promise.all([(types.length===1&&types[0]==='vent'&&day<=2?Promise.resolve([]):kfsAlertLocal(rows,date,day,types).catch(()=>[])),zone!=='FR'?kfsAlertRegionalEnsemble(rows,date,day,types).catch(()=>[]):Promise.resolve([])]);for(const m of regional)used.add(m);
  if(types.includes('vent')&&day<=2&&!rollingToday){const fresh=await kfsAlertShortGusts(rows,date,day,used).catch(()=>false);const corsica=rows.filter(r=>['2A','2B'].includes(r.code));const mainland=rows.filter(r=>!['2A','2B'].includes(r.code));if(corsica.length&&!prepared?.publicOnly)await kfsAlertWindLive(corsica,date,day,used,'94').catch(e=>console.warn('KFS_ALERT_WIND_CORSE',String(e).slice(0,200)));if(!fresh&&(!prepared||prepared.manual)&&mainland.length)await kfsAlertWindLive(mainland,date,day,used,zone).catch(e=>console.warn('KFS_ALERT_WIND_LIVE',String(e).slice(0,200)));}
- if(types.includes('verglas'))await kfsAlertFreezingHourly(rows,date,day,used).catch(()=>{});
+ if(types.includes('verglas'))await kfsAlertFreezingHourly(rows,date,day,used,rollingToday&&types.includes('vent')).catch(()=>{});
  for(const row of rows){if(!prepared||prepared.manual)for(const [t,ms] of Object.entries(row.local||{})){if(row.values[t]&&!(t==='vent'&&day<=2))continue;const ranked=day<=1?['ARÔME','ICON EU']:day===2?['ICON EU','ECMWF IFS']:['ECMWF IFS','GFS'];const model=t==='vent'&&day<=2?ranked.filter(m=>ms[m]).sort((a,b)=>ms[b].value-ms[a].value)[0]:ranked.find(m=>ms[m]);if(model){const v=ms[model];const old=row.values[t];if(!old||v.level>old.level||(t==='vent'&&v.level===old.level&&v.value>old.amount)){row.values[t]={...v,amount:v.value,models:[model],type:t,deterministic:true};used.add(model);}}}kfsAlertWindExtent(row);row.best=Object.values(row.values).sort((a,b)=>b.level-a.level||["orage","vent","neige_chutes","pluie","verglas","gel","chaleur"].indexOf(a.type)-["orage","vent","neige_chutes","pluie","verglas","gel","chaleur"].indexOf(b.type))[0]||null;}
  return {rows,features,date,used:[...used],times:[...times],local,windowStartHour:rollingToday?hour:null};
 }
