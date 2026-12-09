@@ -34,7 +34,7 @@ BASE_MODELS = ("ifs", "aifs-single", "gfs")
 SKILL_ROOT = Path("data/model-skill")
 SKILL_IDS = {"ifs":"ifs","aifs-single":"aifs","gfs":"gfs","graphcast":"graphcast"}
 SKILL_REGIMES = ("blocage_atlantique","anticyclone_scandinave","flux_zonal")
-SKILL_METHOD = "50% trois mois complets / 30% dernier mois complet / 20% convergence actuelle; MAE gradients de pression appariés; expérimental"
+SKILL_METHOD = "50% trois mois complets / 30% dernier mois complet / 20% convergence actuelle; MAE gradients de pression appariés; à J+15 (8 cas 00Z/mois), adaptation réduite de moitié vers poids de secours; expérimental"
 LON = np.arange(-67, 42.001, .25)
 LAT = np.arange(28, 87.001, .25)
 SCALES = {"msl": 12., "gh": 12., "t850": 5.}  # hPa, dam, degC
@@ -229,7 +229,7 @@ def load_skill(run, root=SKILL_ROOT):
 
 
 def paired_errors(report,step,models):
-    """All selected models must have the same complete 8 x 4 verifying hours."""
+    """Paired native support: 8 runs x 4 hours through J+14, 8 x 00Z at J+15."""
     month,base,extra=report
     i=step//24-1
     errors={m:[] for m in models}
@@ -237,7 +237,8 @@ def paired_errors(report,step,models):
         for regime in SKILL_REGIMES:
             r=base[regime]
             n=r["n"][i]
-            if n!=32:
+            expected=8 if step==360 else 32
+            if n!=expected:
                 return None
             for m in models:
                 name=SKILL_IDS[m]
@@ -286,9 +287,17 @@ def adaptive_weights(step, prior, distance, ifs_age, reports):
         combined["ifs"]*=STALE_IFS_FACTOR
     adjusted=normalize(combined)
     result={**{m:v*(1.-sum(reserved.values())) for m,v in adjusted.items()},**reserved}
+    # At the last native lead the historical archive contains 00Z only.
+    # Shrink the adaptation toward the operational prior until verified
+    # independently on a larger sample. This coefficient is experimental.
+    adaptation_share=.5 if step==360 else 1.
+    result=normalize({m:(1.-adaptation_share)*prior[m]+adaptation_share*result[m] for m in prior})
     return result,{"status":"adaptive","months":[m for m,_ in rows],"metric":"MAE des trois gradients MSLP, hPa",
                    "models":models,"fixed_weights":reserved,"monthly_mae":{m:e for m,e in rows},
-                   "rolling_component":rolling,"latest_component":latest,"convergence_component":consensus}
+                   "rolling_component":rolling,"latest_component":latest,"convergence_component":consensus,
+                   "paired_samples_per_month":8 if step==360 else 32,
+                   "verification_hours_utc":[0] if step==360 else [0,6,12,18],
+                   "adaptation_share":adaptation_share}
 
 
 def weights(step, active, ifs_age=0, intermediate=False, skill=None, audit=None):
@@ -347,6 +356,58 @@ def sample(grids):
                "geopotential_height_500hpa":round(float(g["gh"][i,j])*10,4)}
             for m,g in grids.items()}})
     return samples
+
+
+def long_range_diagnostics(run,step,samples,weights_used,archive_root):
+    """Diagnostics only: deterministic model support is not ensemble probability."""
+    from build_model_regimes import POINTS, features
+    models=tuple(weights_used)
+    sites={(row["lat"],row["lon"]):row["fields"] for row in samples}
+    votes={}
+    for model in models:
+        pressure_points={name:sites[tuple(coords)][model]["pressure_msl"] for name,coords in POINTS.items()}
+        votes[model]={name:{"gradient_hpa":round(float(gradient),3),"present":bool(event)}
+                      for name,(gradient,event) in features(pressure_points).items()}
+    support={name:{"supporting_models":[m for m in models if votes[m][name]["present"]],
+                   "total_models":len(models),
+                   "weighted_support":round(sum(weights_used[m] for m in models if votes[m][name]["present"]),4)}
+             for name in next(iter(votes.values()))}
+    valid=run+timedelta(hours=step)
+    comparisons=[]
+    # Only compare forecasts valid at exactly the same UTC time. Daily steps
+    # cannot be matched to cycles offset by 6 or 12 hours without interpolation.
+    for days in (1,2):
+        prev=run-timedelta(days=days)
+        previous_lead=step+24*days
+        if previous_lead not in STEPS:
+            continue
+        try:
+            saved=json.loads((archive_root/f"{prev:%Y%m%d%H}.json").read_text())
+            if utc(saved["run_utc"])!=prev or utc(saved["details"][str(previous_lead)]["valid_utc"])!=valid:
+                continue
+            previous={(row["lat"],row["lon"]):row["fields"] for row in saved["samples"][str(previous_lead)]}
+            if set(previous)!=set(sites):
+                continue
+            revisions={}
+            for model in (*models,"kfs"):
+                if not all(model in sites[p] and model in previous[p] for p in sites):
+                    continue
+                metrics={}
+                for field in ("pressure_msl","temperature_850hpa","geopotential_height_500hpa"):
+                    values=[abs(float(sites[p][model][field])-float(previous[p][model][field])) for p in sites]
+                    if not all(math.isfinite(v) for v in values):
+                        raise ValueError("Invalid archived sample")
+                    metrics[field]=round(sum(values)/len(values),3)
+                revisions[model]=metrics
+            if revisions:
+                comparisons.append({"previous_run_utc":prev.isoformat(),"previous_lead_hours":previous_lead,
+                                    "valid_utc":valid.isoformat(),"site_count":len(sites),"mean_absolute_revision":revisions})
+        except (OSError,ValueError,TypeError,KeyError,IndexError):
+            continue
+    return {"status":"experimental","method":"surface-pressure proxies and deterministic support, not calibrated probabilities",
+            "models":votes,"regime_support":support,"same_valid_time_revisions":comparisons,
+            "revision_status":"available" if comparisons else "no_comparable_archived_lead",
+            "revision_units":{"pressure_msl":"hPa","temperature_850hpa":"degC","geopotential_height_500hpa":"m"}}
 
 
 def generate(run,steps=STEPS,old=None):
@@ -409,6 +470,13 @@ def generate(run,steps=STEPS,old=None):
             details[str(step)]={"generated_utc":generated,"publication_status":"final","valid_utc":(run+timedelta(hours=step)).isoformat(),"weights":w,"bonus_model":bonus,
                                 "normalized_spread":round(spread,3),"skill":audit,"runs_utc":{m:r.isoformat() for m,r in runs.items()},"ifs_age_hours":age if "ifs" in runs else None,"ifs_resolution_deg":(.5 if wmo_used else .25) if "ifs" in runs else None}
             archive[str(step)]=sample({**active,"kfs":blend})
+            if step>=168:
+                # Optional diagnostics must never delay publication of a valid run.
+                try:
+                    details[str(step)]["long_range"]=long_range_diagnostics(run,step,archive[str(step)],w,aroot)
+                except Exception as exc:
+                    details[str(step)]["long_range"]={"status":"unavailable","reason":type(exc).__name__}
+                    print("KFS long-range diagnostics unavailable",step,repr(exc)[:180],flush=True)
             print("KFS verified",step,w,flush=True)
         assert len(list(stage.glob("*.png")))==2*len(steps)
         updated=sum(runs_by_step.get(str(s))==run.isoformat() for s in STEPS)
@@ -528,6 +596,34 @@ def self_test():
     w,_,_=weights(72,active,skill=reports[:2],audit=audit)
     assert audit["status"]=="fallback" and w==weights(72,active)[0]
     assert paired_errors(("bad",{k:{**r,"n":[31]*15} for k in SKILL_REGIMES},{}),72,BASE_MODELS) is None
+    # The last lead uses one genuinely available verifying hour per run.
+    terminal={**r,"n":[32]*14+[8],"n_by_model":{m:[32]*14+[8] for m in ("ifs","aifs","gfs")}}
+    terminal_reports=[(month,{k:terminal for k in SKILL_REGIMES},{}) for month in ("2026-10","2026-09","2026-08")]
+    audit={}
+    w,_,_=weights(360,active,skill=terminal_reports,audit=audit)
+    assert audit["status"]=="adaptive" and audit["paired_samples_per_month"]==8 and audit["adaptation_share"]==.5
+    assert abs(sum(w.values())-1)<1e-8 and min(w.values())>=0
+    assert paired_errors(terminal_reports[0],336,BASE_MODELS) is not None
+    bad={**terminal,"n_by_model":{**terminal["n_by_model"],"gfs":[32]*14+[7]}}
+    assert paired_errors(("bad",{k:bad for k in SKILL_REGIMES},{}),360,BASE_MODELS) is None
+    assert paired_errors(reports[0],360,BASE_MODELS) is None
+    from build_model_regimes import POINTS
+    run=datetime(2026,12,9,12,tzinfo=timezone.utc)
+    pts=[{"lat":lat,"lon":lon,"fields":{m:{"pressure_msl":1020.,"temperature_850hpa":5.,"geopotential_height_500hpa":5500.}
+           for m in (*BASE_MODELS,"kfs")}} for lat,lon in POINTS.values()]
+    with TemporaryDirectory() as td:
+        root=Path(td)
+        previous=run-timedelta(days=1)
+        lead=192
+        valid=run+timedelta(hours=168)
+        path=root/f"{previous:%Y%m%d%H}.json"
+        path.write_text(json.dumps({"run_utc":previous.isoformat(),"details":{str(lead):{"valid_utc":valid.isoformat()}},"samples":{str(lead):pts}}))
+        diagnostic=long_range_diagnostics(run,168,pts,w,root)
+        assert diagnostic["revision_status"]=="available"
+        assert diagnostic["same_valid_time_revisions"][0]["mean_absolute_revision"]["kfs"]["pressure_msl"]==0
+        assert long_range_diagnostics(run,360,pts,w,root)["revision_status"]=="no_comparable_archived_lead"
+        path.write_text(json.dumps({"run_utc":previous.isoformat(),"details":{str(lead):{"valid_utc":run.isoformat()}},"samples":{str(lead):pts}}))
+        assert long_range_diagnostics(run,168,pts,w,root)["revision_status"]=="no_comparable_archived_lead"
     # A gap at an earlier lead must not hide a ready later lead.
     run=datetime(2026,12,5,0,tzinfo=timezone.utc)
     def fake_probe(model,cycle,lead,hints):
