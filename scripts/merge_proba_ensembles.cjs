@@ -46,8 +46,27 @@ function merge(shards){
      if(!api.kfsProbaValidMemberResult(types.pluie['1'][index])||!api.kfsProbaValidMemberResult(types.gel['0'][index]))
       throw Error('Missing core forecast');
     }
+    // Optional rolling windows: publish only when every shard has them.
+    if(m.risk_j0){
+     model.risk_j0??={};
+     for(let hour=0;hour<24;hour++){
+      const input=m.risk_j0[hour],date=api.kfsProbaDay(0);
+      if(input?.start_day!==date||input.end_day!==date||input.start_hour!==hour)throw Error('Wrong rolling risk window');
+      const target=model.risk_j0[hour]??={start_day:date,end_day:date,start_hour:hour,zones:{}};
+      const zoneTarget=target.zones[zone]??={};
+      for(const [type,thresholds] of Object.entries({pluie:[40],vent:[100],gel:[0,-10],neige_chutes:[5],orage:[4],verglas:[1]})){
+       const fields=zoneTarget[type]??={};
+       for(const threshold of thresholds){
+        const arr=input.zones?.[zone]?.[type]?.[threshold],v=arr?.[index];
+        if(!Array.isArray(arr)||arr.length!==points[zone].length||(v!==null&&!api.kfsProbaValidMemberResult(v)))throw Error('Invalid rolling risk values');
+        (fields[threshold]??=new Array(points[zone].length).fill(null))[index]=v;
+       }
+      }
+     }
+    }
    }
   }
+  if(parts.some(j=>!j.models?.[id]?.risk_j0))delete model.risk_j0;
   const count=Object.values(points).reduce((n,p)=>n+p.length,0);
   if(seen.size!==count)throw Error('Incomplete shard coverage');
  }
