@@ -13,7 +13,9 @@ on:
       - 'scripts/kfs_ecmwf_gate.py'
       - '.github/workflows/previsions-kfs-consensus.yml'
   workflow_run:
-    workflows: ['Cartes prévisions Europe IFS AIFS']
+    # Independent heartbeat: the official radar is dispatched by Cloudflare.
+    # GitHub's scheduled events can be delayed; the native gate remains authoritative.
+    workflows: ['Cartes prévisions Europe IFS AIFS', 'KFS official radar HD live publication']
     types: [completed]
     branches: [main]
   schedule:
