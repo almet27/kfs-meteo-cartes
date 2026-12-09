@@ -164,11 +164,12 @@ function kfsProbaDay(day){
  const target=new Date(Date.UTC(y,m-1,d+day,12));
  return target.toISOString().slice(0,10);
 }
-function kfsProbaMemberProbability(hourly,day,type,threshold,endDay=day){
+function kfsProbaMemberProbability(hourly,day,type,threshold,endDay=day,startHour=null){
  if(!hourly?.time?.length)return null;
  const ids=[];
  for(let i=0;i<hourly.time.length;i++)if(String(hourly.time[i]).slice(0,10)>=day && String(hourly.time[i]).slice(0,10)<=endDay)ids.push(i);
  if(!ids.length || !kfsProbaPeriodComplete(hourly.time,ids,day,endDay,1))return null;
+ if(startHour!==null){if(day!==endDay||!Number.isInteger(startHour)||startHour<0||startHour>23)return null;for(let j=ids.length-1;j>=0;j--)if(Number(String(hourly.time[ids[j]]).slice(11,13))<startHour)ids.splice(j,1);if(!ids.length)return null;}
  let pass=0,valid=0,anyRain=0,amountSum=0;
  const keys=Object.keys(hourly).filter(k=>k.startsWith(KFS_PROBA_RULES[type].variable+"_")&&/member\d+/.test(k));
  for(const key of keys){
@@ -230,11 +231,12 @@ function kfsProbaStormTier(cape,rain,gust,weatherCode,cin,dewpoint){
   level=Math.max(0,level-1);
  return level;
 }
-function kfsProbaStormMembers(hourly,day,minimum,endDay=day){
+function kfsProbaStormMembers(hourly,day,minimum,endDay=day,startHour=null){
  if(!Array.isArray(hourly?.time))return null;
  const ids=[];
  for(let i=0;i<hourly.time.length;i++)if(String(hourly.time[i]).slice(0,10)>=day && String(hourly.time[i]).slice(0,10)<=endDay)ids.push(i);
  if(ids.length<3 || !kfsProbaPeriodComplete(hourly.time,ids,day,endDay))return null;
+ if(startHour!==null){if(day!==endDay||!Number.isInteger(startHour)||startHour<0||startHour>23)return null;for(let j=ids.length-1;j>=0;j--)if(Number(String(hourly.time[ids[j]]).slice(11,13))<startHour)ids.splice(j,1);if(!ids.length)return null;}
  const suffixes=new Set();
  for(const key of Object.keys(hourly))
   {const match=key.match(/^(?:cape|weather_code)_member(\d+)$/);if(match)suffixes.add(match[1]);}
