@@ -36,7 +36,7 @@ def classify(values, flags, meanings):
         elif name in {"clear", "clear_sky", "cloud_free", "clear_land", "clear_water", "clear_over_land", "clear_over_water", "cloud_free_land", "cloud_free_sea", "clear_over_sea"}:
             clear.append(value)
     if not cloudy or not clear:
-        raise ValueError("Unrecognised CLM categorical legend; no data published")
+        raise ValueError("Unrecognised CLM categorical legend: "+repr(list(zip(flags,meanings)))[:1400])
     result = np.full(np.shape(values), np.nan, dtype=np.float32)
     result[np.isin(values, clear)] = 0.
     result[np.isin(values, cloudy)] = 1.
@@ -163,5 +163,5 @@ if __name__=="__main__":
         try:
             collect()
         except Exception as exc:
-            print("CLM collection failed:",type(exc).__name__,re.sub(r"https?://[^\s]+","[URL]",str(exc))[:180],file=sys.stderr)
+            print("CLM collection failed:",type(exc).__name__,re.sub(r"https?://[^\s]+","[URL]",str(exc))[:1800],file=sys.stderr)
             raise SystemExit(1)
