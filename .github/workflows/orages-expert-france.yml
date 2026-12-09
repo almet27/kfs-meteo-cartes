@@ -1,0 +1,34 @@
+name: Orages Expert - cartes France
+on:
+  push:
+    branches: [experimental/orages-expert]
+    paths:
+      - scripts/kfs_convective_france.py
+      - .github/workflows/orages-expert-france.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  maps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            scripts/kfs_convective_expert.py
+            scripts/kfs_convective_ifs_pilot.py
+            scripts/kfs_convective_france.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install ecmwf-opendata eccodes numpy matplotlib cartopy
+      - run: python scripts/kfs_convective_france.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orages-expert-france
+          path: orages-expert-france/
+          if-no-files-found: error
+          retention-days: 3
