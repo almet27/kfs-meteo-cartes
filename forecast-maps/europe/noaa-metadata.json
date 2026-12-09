@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-09T10:56:26.784604+00:00",
+  "generated_utc": "2026-12-09T15:24:28.114917+00:00",
   "run_utc": "2026-12-09T06:00:00+00:00",
   "runs_utc": {
     "gfs": {
@@ -9,16 +9,16 @@
       "120": "2026-12-09T06:00:00+00:00",
       "168": "2026-12-09T06:00:00+00:00",
       "240": "2026-12-09T06:00:00+00:00",
-      "360": "2026-12-09T00:00:00+00:00"
+      "360": "2026-12-09T06:00:00+00:00"
     },
     "aigfs": {
-      "24": "2026-12-09T00:00:00+00:00",
-      "48": "2026-12-09T00:00:00+00:00",
-      "72": "2026-12-09T00:00:00+00:00",
-      "120": "2026-12-09T00:00:00+00:00",
-      "168": "2026-12-09T00:00:00+00:00",
-      "240": "2026-12-09T00:00:00+00:00",
-      "360": "2026-12-09T00:00:00+00:00"
+      "24": "2026-12-09T06:00:00+00:00",
+      "48": "2026-12-09T06:00:00+00:00",
+      "72": "2026-12-09T06:00:00+00:00",
+      "120": "2026-12-09T06:00:00+00:00",
+      "168": "2026-12-09T06:00:00+00:00",
+      "240": "2026-12-09T06:00:00+00:00",
+      "360": "2026-12-09T06:00:00+00:00"
     }
   },
   "source": "NOAA NCEP NOMADS",
@@ -174,33 +174,12 @@
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 16573,
-        "wet_cells_total": 49055
+        "wet_cells_with_valid_phase": 16850,
+        "wet_cells_total": 49180
       }
     }
   },
-  "errors": {
-    "aigfs-h024-t850": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.pres.f024.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
-    "aigfs-h024-z500_msl": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.sfc.f024.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
-    "aigfs-h048-t850": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.pres.f048.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
-    "aigfs-h048-z500_msl": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.sfc.f048.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
-    "aigfs-h048-wind10m": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.sfc.f048.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
-    "aigfs-h048-precip6h": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.sfc.f048.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
-    "aigfs-h120-t850": "Range request not honored: server returned HTTP 302 (Content-Length: 721). This can happen when a network proxy or VPN strips the Range header. Try downloading the full file first, then subset locally:\n  full_file = Herbie(...).download()\n  Herbie(...).download(search=...)",
-    "aigfs-h120-z500_msl": "Range request not honored: server returned HTTP 302 (Content-Length: 721). This can happen when a network proxy or VPN strips the Range header. Try downloading the full file first, then subset locally:\n  full_file = Herbie(...).download()\n  Herbie(...).download(search=...)",
-    "aigfs-h120-wind10m": "Range request not honored: server returned HTTP 302 (Content-Length: 721). This can happen when a network proxy or VPN strips the Range header. Try downloading the full file first, then subset locally:\n  full_file = Herbie(...).download()\n  Herbie(...).download(search=...)",
-    "aigfs-h120-precip6h": "Range request not honored: server returned HTTP 302 (Content-Length: 721). This can happen when a network proxy or VPN strips the Range header. Try downloading the full file first, then subset locally:\n  full_file = Herbie(...).download()\n  Herbie(...).download(search=...)",
-    "aigfs-h168-z500_msl": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.sfc.f168.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
-    "aigfs-h168-wind10m": "Range request not honored: server returned HTTP 302 (Content-Length: 721). This can happen when a network proxy or VPN strips the Range header. Try downloading the full file first, then subset locally:\n  full_file = Herbie(...).download()\n  Herbie(...).download(search=...)",
-    "aigfs-h240-t850": "Range request not honored: server returned HTTP 302 (Content-Length: 721). This can happen when a network proxy or VPN strips the Range header. Try downloading the full file first, then subset locally:\n  full_file = Herbie(...).download()\n  Herbie(...).download(search=...)",
-    "aigfs-h240-z500_msl": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.sfc.f240.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
-    "aigfs-h240-wind10m": "Range request not honored: server returned HTTP 302 (Content-Length: 721). This can happen when a network proxy or VPN strips the Range header. Try downloading the full file first, then subset locally:\n  full_file = Herbie(...).download()\n  Herbie(...).download(search=...)",
-    "aigfs-h240-precip6h": "Range request not honored: server returned HTTP 302 (Content-Length: 721). This can happen when a network proxy or VPN strips the Range header. Try downloading the full file first, then subset locally:\n  full_file = Herbie(...).download()\n  Herbie(...).download(search=...)",
-    "aigfs-h360-t850": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.pres.f360.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
-    "aigfs-h360-z500_msl": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.sfc.f360.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
-    "aigfs-h360-wind10m": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.sfc.f360.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
-    "aigfs-h360-precip6h": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.sfc.f360.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`"
-  },
+  "errors": {},
   "z500_style": {
     "gfs": {
       "24": "kfs-z500-v9",
