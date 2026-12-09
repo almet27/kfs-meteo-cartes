@@ -153,7 +153,7 @@ def selftest():
     assert abs(helicity(winds,3000,motion)-7.5*(3000-10)/200)<1e-8
     assert right_mover(winds[:-1]) is None
     assert helicity(winds,7000,motion) is None
-    assert temp_crossing([dict(z=10,t=273.15),dict(z=2010,t=253.15)],263.15)==1010
+    assert math.isclose(temp_crossing([dict(z=10,t=273.15),dict(z=2010,t=253.15)],263.15),1010,abs_tol=1e-8)
     print("KFS experimental diagnostics: synthetic checks passed")
 
 if __name__=="__main__":
