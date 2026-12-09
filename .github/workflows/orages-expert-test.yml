@@ -1,0 +1,25 @@
+name: Orages Expert - tests expérimentaux
+on:
+  push:
+    branches: [experimental/orages-expert]
+    paths:
+      - scripts/kfs_convective_expert.py
+      - .github/workflows/orages-expert-test.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            scripts/kfs_convective_expert.py
+          sparse-checkout-cone-mode: false
+      - name: Compilation et cas synthétiques
+        run: |
+          python3 -m py_compile scripts/kfs_convective_expert.py
+          python3 scripts/kfs_convective_expert.py
