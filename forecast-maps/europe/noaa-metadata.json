@@ -1,14 +1,14 @@
 {
-  "generated_utc": "2026-12-09T05:11:18.952439+00:00",
-  "run_utc": "2026-12-09T00:00:00+00:00",
+  "generated_utc": "2026-12-09T10:56:26.784604+00:00",
+  "run_utc": "2026-12-09T06:00:00+00:00",
   "runs_utc": {
     "gfs": {
-      "24": "2026-12-09T00:00:00+00:00",
-      "48": "2026-12-09T00:00:00+00:00",
-      "72": "2026-12-09T00:00:00+00:00",
-      "120": "2026-12-09T00:00:00+00:00",
-      "168": "2026-12-09T00:00:00+00:00",
-      "240": "2026-12-09T00:00:00+00:00",
+      "24": "2026-12-09T06:00:00+00:00",
+      "48": "2026-12-09T06:00:00+00:00",
+      "72": "2026-12-09T06:00:00+00:00",
+      "120": "2026-12-09T06:00:00+00:00",
+      "168": "2026-12-09T06:00:00+00:00",
+      "240": "2026-12-09T06:00:00+00:00",
       "360": "2026-12-09T00:00:00+00:00"
     },
     "aigfs": {
@@ -132,43 +132,43 @@
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 17869,
-        "wet_cells_total": 47234
+        "wet_cells_with_valid_phase": 16509,
+        "wet_cells_total": 48193
       },
       "48": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 12350,
-        "wet_cells_total": 44391
+        "wet_cells_with_valid_phase": 12901,
+        "wet_cells_total": 44458
       },
       "72": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 14465,
-        "wet_cells_total": 45116
+        "wet_cells_with_valid_phase": 14944,
+        "wet_cells_total": 46969
       },
       "120": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 14164,
-        "wet_cells_total": 42507
+        "wet_cells_with_valid_phase": 12950,
+        "wet_cells_total": 42895
       },
       "168": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 13627,
-        "wet_cells_total": 45734
+        "wet_cells_with_valid_phase": 14958,
+        "wet_cells_total": 45923
       },
       "240": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 19643,
-        "wet_cells_total": 50616
+        "wet_cells_with_valid_phase": 14672,
+        "wet_cells_total": 47636
       },
       "360": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
@@ -179,7 +179,28 @@
       }
     }
   },
-  "errors": {},
+  "errors": {
+    "aigfs-h024-t850": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.pres.f024.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
+    "aigfs-h024-z500_msl": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.sfc.f024.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
+    "aigfs-h048-t850": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.pres.f048.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
+    "aigfs-h048-z500_msl": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.sfc.f048.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
+    "aigfs-h048-wind10m": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.sfc.f048.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
+    "aigfs-h048-precip6h": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.sfc.f048.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
+    "aigfs-h120-t850": "Range request not honored: server returned HTTP 302 (Content-Length: 721). This can happen when a network proxy or VPN strips the Range header. Try downloading the full file first, then subset locally:\n  full_file = Herbie(...).download()\n  Herbie(...).download(search=...)",
+    "aigfs-h120-z500_msl": "Range request not honored: server returned HTTP 302 (Content-Length: 721). This can happen when a network proxy or VPN strips the Range header. Try downloading the full file first, then subset locally:\n  full_file = Herbie(...).download()\n  Herbie(...).download(search=...)",
+    "aigfs-h120-wind10m": "Range request not honored: server returned HTTP 302 (Content-Length: 721). This can happen when a network proxy or VPN strips the Range header. Try downloading the full file first, then subset locally:\n  full_file = Herbie(...).download()\n  Herbie(...).download(search=...)",
+    "aigfs-h120-precip6h": "Range request not honored: server returned HTTP 302 (Content-Length: 721). This can happen when a network proxy or VPN strips the Range header. Try downloading the full file first, then subset locally:\n  full_file = Herbie(...).download()\n  Herbie(...).download(search=...)",
+    "aigfs-h168-z500_msl": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.sfc.f168.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
+    "aigfs-h168-wind10m": "Range request not honored: server returned HTTP 302 (Content-Length: 721). This can happen when a network proxy or VPN strips the Range header. Try downloading the full file first, then subset locally:\n  full_file = Herbie(...).download()\n  Herbie(...).download(search=...)",
+    "aigfs-h240-t850": "Range request not honored: server returned HTTP 302 (Content-Length: 721). This can happen when a network proxy or VPN strips the Range header. Try downloading the full file first, then subset locally:\n  full_file = Herbie(...).download()\n  Herbie(...).download(search=...)",
+    "aigfs-h240-z500_msl": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.sfc.f240.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
+    "aigfs-h240-wind10m": "Range request not honored: server returned HTTP 302 (Content-Length: 721). This can happen when a network proxy or VPN strips the Range header. Try downloading the full file first, then subset locally:\n  full_file = Herbie(...).download()\n  Herbie(...).download(search=...)",
+    "aigfs-h240-precip6h": "Range request not honored: server returned HTTP 302 (Content-Length: 721). This can happen when a network proxy or VPN strips the Range header. Try downloading the full file first, then subset locally:\n  full_file = Herbie(...).download()\n  Herbie(...).download(search=...)",
+    "aigfs-h360-t850": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.pres.f360.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
+    "aigfs-h360-z500_msl": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.sfc.f360.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
+    "aigfs-h360-wind10m": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.sfc.f360.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`",
+    "aigfs-h360-precip6h": "\nCant open index file https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.20261209/06/model/atmos/grib2/aigfs.t06z.sfc.f360.grib2.idx\nDownload the full file first (with `H.download()`).\nYou will need to remake the Herbie object (H = `Herbie()`)\nor delete this cached property: `del H.index_as_dataframe()`"
+  },
   "z500_style": {
     "gfs": {
       "24": "kfs-z500-v9",
