@@ -13,7 +13,7 @@ FIELDS=["temperature_2m","wind_speed_10m","wind_gusts_10m","precipitation","wind
 EXTRA_FIELDS=["rain","showers","snowfall","cape","visibility","snow_depth","relative_humidity_2m","dew_point_2m","cloud_cover_low"]
 BASE_FIELDS=FIELDS+EXTRA_FIELDS
 STORM_FIELDS=["convective_inhibition","vertical_velocity_700hPa","lightning_density"]
-FIELDS=BASE_FIELDS+STORM_FIELDS
+FIELDS=BASE_FIELDS+STORM_FIELDS+["cloud_cover"]
 def get(url):
     with urlopen(Request(url,headers={"User-Agent":"KFS-Meteo-Hourly/1.0"}),timeout=40) as r:return json.load(r)
 def inside(x,y,ring):
@@ -51,7 +51,7 @@ def build(name,code,pts):
     rows=[]
     for k in range(0,len(pts),25):
         part=pts[k:k+25]
-        wanted=FIELDS if name=="ifs" else BASE_FIELDS+STORM_FIELDS[:2]
+        wanted=FIELDS if name=="ifs" else BASE_FIELDS+STORM_FIELDS[:2]+["cloud_cover"]
         q=urlencode({"latitude":",".join(str(p[1]) for p in part),"longitude":",".join(str(p[0]) for p in part),"models":code,"hourly":",".join(wanted),"forecast_hours":hours,"timezone":"GMT","wind_speed_unit":"kmh","precipitation_unit":"mm","cell_selection":"land"})
         try:d=get("https://api.open-meteo.com/v1/forecast?"+q)
         except HTTPError as e:
@@ -77,8 +77,8 @@ def build(name,code,pts):
                     a=h.get(field,[])
                     v=a[idx] if idx is not None and idx<len(a) else None
                     unit=r.get("hourly_units",{}).get(field)
-                    expected={"rain":"mm","showers":"mm","snowfall":"cm","cape":"J/kg","visibility":"m","snow_depth":"m","relative_humidity_2m":"%","dew_point_2m":"°C","cloud_cover_low":"%","convective_inhibition":"J/kg","vertical_velocity_700hPa":"m/s"}.get(field)
-                    vals.append(round(v,5 if field=="lightning_density" else 3 if field in ("snow_depth","vertical_velocity_700hPa") else 1) if numeric(v) and (expected is None or unit==expected) and (field!="lightning_density" or (v>=0 and isinstance(unit,str) and ("km" in unit or "flash" in unit))) else None)
+                    expected={"rain":"mm","showers":"mm","snowfall":"cm","cape":"J/kg","visibility":"m","snow_depth":"m","relative_humidity_2m":"%","dew_point_2m":"°C","cloud_cover_low":"%","cloud_cover":"%","convective_inhibition":"J/kg","vertical_velocity_700hPa":"m/s"}.get(field)
+                    vals.append(round(v,5 if field=="lightning_density" else 3 if field in ("snow_depth","vertical_velocity_700hPa") else 1) if numeric(v) and (expected is None or unit==expected) and (field!="cloud_cover" or 0<=v<=100) and (field!="lightning_density" or (v>=0 and isinstance(unit,str) and ("km" in unit or "flash" in unit))) else None)
                 values.append(vals)
             rows.append(values)
         time.sleep(.3)
