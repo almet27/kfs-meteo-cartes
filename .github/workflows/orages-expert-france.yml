@@ -1,18 +1,25 @@
 name: Orages Expert - cartes France
 on:
   push:
-    branches: [experimental/orages-expert]
+    branches: [main, experimental/orages-expert]
     paths:
+      - scripts/kfs_convective_expert.py
+      - scripts/kfs_convective_ifs_pilot.py
       - scripts/kfs_convective_france.py
       - scripts/kfs_convective_synthesis.py
       - .github/workflows/orages-expert-france.yml
   workflow_dispatch:
+  schedule:
+    - cron: '35 8,20 * * *'
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: kfs-orages-expert-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   maps:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,11 +29,14 @@ jobs:
             scripts/kfs_convective_ifs_pilot.py
             scripts/kfs_convective_france.py
             scripts/kfs_convective_synthesis.py
+            forecast-maps/france/orages-expert/
           sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: pip install ecmwf-opendata eccodes numpy matplotlib cartopy
+      - name: Validate diagnostics
+        run: python scripts/kfs_convective_expert.py
       - run: python scripts/kfs_convective_france.py
       - run: python scripts/kfs_convective_synthesis.py
       - uses: actions/upload-artifact@v4
@@ -35,3 +45,63 @@ jobs:
           path: orages-expert-france/
           if-no-files-found: error
           retention-days: 3
+      - name: Publish validated maps only on main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from datetime import datetime, timezone, timedelta
+          import json, shutil, re
+          src=Path("orages-expert-france")
+          dst=Path("forecast-maps/france/orages-expert")
+          dst.mkdir(parents=True,exist_ok=True)
+          m=json.loads((src/"latest.json").read_text())
+          now=datetime.now(timezone.utc)
+          run=datetime.fromisoformat(m["run_utc"])
+          if not timedelta(0)<=now-run<=timedelta(hours=36):
+              raise ValueError("IFS run too old or in future")
+          if m.get("experimental") is not True or m.get("probability") is not False:
+              raise ValueError("Missing experimental disclaimer")
+          if set(m["steps"])!={"12","24","48"}:
+              raise ValueError("Incomplete forecast steps")
+          old=dst/"latest.json"
+          if old.exists() and datetime.fromisoformat(json.loads(old.read_text())["run_utc"])>run:
+              raise ValueError("Refusing to overwrite newer run")
+          version=run.strftime("%Y%m%dT%HZ")+"-"+now.strftime("%Y%m%dT%H%M%SZ")
+          folder=dst/version
+          folder.mkdir()
+          files=set()
+          for step,entry in m["steps"].items():
+              if datetime.fromisoformat(entry["valid_utc"])!=run+timedelta(hours=int(step)):
+                  raise ValueError("Incorrect validity")
+              for item in list(entry["maps"].values())+[entry["synthesis"]]:
+                  name=item.get("file")
+                  if name is None:continue
+                  if not re.fullmatch(r"[a-z0-9_-]+\.png",name):raise ValueError("Invalid image filename")
+                  if name in files:continue
+                  p=src/name
+                  if p.stat().st_size<10000 or p.open("rb").read(8)!=b"\x89PNG\r\n\x1a\n":
+                      raise ValueError("Invalid PNG "+name)
+                  shutil.copy2(p,folder/name)
+                  files.add(name)
+              if not entry["synthesis"].get("file"):raise ValueError("No synthesis")
+          if len(files)<24:raise ValueError("Too few maps")
+          m.update(publication_id=version,generated_utc=now.isoformat(),published_map_count=len(files))
+          old.write_text(json.dumps(m,indent=2,ensure_ascii=False,allow_nan=False)+"\n")
+          # Keep the new directory and the two previous publications for cache continuity.
+          versions=sorted((p for p in dst.iterdir() if p.is_dir() and re.fullmatch(r"\d{8}T\d{2}Z-\d{8}T\d{6}Z",p.name)),reverse=True)
+          for p in versions[3:]:shutil.rmtree(p)
+          print("KFS_ORAGES_PUBLICATION",version,len(files))
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A -- forecast-maps/france/orages-expert/
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'KFS: publier cartes expérimentales Orages Expert'
+          for attempt in 1 2 3 4 5; do
+            git fetch --depth=100 origin main
+            if ! git rebase origin/main; then git rebase --abort; exit 1; fi
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 5
+          done
+          exit 1
