@@ -66,6 +66,7 @@ function kfsProbaValidMemberResult(v){
 function kfsAlertColor(v){return KFS_ALERT_COLORS[Number.isInteger(v)&&v>=0&&v<=4?v:5];}
 function kfsAlertPlainOnly(type){return ['vent','gel','chaleur'].includes(type);}
 function kfsAlertPlainElevation(elevation){return Number.isFinite(elevation)&&elevation<=KFS_ALERT_PLAIN_MAX_ELEVATION;}
+function kfsIceLevel(mm,h){return Math.max(mm>=10?4:mm>=5?3:mm>=1?2:mm>=0.1?1:0,h>=4&&mm>=1?3:h>=2?2:h>=1?1:0);}
 function kfsAlertIntensity(type,value,elevation){
  if(!Number.isFinite(value))return null;
  if(kfsAlertPlainOnly(type)&&!kfsAlertPlainElevation(elevation))return null;
@@ -130,19 +131,19 @@ async function kfsAlertFreezingHourly(rows,date,day,used){
   const r=await fetch('https://raw.githubusercontent.com/almet27/kfs-meteo-cartes/main/forecast-maps/france/hourly-web/'+id+'.json',{signal:AbortSignal.timeout(9000),cf:{cacheEverything:true,cacheTtl:300}});
   if(!r.ok)return null;const d=await r.json(),age=Date.now()-Date.parse(d.fetched_utc);
   if(d.schema!==1||d.model!==id||!Number.isFinite(age)||age<0||age>18*3600000||!Array.isArray(d.times)||!Array.isArray(d.points)||!Array.isArray(d.rows)||d.points.length!==d.rows.length)return null;
-  const ci=Array.isArray(d.fields)?d.fields.indexOf('weather_code'):5;if(ci<0)return null;
+  const ci=Array.isArray(d.fields)?d.fields.indexOf('weather_code'):5;const pi=Array.isArray(d.fields)?d.fields.indexOf('precipitation'):-1;if(ci<0)return null;
   const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'});
   const ids=d.times.flatMap((t,i)=>Number.isFinite(Date.parse(t))&&fmt.format(new Date(t))===date?[i]:[]);
-  if(!ids.length)return null;return {d,ids,ci,name};
+  if(!ids.length)return null;return {d,ids,ci,pi,name};
  }));
  const bounds=rows.map(row=>({row,b:kfsProbaBBox([row.f])}));
- for(const result of settled){if(result.status!=='fulfilled'||!result.value)continue;const {d,ids,ci,name}=result.value;
+ for(const result of settled){if(result.status!=='fulfilled'||!result.value)continue;const {d,ids,ci,pi,name}=result.value;
   for(let j=0;j<d.points.length;j++){const p=d.points[j],r=d.rows[j];if(!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)||!Array.isArray(r))continue;
-   const hits=ids.filter(i=>[48,56,57,66,67].includes(r[i]?.[ci]));if(!hits.length)continue;
+   const hits=ids.filter(i=>[56,57,66,67].includes(r[i]?.[ci]));if(!hits.length)continue;let duration=0,streak=0,prev=-1,mm=0;for(const i of hits){streak=prev>=0&&Date.parse(d.times[i])-Date.parse(d.times[prev])===3600000?streak+1:1;duration=Math.max(duration,streak);prev=i;const p=pi>=0?r[i]?.[pi]:null;if(Number.isFinite(p)&&p>=0)mm+=p;}const level=kfsIceLevel(mm,duration);
    const [lon,lat]=p;const elevation=Array.isArray(d.elevations)?d.elevations[j]:null;if(!kfsAlertPlainElevation(elevation))continue;
    const target=bounds.find(({row,b})=>lon>=b[0]&&lon<=b[2]&&lat>=b[1]&&lat<=b[3]&&kfsProbaInFeature(lon,lat,row.f));if(!target)continue;
    const row=target.row,old=row.values.verglas;
-   if(!old||old.level<1||(old.deterministic&&hits.length>old.amount)){row.values.verglas={type:'verglas',level:1,amount:hits.length,models:[name],lat,lon,deterministic:true,partial:ids.length<24};used.add(name);}
+   if(!old||old.level<level||(old.level===level&&old.deterministic&&mm>old.amount)){row.values.verglas={type:'verglas',level,amount:mm,duration,elevation,models:[name],lat,lon,deterministic:true,partial:ids.length<24};used.add(name);}
   }
  }
 }
@@ -169,7 +170,7 @@ let geo=prepared?.geo,data=prepared?.ensemble||{};
  const [lat,lon]=pt,row=local.find(x=>kfsProbaInFeature(lon,lat,x.f));if(!row)continue;
  if(types.includes('verglas')){
  const values=models.flatMap(m=>{const a=m.p.zones?.[z]?.verglas?.['1'],v=a?.[i];return Array.isArray(a)&&a.length===pts.length&&kfsProbaValidMemberResult(v)&&v.includes_rime===true&&v.members>=5&&kfsAlertPlainElevation(Number.isFinite(v.elevation)?v.elevation:m.p.zones?.[z]?.neige_chutes?.['5']?.[i]?.elevation)?[{m,v}]:[]});
- if(values.length){const probability=values.reduce((a,x)=>a+x.v.pct,0)/values.length,amount=values.reduce((a,x)=>a+x.v.amount,0)/values.length,level=probability<10?0:probability<30?1:probability<50?2:probability<75?3:4,old=row.values.verglas;
+ if(values.length){const probability=values.reduce((a,x)=>a+x.v.pct,0)/values.length,amount=values.reduce((a,x)=>a+x.v.amount,0)/values.length,level=probability<10?0:1,old=row.values.verglas;
  if(!old||probability>old.probability)row.values.verglas={type:'verglas',level,amount,probability,models:values.map(x=>x.m.name),lat,lon};
  for(const x of values){used.add(x.m.name);times.add(x.m.m.generated_at_utc);}
  }
