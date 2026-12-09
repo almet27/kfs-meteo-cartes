@@ -107,7 +107,17 @@ jobs:
                           comparison=(oldrun,oldstep)
                           break
                       except Exception: continue
-                  if not post_pair("kfs",run,s,paths,comparison): break
+                  # The gateway currently accepts historical cycles up to 18h old.
+                  # Daily-map comparisons require 24h spacing. A rejected
+                  # comparison must never block the verified current card.
+                  try:
+                      posted=post_pair("kfs",run,s,paths,comparison)
+                  except RuntimeError as exc:
+                      if comparison is None or 'HTTP 400: {"error":"comparison validity"}' not in str(exc):
+                          raise
+                      print("KFS comparison rejected; publishing verified current card only",s,flush=True)
+                      posted=post_pair("kfs",run,s,[current],None)
+                  if not posted: break
                   sent.add((iso(run),s))
               print("KFS Discord surveillance",iso(run),sum((iso(run),s) in sent for s in range(24,361,24)),"/ 15 sent",flush=True)
           PY
