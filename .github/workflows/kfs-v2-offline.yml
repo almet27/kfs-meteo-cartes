@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/generate_kfs_consensus.py'
       - 'scripts/test_kfs_v2_archives.py'
+      - 'scripts/kfs_v2_ensemble_scenarios.py'
       - '.github/workflows/kfs-v2-offline.yml'
   workflow_dispatch:
 permissions:
@@ -19,3 +20,4 @@ jobs:
         with:
           python-version: '3.11'
       - run: python scripts/test_kfs_v2_archives.py
+      - run: python scripts/kfs_v2_ensemble_scenarios.py --self-test
