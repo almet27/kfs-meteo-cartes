@@ -133,7 +133,8 @@ async function kfsAlertFreezingHourly(rows,date,day,used){
   if(d.schema!==1||d.model!==id||!Number.isFinite(age)||age<0||age>18*3600000||!Array.isArray(d.times)||!Array.isArray(d.points)||!Array.isArray(d.rows)||d.points.length!==d.rows.length)return null;
   const ci=Array.isArray(d.fields)?d.fields.indexOf('weather_code'):5;const pi=Array.isArray(d.fields)?d.fields.indexOf('precipitation'):-1;if(ci<0)return null;
   const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'});
-  const ids=d.times.flatMap((t,i)=>Number.isFinite(Date.parse(t))&&fmt.format(new Date(t))===date?[i]:[]);
+  const cutoff=Date.now();
+  const ids=d.times.flatMap((t,i)=>Number.isFinite(Date.parse(t))&&fmt.format(new Date(t))===date&&(day!==0||Date.parse(t)>=cutoff)?[i]:[]);
   if(!ids.length)return null;return {d,ids,ci,pi,name};
  }));
  const bounds=rows.map(row=>({row,b:kfsProbaBBox([row.f])}));
