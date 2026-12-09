@@ -1,0 +1,58 @@
+name: KFS - MTG FCI Cloud Mask experimental
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/collect_mtg_cloud_mask.py
+      - .github/workflows/mtg-cloud-mask.yml
+  schedule:
+    - cron: '4,14,24,34,44,54 * * * *'
+permissions:
+  contents: write
+concurrency:
+  group: kfs-mtg-cloud-mask
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install official data access and satellite reader
+        run: python -m pip install --disable-pip-version-check eumdac 'satpy>=0.58,<0.61' netCDF4 h5netcdf
+      - name: Test decoder and retrieve previous snapshot
+        run: |
+          python scripts/collect_mtg_cloud_mask.py --self-test
+          mkdir -p satellite-cloud
+          if git ls-remote --exit-code origin refs/heads/kfs-live-cloud-snapshot >/dev/null 2>&1; then
+            git fetch --depth=1 origin refs/heads/kfs-live-cloud-snapshot
+            git show FETCH_HEAD:latest.json > satellite-cloud/latest.json
+            git rev-parse FETCH_HEAD > /tmp/kfs-cloud-old
+          fi
+      - name: Collect latest official observation
+        env:
+          EUMETSAT_CONSUMER_KEY: ${{ secrets.EUMETSAT_CONSUMER_KEY }}
+          EUMETSAT_CONSUMER_SECRET: ${{ secrets.EUMETSAT_CONSUMER_SECRET }}
+        run: python scripts/collect_mtg_cloud_mask.py
+      - name: Publish compact snapshot without touching main
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s satellite-cloud/latest.json
+          old="$(cat /tmp/kfs-cloud-old 2>/dev/null || true)"
+          if [[ -n "$old" ]] && git show "$old:latest.json" | cmp -s - satellite-cloud/latest.json; then
+            echo "Same observation, no publication needed"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_INDEX_FILE="$(mktemp -u)"
+          git read-tree --empty
+          blob="$(git hash-object -w satellite-cloud/latest.json)"
+          git update-index --add --cacheinfo 100644,"$blob",latest.json
+          tree="$(git write-tree)"
+          commit="$(echo 'MTG FCI CLM latest validated observation' | git commit-tree "$tree")"
+          git push --force-with-lease="refs/heads/kfs-live-cloud-snapshot:$old" origin "$commit:refs/heads/kfs-live-cloud-snapshot"
