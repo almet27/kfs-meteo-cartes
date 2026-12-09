@@ -21,11 +21,11 @@ const KFS_PROBA_MODELS = [
 ];
 const KFS_PROBA_DEPTS={"11":["75","77","78","91","92","93","94","95"],"24":["18","28","36","37","41","45"],"27":["21","25","39","58","70","71","89","90"],"28":["14","27","50","61","76"],"32":["02","59","60","62","80"],"44":["08","10","51","52","54","55","57","67","68","88"],"52":["44","49","53","72","85"],"53":["22","29","35","56"],"75":["16","17","19","23","24","33","40","47","64","79","86","87"],"76":["09","11","12","30","31","32","34","46","48","65","66","81","82"],"84":["01","03","07","15","26","38","42","43","63","69","73","74"],"93":["04","05","06","13","83","84"],"94":["2A","2B"]};
 const KFS_PROBA_BLEND_MODELS=[KFS_PROBA_MODELS[0],KFS_PROBA_MODELS[2]];
-const KFS_ALERT_RULES={vent:[100,'Rafales (40/70/100/140 km/h)','💨','V'],pluie:[40,'Pluie 24h (1/20/50/>80 mm)','🌧️','P'],neige_chutes:[5,'Neige en plaine ≤500 m (0,1/3/5/10 cm en 24h)','❄️','N'],gel:[-10,'Tmin (0/−4/−10/−15 °C)','🥶','F'],orage:[4,'Potentiel convectif fort (indice)','⚡','O']};
+const KFS_ALERT_RULES={vent:[100,'Rafales (40/70/100/140 km/h)','💨','V'],pluie:[40,'Pluie 24h (1/20/50/>80 mm)','🌧️','P'],neige_chutes:[5,'Neige en plaine ≤400 m (0,1/3/5/10 cm en 24h)','❄️','N'],gel:[-10,'Tmin (0/−4/−10/−15 °C)','🥶','F'],orage:[4,'Potentiel convectif fort (indice)','⚡','O']};
 const KFS_ALERT_LEVEL_NAMES=["Très faible","Faible","Modéré","Fort","Très fort"];
 const KFS_ALERT_COLORS=[[66,163,103],[233,220,89],[242,151,45],[213,58,58],[142,53,168],[63,77,89]];
 const KFS_ALERT_THRESHOLDS={pluie:[1,20,50,80],vent:[40,70,100,140],neige_chutes:[0.1,3,5,10],gel:[0,-4,-10,-15],chaleur:[28,32,35,40],orage:[1,3,4,5],verglas:[1,1,1,1]};
-const KFS_ALERT_PLAIN_MAX_ELEVATION=500;
+const KFS_ALERT_PLAIN_MAX_ELEVATION=400;
 function kfsProbaDay(day){
  const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
  const [y,m,d]=today.split("-").map(Number);
@@ -70,7 +70,7 @@ function kfsAlertIntensity(type,value,elevation){
  if(!Number.isFinite(value))return null;
  if(kfsAlertPlainOnly(type)&&!kfsAlertPlainElevation(elevation))return null;
  if(type==='neige_chutes'&&!kfsAlertPlainElevation(elevation))return null;
- if(type==='neige_montagne'&&(!Number.isFinite(elevation)||elevation<=500))return null;
+ if(type==='neige_montagne'&&(!Number.isFinite(elevation)||elevation<=KFS_ALERT_PLAIN_MAX_ELEVATION))return null;
  if(type==='verglas')return value>=1?1:0;
  const thresholds=type==='neige_montagne'?[5,10,20,30]:KFS_ALERT_THRESHOLDS[type];
  if(!thresholds)return null;
@@ -139,7 +139,8 @@ async function kfsAlertFreezingHourly(rows,date,day,used){
  for(const result of settled){if(result.status!=='fulfilled'||!result.value)continue;const {d,ids,ci,name}=result.value;
   for(let j=0;j<d.points.length;j++){const p=d.points[j],r=d.rows[j];if(!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)||!Array.isArray(r))continue;
    const hits=ids.filter(i=>[48,56,57,66,67].includes(r[i]?.[ci]));if(!hits.length)continue;
-   const [lon,lat]=p,target=bounds.find(({row,b})=>lon>=b[0]&&lon<=b[2]&&lat>=b[1]&&lat<=b[3]&&kfsProbaInFeature(lon,lat,row.f));if(!target)continue;
+   const [lon,lat]=p;const elevation=Array.isArray(d.elevations)?d.elevations[j]:null;if(!kfsAlertPlainElevation(elevation))continue;
+   const target=bounds.find(({row,b})=>lon>=b[0]&&lon<=b[2]&&lat>=b[1]&&lat<=b[3]&&kfsProbaInFeature(lon,lat,row.f));if(!target)continue;
    const row=target.row,old=row.values.verglas;
    if(!old||old.level<1||(old.deterministic&&hits.length>old.amount)){row.values.verglas={type:'verglas',level:1,amount:hits.length,models:[name],lat,lon,deterministic:true,partial:ids.length<24};used.add(name);}
   }
@@ -167,13 +168,13 @@ let geo=prepared?.geo,data=prepared?.ensemble||{};
  for(let i=0;i<pts.length;i++){const pt=pts[i];if(!Array.isArray(pt)||pt.length!==2||!pt.every(Number.isFinite))continue;
  const [lat,lon]=pt,row=local.find(x=>kfsProbaInFeature(lon,lat,x.f));if(!row)continue;
  if(types.includes('verglas')){
- const values=models.flatMap(m=>{const a=m.p.zones?.[z]?.verglas?.['1'],v=a?.[i];return Array.isArray(a)&&a.length===pts.length&&kfsProbaValidMemberResult(v)&&v.includes_rime===true&&v.members>=5?[{m,v}]:[]});
+ const values=models.flatMap(m=>{const a=m.p.zones?.[z]?.verglas?.['1'],v=a?.[i];return Array.isArray(a)&&a.length===pts.length&&kfsProbaValidMemberResult(v)&&v.includes_rime===true&&v.members>=5&&kfsAlertPlainElevation(Number.isFinite(v.elevation)?v.elevation:m.p.zones?.[z]?.neige_chutes?.['5']?.[i]?.elevation)?[{m,v}]:[]});
  if(values.length){const probability=values.reduce((a,x)=>a+x.v.pct,0)/values.length,amount=values.reduce((a,x)=>a+x.v.amount,0)/values.length,level=probability<10?0:probability<30?1:probability<50?2:probability<75?3:4,old=row.values.verglas;
  if(!old||probability>old.probability)row.values.verglas={type:'verglas',level,amount,probability,models:values.map(x=>x.m.name),lat,lon};
  for(const x of values){used.add(x.m.name);times.add(x.m.m.generated_at_utc);}
  }
  }
- for(const type of types.filter(t=>KFS_ALERT_RULES[t]||t==='chaleur'||t==='neige_montagne')){const key=type==='chaleur'?'gel':type==='neige_montagne'?'neige_chutes':type,base=type==='chaleur'?0:KFS_ALERT_RULES[key][0],snow=type==='neige_chutes'||type==='neige_montagne';const v=models.flatMap(m=>{const all=m.p.zones?.[z]?.[key]?.[String(base)],x=all?.[i],amount=type==='chaleur'?x?.tmax:x?.amount;const elevation=Number.isFinite(x?.elevation)?x.elevation:m.p.zones?.[z]?.neige_chutes?.['5']?.[i]?.elevation;return Array.isArray(all)&&all.length===pts.length&&kfsProbaValidMemberResult(x)&&Number.isFinite(amount)&&(!snow||Number.isFinite(elevation)&&(type==='neige_chutes'?elevation<=500:elevation>500))&&(!kfsAlertPlainOnly(type)||kfsAlertPlainElevation(elevation))?[{m,amount,elevation}]:[];});
+ for(const type of types.filter(t=>KFS_ALERT_RULES[t]||t==='chaleur'||t==='neige_montagne')){const key=type==='chaleur'?'gel':type==='neige_montagne'?'neige_chutes':type,base=type==='chaleur'?0:KFS_ALERT_RULES[key][0],snow=type==='neige_chutes'||type==='neige_montagne';const v=models.flatMap(m=>{const all=m.p.zones?.[z]?.[key]?.[String(base)],x=all?.[i],amount=type==='chaleur'?x?.tmax:x?.amount;const elevation=Number.isFinite(x?.elevation)?x.elevation:m.p.zones?.[z]?.neige_chutes?.['5']?.[i]?.elevation;return Array.isArray(all)&&all.length===pts.length&&kfsProbaValidMemberResult(x)&&Number.isFinite(amount)&&(!snow||Number.isFinite(elevation)&&(type==='neige_chutes'?elevation<=KFS_ALERT_PLAIN_MAX_ELEVATION:elevation>KFS_ALERT_PLAIN_MAX_ELEVATION))&&(!kfsAlertPlainOnly(type)||kfsAlertPlainElevation(elevation))?[{m,amount,elevation}]:[];});
  if(!v.length)continue;const amount=v.reduce((a,x)=>a+x.amount,0)/v.length,elevation=snow||kfsAlertPlainOnly(type)?Math.max(...v.map(x=>x.elevation)):null,level=kfsAlertIntensity(type,amount,elevation);if(level===null)continue;for(const x of v){used.add(x.m.name);times.add(x.m.m.generated_at_utc);}
  if(type==='vent')kfsAlertRecordWind(row,amount,lat,lon,elevation);
  if(!row.values[type]||level>row.values[type].level||(type==='vent'&&level===row.values[type].level&&amount>row.values[type].amount))row.values[type]={level,amount,models:v.map(x=>x.m.name),lat,lon,type,elevation};}
