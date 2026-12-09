@@ -1,0 +1,812 @@
+{
+  "schema": 1,
+  "period": "2026-06",
+  "baseline_generated_utc": "2026-11-22T14:19:23.758186+00:00",
+  "models": {
+    "pangu": "PANG_v100_IFS",
+    "graphcast": "GRAP_v100_IFS",
+    "fourcastnet": "FOUR_v200_IFS"
+  },
+  "run_dates": [
+    "2026-06-05",
+    "2026-06-09",
+    "2026-06-13",
+    "2026-06-17",
+    "2026-06-21",
+    "2026-06-25",
+    "2026-06-29"
+  ],
+  "method": "Same KFS dates, points, UTC hours, ERA5 and full reproduced confusion matrices / gradients. NOAA AI IFS initialization. Full 6-hourly day coverage through J+9; J+10 only if baseline has no later hours.",
+  "regimes": {
+    "blocage_atlantique": {
+      "n_by_model": {
+        "pangu": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "graphcast": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "fourcastnet": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "scores_pct": {
+        "pangu": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "graphcast": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "fourcastnet": [
+          90.0,
+          null,
+          97.9,
+          100.0,
+          95.7,
+          null,
+          83.3,
+          62.1,
+          53.5,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "index_mae_hpa": {
+        "pangu": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "graphcast": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "fourcastnet": [
+          0.848,
+          0.968,
+          1.827,
+          2.879,
+          3.502,
+          4.227,
+          5.891,
+          7.215,
+          10.326,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "confusion": {
+        "pangu": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "graphcast": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "fourcastnet": [
+          {
+            "tp": 4,
+            "tn": 23,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "tp": 4,
+            "tn": 24,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 4,
+            "tn": 23,
+            "fp": 1,
+            "fn": 0
+          },
+          {
+            "tp": 6,
+            "tn": 22,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 5,
+            "tn": 21,
+            "fp": 2,
+            "fn": 0
+          },
+          {
+            "tp": 4,
+            "tn": 21,
+            "fp": 3,
+            "fn": 0
+          },
+          {
+            "tp": 3,
+            "tn": 22,
+            "fp": 2,
+            "fn": 1
+          },
+          {
+            "tp": 2,
+            "tn": 20,
+            "fp": 2,
+            "fn": 4
+          },
+          {
+            "tp": 1,
+            "tn": 20,
+            "fp": 3,
+            "fn": 4
+          },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      }
+    },
+    "anticyclone_scandinave": {
+      "n_by_model": {
+        "pangu": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "graphcast": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "fourcastnet": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "scores_pct": {
+        "pangu": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "graphcast": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "fourcastnet": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "index_mae_hpa": {
+        "pangu": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "graphcast": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "fourcastnet": [
+          1.196,
+          1.751,
+          1.645,
+          2.913,
+          6.838,
+          6.294,
+          4.647,
+          6.829,
+          10.867,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "confusion": {
+        "pangu": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "graphcast": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "fourcastnet": [
+          {
+            "tp": 0,
+            "tn": 28,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 28,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 28,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 28,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 28,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 28,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 28,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 28,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 28,
+            "fp": 0,
+            "fn": 0
+          },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      }
+    },
+    "flux_zonal": {
+      "n_by_model": {
+        "pangu": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "graphcast": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "fourcastnet": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "scores_pct": {
+        "pangu": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "graphcast": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "fourcastnet": [
+          83.3,
+          94.4,
+          100.0,
+          97.4,
+          90.0,
+          87.1,
+          67.0,
+          69.0,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "index_mae_hpa": {
+        "pangu": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "graphcast": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "fourcastnet": [
+          1.208,
+          1.374,
+          2.224,
+          2.58,
+          4.127,
+          3.948,
+          7.293,
+          11.186,
+          10.494,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "confusion": {
+        "pangu": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "graphcast": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "fourcastnet": [
+          {
+            "tp": 6,
+            "tn": 19,
+            "fp": 0,
+            "fn": 3
+          },
+          {
+            "tp": 10,
+            "tn": 16,
+            "fp": 2,
+            "fn": 0
+          },
+          {
+            "tp": 13,
+            "tn": 15,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 9,
+            "tn": 18,
+            "fp": 1,
+            "fn": 0
+          },
+          {
+            "tp": 4,
+            "tn": 23,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "tp": 5,
+            "tn": 20,
+            "fp": 2,
+            "fn": 1
+          },
+          {
+            "tp": 4,
+            "tn": 17,
+            "fp": 2,
+            "fn": 5
+          },
+          {
+            "tp": 4,
+            "tn": 17,
+            "fp": 4,
+            "fn": 3
+          },
+          {
+            "tp": 1,
+            "tn": 19,
+            "fp": 6,
+            "fn": 2
+          },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      }
+    }
+  },
+  "errors": [
+    "2026-06-05 pangu: https://noaa-oar-mlwp-data.s3.amazonaws.com/PANG_v100_IFS/2026/0605/PANG_v100_IFS_2026060500_f000_f240_06.nc",
+    "2026-06-05 graphcast: https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/2026/0605/GRAP_v100_IFS_2026060500_f000_f240_06.nc",
+    "2026-06-09 pangu: https://noaa-oar-mlwp-data.s3.amazonaws.com/PANG_v100_IFS/2026/0609/PANG_v100_IFS_2026060900_f000_f240_06.nc",
+    "2026-06-09 graphcast: https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/2026/0609/GRAP_v100_IFS_2026060900_f000_f240_06.nc",
+    "2026-06-13 pangu: https://noaa-oar-mlwp-data.s3.amazonaws.com/PANG_v100_IFS/2026/0613/PANG_v100_IFS_2026061300_f000_f240_06.nc",
+    "2026-06-13 graphcast: https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/2026/0613/GRAP_v100_IFS_2026061300_f000_f240_06.nc",
+    "2026-06-17 pangu: https://noaa-oar-mlwp-data.s3.amazonaws.com/PANG_v100_IFS/2026/0617/PANG_v100_IFS_2026061700_f000_f240_06.nc",
+    "2026-06-17 graphcast: https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/2026/0617/GRAP_v100_IFS_2026061700_f000_f240_06.nc",
+    "2026-06-21 pangu: https://noaa-oar-mlwp-data.s3.amazonaws.com/PANG_v100_IFS/2026/0621/PANG_v100_IFS_2026062100_f000_f240_06.nc",
+    "2026-06-25 pangu: https://noaa-oar-mlwp-data.s3.amazonaws.com/PANG_v100_IFS/2026/0625/PANG_v100_IFS_2026062500_f000_f240_06.nc",
+    "2026-06-29 pangu: https://noaa-oar-mlwp-data.s3.amazonaws.com/PANG_v100_IFS/2026/0629/PANG_v100_IFS_2026062900_f000_f240_06.nc"
+  ]
+}
