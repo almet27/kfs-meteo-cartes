@@ -9,8 +9,8 @@ const api=new Function(source+';return {KFS_PROBA_RULES,KFS_PROBA_BLEND_MODELS,k
 api.KFS_PROBA_RULES.neige_chutes.allowed.push(100/7);
 const points=JSON.parse(fs.readFileSync(path.join(root,'proba/points-ecmwf.json'),'utf8')).zones;
 // Mean of each complete member's daily maximum, for /alerte heat.
-function alertTmax(hourly,start,end){
- const ids=hourly.time.map((t,i)=>String(t).slice(0,10)>=start&&String(t).slice(0,10)<=end?i:-1).filter(i=>i>=0);
+function alertTmax(hourly,start,end,startHour=0){
+ const ids=hourly.time.map((t,i)=>String(t).slice(0,10)>=start&&String(t).slice(0,10)<=end&&(String(t).slice(0,10)!==start||Number(String(t).slice(11,13))>=startHour)?i:-1).filter(i=>i>=0);
  const values=Object.keys(hourly).filter(k=>k.startsWith('temperature_2m_')&&/member\d+/.test(k)).flatMap(k=>{const a=ids.map(i=>hourly[k]?.[i]);return a.length&&a.every(Number.isFinite)?[Math.max(...a)]:[];});
  return values.length>=2?values.reduce((x,y)=>x+y,0)/values.length:null;
 }
@@ -61,11 +61,11 @@ async function main(){
  const checkpoint=path.join(root,'proba/ensemble-checkpoint'+suffix+'.json');
  const delay=Number(process.env?.PROBA_BATCH_DELAY_MS??65000);
  const batchSize=24;
- let state={schema:9,today,models:{}};
+ let state={schema:10,today,models:{}};
  if(fs.existsSync(checkpoint)){
   try{
    const saved=JSON.parse(fs.readFileSync(checkpoint,'utf8'));
-   if(saved.schema===9&&saved.today===today&&saved.total===total&&saved.shard===shard&&saved.models&&
+   if(saved.schema===10&&saved.today===today&&saved.total===total&&saved.shard===shard&&saved.models&&
     JSON.stringify(saved.zone_points)===JSON.stringify(points))state=saved;
   }catch(error){console.log('Ignoring incompatible checkpoint:',error.message);}
  }
@@ -81,7 +81,7 @@ async function main(){
     start_day:api.kfsProbaDay(j===6?1:j),end_day:api.kfsProbaDay(j===6?5:j),
     zones:Object.fromEntries(Object.keys(points).map(zone=>[zone,{}]))
    }]));
-   model=state.models[id]={name,next:0,checkpoint_cycle:currentCycle,generated_at_utc:new Date().toISOString(),periods};
+   model=state.models[id]={name,next:0,checkpoint_cycle:currentCycle,generated_at_utc:new Date().toISOString(),periods,risk_j0:Object.fromEntries(Array.from({length:24},(_,h)=>[h,{start_day:today,end_day:today,start_hour:h,zones:{}}]))};
   }
   for(let offset=model.next;offset<entries.length;offset+=batchSize){
    const batch=entries.slice(offset,offset+batchSize);
@@ -111,6 +111,19 @@ async function main(){
    data.forEach((point,i)=>{
     const {zone,index}=batch[i],hourly=api.kfsProbaNormalizeHourly(point.hourly);
     const snowDepthSuspect=suspectSnowDepth(hourly);
+    // Keep rolling risk windows separate from the full-day public probabilities.
+    const riskFields={pluie:[40],vent:[100],gel:[0,-10],neige_chutes:[5],orage:[4],verglas:[1]};
+    for(let hour=0;hour<24;hour++){
+     const target=model.risk_j0[hour].zones[zone]??={};
+     for(const [type,thresholds] of Object.entries(riskFields)){
+      const fields=target[type]??={};
+      for(const threshold of thresholds){
+       const values=fields[threshold]??=new Array(points[zone].length).fill(null);
+       const value=type==='orage'?api.kfsProbaStormMembers(hourly,today,threshold,today,hour):api.kfsProbaMemberProbability(hourly,today,type,threshold,today,hour);
+       values[index]=value?{...value,elevation:Number.isFinite(point.elevation)?point.elevation:null,...(type==='gel'&&threshold===0?{tmax:alertTmax(hourly,today,today,hour)}:{}),...(runUtc?{run_utc:runUtc}:{})}:null;
+      }
+     }
+    }
     if(snowDepthSuspect)console.warn('Snow depth QC: excluded inconsistent series',name,zone,index, batch[i].lat,batch[i].lon);
     for(const [jour,period] of Object.entries(model.periods)){
      for(const [type,rule] of Object.entries(api.KFS_PROBA_RULES)){
