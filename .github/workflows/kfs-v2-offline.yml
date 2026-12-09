@@ -1,0 +1,23 @@
+name: KFS V2 - tests hors ligne
+on:
+  push:
+    branches: [feature/kfs-long-range-audit]
+    paths:
+      - 'scripts/generate_kfs_consensus.py'
+      - 'scripts/test_kfs_v2_archives.py'
+      - 'scripts/kfs_v2_ensemble_scenarios.py'
+      - '.github/workflows/kfs-v2-offline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  archive-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python scripts/test_kfs_v2_archives.py
+      - run: python scripts/kfs_v2_ensemble_scenarios.py --self-test
