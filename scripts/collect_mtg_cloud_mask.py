@@ -30,7 +30,7 @@ def classify(values, flags, meanings):
         raise ValueError("Invalid cloud state flags")
     cloudy, clear = [], []
     for value, name in zip(flags, meanings):
-        name = re.sub(r"[^a-z0-9]+", "_", str(name).lower()).strip("_")
+        name = re.sub(r"[^a-z0-9]+", "_", str(name).split("(",1)[0].lower()).strip("_")
         if name in {"cloud_contaminated", "cloud_filled", "cloudy", "cloud", "probably_cloudy", "fully_cloudy", "partly_cloudy"}:
             cloudy.append(value)
         elif name in {"clear", "clear_sky", "cloud_free", "clear_land", "clear_water", "clear_over_land", "clear_over_water", "cloud_free_land", "cloud_free_sea", "clear_over_sea"}:
@@ -152,6 +152,8 @@ def self_test():
     values=classify(sample,sample,labels)
     assert values[1]==0 and values[2]==1 and values[3]==1
     assert np.isnan(values[[0,4,5,6,7,8,9]]).all()
+    observed_labels=["Not processed (no or corrupt data)","Cloud free (no cloud, snow or ice)","Cloud contaminated (partial or semitransparent cloud)","Cloud filled (opaque cloud filled)","Dust contaminated","Dust filled (opaque)","Ash contaminated","Ash filled (opaque)","Snow or ice contaminated","Undefined"]
+    assert np.allclose(classify(sample,sample,observed_labels),values,equal_nan=True)
     assert product_end("X_20261209100000_20261209101000_N") == dt.datetime(2026,12,9,10,10,tzinfo=UTC)
     print("CLM category and time tests passed")
 
