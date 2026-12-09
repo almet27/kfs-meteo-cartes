@@ -62,6 +62,7 @@ jobs:
             const finalDay = new Date(Date.parse(today+'T12:00:00Z')+5*24*hour).toISOString().slice(0,10);
             if (!Number.isFinite(acquired)||model?.periods?.['0']?.start_day!==today||
                 model?.periods?.['5']?.end_day!==finalDay||model?.periods?.['6']?.end_day!==finalDay) return true;
+            if (!Array.from({length:24},(_,h)=>model.risk_j0?.[h]).every((p,h)=>p?.start_day===today&&p?.end_day===today&&p?.start_hour===h&&p?.zones)) return true;
             if (now-acquired>=6*hour) return true;
             if (!cycle) return false;
             const zones = model.periods?.['0']?.zones || {};
@@ -134,6 +135,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
