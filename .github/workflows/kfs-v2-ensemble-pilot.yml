@@ -1,0 +1,39 @@
+name: KFS V2 - pilote ensembles natifs
+on:
+  push:
+    branches: [feature/kfs-long-range-audit]
+    paths:
+      - '.github/workflows/kfs-v2-ensemble-pilot.yml'
+  workflow_dispatch:
+    inputs:
+      run:
+        description: 'Cycle exact YYYYMMDDHH UTC'
+        required: true
+      lead:
+        description: 'Echeance quotidienne 168 a 360 h'
+        default: '240'
+        required: true
+permissions:
+  contents: read
+jobs:
+  native-pilot:
+    if: github.ref == 'refs/heads/feature/kfs-long-range-audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy 'eccodes>=2.42'
+      - name: Fetch and validate all native members
+        env:
+          PILOT_RUN: ${{ inputs.run || '2026120912' }}
+          PILOT_LEAD: ${{ inputs.lead || '240' }}
+        run: python scripts/kfs_v2_ensemble_pilot.py --run "$PILOT_RUN" --lead "$PILOT_LEAD" --output /tmp/kfs-v2-pilot
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kfs-v2-ensemble-pilot
+          path: /tmp/kfs-v2-pilot/
+          retention-days: 7
+          if-no-files-found: error
