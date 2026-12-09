@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """France experimental IFS ingredient maps, not a calibrated severe-risk forecast."""
 import json
-from datetime import timezone, timedelta
+from datetime import datetime, timezone, timedelta
+from matplotlib.colors import ListedColormap, BoundaryNorm
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import numpy as np
@@ -28,6 +29,8 @@ MAPS={
  "lapse_700_500_k_km":("Gradient thermique 700–500 hPa","K/km",[0,4,5,6,6.5,7,7.5,8.5,10],"YlOrRd"),
  "freezing_level_agl_m":("Niveau de congélation","m AGL",[0,250,500,1000,1500,2000,3000,4000,5000],"viridis"),
  "surface_lcl_approx_agl_m":("LCL de surface (approx.)","m AGL",[0,250,500,750,1000,1500,2000,3000],"viridis"),
+ "convective_3h_mm":("Précipitations convectives sur 3 h","mm",[0,0.1,0.5,1,2,5,10,20,40],"YlGnBu"),
+ "severe_environment":("Environnement orageux conditionnel","classe",[-0.5,0.5,1.5,2.5,3.5],"KFS_ENV"),
  "mucape_shear_product":("Produit vitesse convective × cisaillement","m²/s²",[0,100,250,500,750,1000,1500,2500],"YlOrRd"),
 }
 def read_grid(path,run,step):
@@ -39,6 +42,9 @@ def read_grid(path,run,step):
                     raise ValueError("Unexpected run or step")
                 key=(codes_get(g,"shortName"),int(codes_get(g,"level")) if codes_get(g,"typeOfLevel")=="isobaricInhPa" else None)
                 if key in fields:raise ValueError("Duplicate "+str(key))
+                if key==("cp",None):
+                    if int(codes_get(g,"startStep"))!=0 or codes_get(g,"units")!="m":
+                        raise ValueError("CP not run-accumulated in metres")
                 la=np.asarray(codes_get_array(g,"latitudes"))
                 lo=(np.asarray(codes_get_array(g,"longitudes"))+180)%360-180
                 val=np.asarray(codes_get_values(g),dtype=float)
@@ -72,8 +78,22 @@ def calculate(surface,terrain,profile):
             rows.append({"p":p,"z":(z-ground)/9.80665,**{k:get(profile,(k,p)) for k in ("t","u","v","q")}})
         d=diagnose(surf,rows)
         for k,a in results.items():
-            if number(d[k]):a[i,j]=d[k]
+            if number(d.get(k)):a[i,j]=d[k]
     return results
+
+def environment(cape,shear):
+    # Heuristic ingredient classes, NOT calibrated occurrence or severity.
+    valid=np.isfinite(cape)&np.isfinite(shear)
+    a=np.full(cape.shape,np.nan)
+    a[valid]=0
+    a[valid&(cape>=150)&(shear>=10)]=1
+    a[valid&(cape>=500)&(shear>=15)]=2
+    a[valid&(cape>=1000)&(shear>=20)]=3
+    return a
+
+def selftest_environment():
+    a=environment(np.array([0,200,600,1200,1200,np.nan]),np.array([30,12,16,22,5,22]))
+    assert np.allclose(a[:5],[0,1,2,3,0]) and np.isnan(a[5])
 
 def render(key,a,run,step):
     title,unit,levels,cmap=MAPS[key]
@@ -82,7 +102,10 @@ def render(key,a,run,step):
     ax.set_extent([-5.8,9.8,41.2,51.5],crs=ccrs.PlateCarree())
     ax.set_facecolor("#dce4eb")
     if np.isfinite(a).sum()<X.size*.5:raise ValueError("Insufficient coverage for "+key)
-    im=ax.contourf(X,Y,np.ma.masked_invalid(a),levels=levels,cmap=cmap,extend="both",transform=ccrs.PlateCarree())
+    categorical=key=="severe_environment"
+    if categorical:
+        cmap=ListedColormap(["#e5e9e9","#f6db68","#ec9851","#c7474a"])
+    im=ax.contourf(X,Y,np.ma.masked_invalid(a),levels=levels,cmap=cmap,extend="neither" if categorical else "both",transform=ccrs.PlateCarree())
     ax.add_feature(cf.BORDERS.with_scale("50m"),linewidth=.8)
     ax.coastlines("50m",linewidth=.8)
     for name,lat,lon in (("Brest",48.39,-4.49),("Paris",48.86,2.35),("Lille",50.63,3.06),("Bordeaux",44.84,-.58),("Lyon",45.76,4.84),("Marseille",43.30,5.37),("Strasbourg",48.58,7.75),("Toulouse",43.60,1.44),("Nantes",47.22,-1.55)):
@@ -90,19 +113,23 @@ def render(key,a,run,step):
         ax.text(lon+.09,lat+.07,name,fontsize=7,transform=ccrs.PlateCarree())
     valid=run+timedelta(hours=step)
     ax.set_title(f"KFS Orages Expert • {title}\nIFS 0,25° | {valid:%d/%m %H:%M} UTC (H+{step})")
-    fig.colorbar(im,ax=ax,orientation="horizontal",pad=.06,shrink=.85,label=unit)
-    fig.text(.5,.025,"Expérimental : ingrédient environnemental, ni probabilité ni vigilance.",ha="center",fontsize=9)
+    cb=fig.colorbar(im,ax=ax,orientation="horizontal",pad=.06,shrink=.85,label=unit)
+    if categorical:
+        cb.set_ticks([0,1,2,3],labels=["Non marqué","Faible","Favorable","Très favorable"])
+    note="Si un orage se déclenche. Classes heuristiques non calibrées ; ni probabilité ni vigilance." if categorical else "Expérimental : ingrédient environnemental, ni probabilité ni vigilance."
+    fig.text(.5,.025,note,ha="center",fontsize=8)
     filename=f"{key}-h{step:03d}.png"
     fig.savefig(OUT/filename,bbox_inches="tight")
     plt.close(fig)
     return {"file":filename,"coverage":round(float(np.isfinite(a).mean()),3),"unit":unit}
 
 def main():
+    selftest_environment()
     OUT.mkdir(exist_ok=True)
     client=Client(source="ecmwf",model="ifs",resol="0p25")
     run=client.latest(stream="oper",type="fc",step=max(STEPS),param=["mucape"]).replace(tzinfo=timezone.utc)
     base=dict(date=run.strftime("%Y%m%d"),time=run.hour,stream="oper",type="fc")
-    catalog={"schema":1,"source":"ECMWF IFS Open Data","run_utc":run.isoformat(),"resolution_deg":RES,"experimental":True,"probability":False,"steps":{}}
+    catalog={"schema":1,"source":"ECMWF IFS Open Data","run_utc":run.isoformat(),"resolution_deg":RES,"experimental":True,"probability":False,"environment_method":"conditional heuristic MUCAPE and 10m–6km shear; not a severity forecast","steps":{}}
     with TemporaryDirectory() as tmp:
         def retrieve(name,step,params,**kw):
             path=str(Path(tmp)/name)
@@ -115,6 +142,12 @@ def main():
             s=retrieve("surface.grib2",step,SURFACE,levtype="sfc")
             p=retrieve("profile.grib2",step,PRESSURE,levtype="pl",levelist=LEVELS)
             a=calculate(s,terrain,p)
+            before=retrieve("cp-before.grib2",step-3,["cp"],levtype="sfc")[("cp",None)]
+            after=retrieve("cp-after.grib2",step,["cp"],levtype="sfc")[("cp",None)]
+            delta=(after-before)*1000
+            # Negative differences beyond rounding tolerance mean invalid accumulation.
+            a["convective_3h_mm"]=np.where(delta>=-0.01,np.maximum(0,delta),np.nan)
+            a["severe_environment"]=environment(a["mucape_jkg"],a["shear_10m_6km_ms"])
             np.savez_compressed(OUT/f"ingredients-h{step:03d}.npz",lat=LAT,lon=LON,**a)
             maps={k:render(k,v,run,step) for k,v in a.items()}
             catalog["steps"][str(step)]={"valid_utc":(run+timedelta(hours=step)).isoformat(),"maps":maps}
