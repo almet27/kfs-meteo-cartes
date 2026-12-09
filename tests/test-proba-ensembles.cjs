@@ -60,6 +60,24 @@ test('prepared and live data for the same ensemble cannot give that ensemble dou
  assert.equal(calls.length,2);assert.equal(r.values[0].pct,55);
  assert.equal(r.values[0].sources.length,2);assert.equal(r.values[1].pct,40);
 });
+test('remaining-day windows exclude elapsed risk while preserving daily results',()=>{
+ const day='2026-12-09',time=Array.from({length:24},(_,i)=>day+'T'+String(i).padStart(2,'0')+':00');
+ const hourly={time};
+ for(const n of ['01','02']){
+  hourly['rain_member'+n]=time.map((_,i)=>i===4?80:i===23?2:0);
+  hourly['wind_gusts_10m_member'+n]=time.map((_,i)=>i===4?130:20);
+  hourly['weather_code_member'+n]=time.map((_,i)=>i===4?95:0);
+  hourly['temperature_2m_member'+n]=time.map((_,i)=>i===4?-8:5);
+ }
+ const a=new Function(source+';return {kfsProbaMemberProbability,kfsProbaStormMembers};')();
+ const f=a.kfsProbaMemberProbability;
+ assert.equal(f(hourly,day,'pluie',1).amount,82);
+ assert.equal(f(hourly,day,'pluie',1,day,23).amount,2);
+ assert.equal(f(hourly,day,'vent',100,day,17).amount,20);
+ assert.equal(f(hourly,day,'gel',0,day,17).amount,5);
+ assert.equal(a.kfsProbaStormMembers(hourly,day,1,day,23).amount,0);
+ assert.equal(f(hourly,day,'pluie',1,day,24),null);
+});
 test('complete daily periods are required before mixing ensembles',()=>{
  const time=Array.from({length:23},(_,i)=>'2026-11-12T'+String(i).padStart(2,'0')+':00');
  assert.equal(api().kfsProbaMemberProbability({time,rain_member01:time.map(()=>1),rain_member02:time.map(()=>0)},'2026-11-12','pluie',1),null);
@@ -105,6 +123,8 @@ test('the builder checkpoints both models, resumes without redownloading, and ag
  const output=JSON.parse([...disk].find(([p])=>p.endsWith('ensemble-probabilities.json'))[1]);
  const ens=output.models.ecmwf_ifs025_ensemble.periods['6'].zones.FR.pluie['40'][0];
  const gefs=output.models.ncep_gefs025.periods['6'].zones.FR.pluie['40'][0];
+ assert.equal(output.models.ecmwf_ifs025_ensemble.risk_j0[23].zones.FR.pluie['40'][0].amount,1);
+ assert.equal(output.models.ncep_gefs025.risk_j0[23].zones.FR.pluie['40'][0].amount,0);
  assert.equal(ens.run_utc,new Date(cycle).toISOString());assert.equal(gefs.run_utc,ens.run_utc);assert.equal(ens.amount,120);assert.equal(ens.pct,100);assert.equal(gefs.pct,0);
  assert.equal(api().kfsProbaBlend([{id:'ens',values:[ens]},{id:'gefs',values:[gefs]}],1)[0].pct,50);
 });
