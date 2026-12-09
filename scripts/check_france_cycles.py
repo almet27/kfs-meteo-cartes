@@ -45,16 +45,24 @@ def noaa_index(model, cycle, step):
     hh=cycle.strftime("%H")
     if model=="gfs":
         path=f"gfs.{date}/{hh}/atmos/gfs.t{hh}z.pgrb2.0p25.f{step:03}.idx"
-        url="https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod/"+path
+        urls=(
+            "https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod/"+path,
+            "https://noaa-gfs-bdp-pds.s3.amazonaws.com/"+path,
+        )
     else:
         path=f"aigfs.{date}/{hh}/model/atmos/grib2/aigfs.t{hh}z.sfc.f{step:03}.grib2.idx"
-        url="https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/"+path
-    try:
-        req=Request(url,method="HEAD",headers={"User-Agent":"KFS-Meteo/1.0"})
-        with urlopen(req,timeout=12) as response:
-            return response.status==200 and int(response.headers.get("Content-Length","0"))>0
-    except (HTTPError,URLError,TimeoutError,ValueError):
-        return False
+        urls=("https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/"+path,)
+    for url in urls:
+        try:
+            req=Request(url,method="HEAD",headers={"User-Agent":"KFS-Meteo/1.0"})
+            with urlopen(req,timeout=12) as response:
+                if response.status==200:
+                    length=response.headers.get("Content-Length")
+                    if length is None or int(length)>0:
+                        return True
+        except (HTTPError,URLError,TimeoutError,ValueError,OSError):
+            continue
+    return False
 
 
 def noaa_latest(model, step):
