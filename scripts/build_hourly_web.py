@@ -49,6 +49,7 @@ def build(name,code,pts):
     hours=150 if name!="arome" else 48
     times=[(start+timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M") for i in range(hours)]
     rows=[]
+    elevations=[]
     for k in range(0,len(pts),25):
         part=pts[k:k+25]
         wanted=FIELDS if name=="ifs" else BASE_FIELDS+STORM_FIELDS[:2]+["cloud_cover"]
@@ -81,11 +82,12 @@ def build(name,code,pts):
                     vals.append(round(v,5 if field=="lightning_density" else 3 if field in ("snow_depth","vertical_velocity_700hPa") else 1) if numeric(v) and (expected is None or unit==expected) and (field!="cloud_cover" or 0<=v<=100) and (field!="lightning_density" or (v>=0 and isinstance(unit,str) and ("km" in unit or "flash" in unit))) else None)
                 values.append(vals)
             rows.append(values)
+            elevations.append(r.get('elevation') if numeric(r.get('elevation')) else None)
         time.sleep(.3)
     # Require broad temperature coverage for every advertised hour. Other fields remain null when missing.
     good=[i for i in range(len(times)) if sum(r[i][0] is not None for r in rows)>=len(pts)*.8]
     if len(good)<25 or not all(i in good for i in range(1,25)):raise ValueError("Insufficient hourly temperature coverage")
-    doc={"schema":1,"model":name,"provider":"Open-Meteo","fetched_utc":now.isoformat(),"points":pts,"times":[t+"Z" for t in times],"rows":rows,"fields":FIELDS,"grid_degrees":.58}
+    doc={"schema":1,"model":name,"provider":"Open-Meteo","fetched_utc":now.isoformat(),"points":pts,"elevations":elevations,"times":[t+"Z" for t in times],"rows":rows,"fields":FIELDS,"grid_degrees":.58}
     tmp=OUT/(name+".tmp");tmp.write_text(json.dumps(doc,separators=(",",":"),allow_nan=False));tmp.replace(OUT/(name+".json"))
     print(name,len(pts),len(good),"hours", {f:sum(r[i][FIELDS.index(f)] is not None for r in rows for i in good) for f in STORM_FIELDS},flush=True)
 def main():
