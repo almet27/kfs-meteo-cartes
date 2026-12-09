@@ -31,6 +31,11 @@ MAPS={
  "surface_lcl_approx_agl_m":("LCL de surface (approx.)","m AGL",[0,250,500,750,1000,1500,2000,3000],"viridis"),
  "convective_3h_mm":("Précipitations convectives sur 3 h","mm",[0,0.1,0.5,1,2,5,10,20,40],"YlGnBu"),
  "severe_environment":("Environnement orageux conditionnel","classe",[-0.5,0.5,1.5,2.5,3.5],"KFS_ENV"),
+ "shear_10m_1km_ms":("Cisaillement 10 m – 1 km (approché)","m/s",[0,3,6,9,12,15,20,25],"viridis"),
+ "shear_10m_3km_ms":("Cisaillement 10 m – 3 km","m/s",[0,5,10,15,20,25,30,40],"viridis"),
+ "srh_10m_3km_approx_m2s2":("Hélicité relative 10 m – 3 km (approchée)","m²/s²",[-300,-200,-100,-50,0,50,100,150,200,300,450],"RdBu_r"),
+ "hail_growth_layer_depth_m":("Épaisseur couche −10 à −30 °C","m",[0,500,1000,1500,2000,2500,3000,3500,4500],"viridis"),
+ "temperature_500_c":("Température à 500 hPa","°C",[-45,-40,-35,-30,-25,-20,-15,-10,-5],"RdYlBu_r"),
  "mucape_shear_product":("Produit vitesse convective × cisaillement","m²/s²",[0,100,250,500,750,1000,1500,2500],"YlOrRd"),
 }
 def read_grid(path,run,step):
@@ -95,17 +100,26 @@ def selftest_environment():
     a=environment(np.array([0,200,600,1200,1200,np.nan]),np.array([30,12,16,22,5,22]))
     assert np.allclose(a[:5],[0,1,2,3,0]) and np.isnan(a[5])
 
-def render(key,a,run,step):
+def render(key,a,run,step,convective=None):
     title,unit,levels,cmap=MAPS[key]
     fig=plt.figure(figsize=(9,8),dpi=115)
     ax=fig.add_subplot(111,projection=ccrs.LambertConformal(central_longitude=2,central_latitude=46.5))
     ax.set_extent([-5.8,9.8,41.2,51.5],crs=ccrs.PlateCarree())
     ax.set_facecolor("#dce4eb")
-    if np.isfinite(a).sum()<X.size*.5:raise ValueError("Insufficient coverage for "+key)
+    coverage=float(np.isfinite(a).mean())
+    if coverage<.5:
+        if key in ("srh_10m_3km_approx_m2s2","hail_growth_layer_depth_m","temperature_500_c","shear_10m_1km_ms","shear_10m_3km_ms"):
+            plt.close(fig)
+            return {"file":None,"coverage":round(coverage,3),"unit":unit,"status":"insufficient_coverage"}
+        raise ValueError("Insufficient coverage for "+key)
     categorical=key=="severe_environment"
     if categorical:
         cmap=ListedColormap(["#e5e9e9","#f6db68","#ec9851","#c7474a"])
     im=ax.contourf(X,Y,np.ma.masked_invalid(a),levels=levels,cmap=cmap,extend="neither" if categorical else "both",transform=ccrs.PlateCarree())
+    if categorical and convective is not None:
+        # Distinguish favorable ingredients from a modelled convection signal.
+        if np.any(np.isfinite(convective)&(convective>=.2)):
+            ax.contour(X,Y,np.ma.masked_invalid(convective),levels=[.2],colors=["#365aa4"],linewidths=1.2,transform=ccrs.PlateCarree())
     ax.add_feature(cf.BORDERS.with_scale("50m"),linewidth=.8)
     ax.coastlines("50m",linewidth=.8)
     for name,lat,lon in (("Brest",48.39,-4.49),("Paris",48.86,2.35),("Lille",50.63,3.06),("Bordeaux",44.84,-.58),("Lyon",45.76,4.84),("Marseille",43.30,5.37),("Strasbourg",48.58,7.75),("Toulouse",43.60,1.44),("Nantes",47.22,-1.55)):
@@ -117,6 +131,10 @@ def render(key,a,run,step):
     if categorical:
         cb.set_ticks([0,1,2,3],labels=["Non marqué","Faible","Favorable","Très favorable"])
     note="Si un orage se déclenche. Classes heuristiques non calibrées ; ni probabilité ni vigilance." if categorical else "Expérimental : ingrédient environnemental, ni probabilité ni vigilance."
+    if categorical:
+        note+="\nContour bleu : pluie convective IFS ≥ 0,2 mm durant les 3 h précédentes, pas confirmation d'orage."
+    elif key in ("srh_10m_3km_approx_m2s2","shear_10m_1km_ms"):
+        note+="\nProfils verticaux espacés : approximation, pas de diagnostic tornadique."
     fig.text(.5,.025,note,ha="center",fontsize=8)
     filename=f"{key}-h{step:03d}.png"
     fig.savefig(OUT/filename,bbox_inches="tight")
@@ -129,7 +147,7 @@ def main():
     client=Client(source="ecmwf",model="ifs",resol="0p25")
     run=client.latest(stream="oper",type="fc",step=max(STEPS),param=["mucape"]).replace(tzinfo=timezone.utc)
     base=dict(date=run.strftime("%Y%m%d"),time=run.hour,stream="oper",type="fc")
-    catalog={"schema":1,"source":"ECMWF IFS Open Data","run_utc":run.isoformat(),"resolution_deg":RES,"experimental":True,"probability":False,"environment_method":"conditional heuristic MUCAPE and 10m–6km shear; not a severity forecast","steps":{}}
+    catalog={"schema":1,"source":"ECMWF IFS Open Data","run_utc":run.isoformat(),"resolution_deg":RES,"experimental":True,"probability":False,"environment_method":"conditional heuristic MUCAPE and 10m–6km shear; not a severity forecast","helicity_method":"approximate Bunkers-style right mover using height-weighted wind, 10m surface proxy, coarse pressure levels","hail_layer_method":"first downward temperature crossings -10 and -30 C, no hail size forecast","steps":{}}
     with TemporaryDirectory() as tmp:
         def retrieve(name,step,params,**kw):
             path=str(Path(tmp)/name)
@@ -149,7 +167,7 @@ def main():
             a["convective_3h_mm"]=np.where(delta>=-0.01,np.maximum(0,delta),np.nan)
             a["severe_environment"]=environment(a["mucape_jkg"],a["shear_10m_6km_ms"])
             np.savez_compressed(OUT/f"ingredients-h{step:03d}.npz",lat=LAT,lon=LON,**a)
-            maps={k:render(k,v,run,step) for k,v in a.items()}
+            maps={k:render(k,v,run,step,a["convective_3h_mm"]) for k,v in a.items()}
             catalog["steps"][str(step)]={"valid_utc":(run+timedelta(hours=step)).isoformat(),"maps":maps}
     (OUT/"latest.json").write_text(json.dumps(catalog,indent=2,allow_nan=False)+"\n")
     print("KFS France experimental maps:",X.size,"grid points;",len(STEPS)*len(MAPS),"maps")
