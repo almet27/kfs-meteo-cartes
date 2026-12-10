@@ -608,7 +608,60 @@ def station_self_test():
     assert station_context(points,t,feed)["candidates"][0]["state"]=="no_wet_gauge_in_sample_not_verified_absence"
     return True
 
+def prospective_candidates(points, persistence, radar, lightning, stations, arome, observation, issued):
+    """Freeze experimental hypotheses before any future-outcome lookup."""
+    if issued<observation: raise ValueError("decision precedes observation")
+    from hashlib import sha256
+    persistent={(z["latest"]["y"],z["latest"]["x"]) for z in persistence["tracks"]}
+    def match(context,p):
+        rows=[r for r in context.get("candidates",[]) if r.get("lat")==p["lat"] and r.get("lon")==p["lon"]]
+        return rows[0] if len(rows)==1 else {"state":context.get("state","unavailable")}
+    rows=[]
+    for p in points:
+        r,l,s,a=(match(c,p) for c in (radar,lightning,stations,arome))
+        evidence=[]
+        if r.get("state")=="prior_precipitation_detected": evidence.append("radar_rain")
+        if s.get("state")=="prior_gauge_precipitation_detected": evidence.append("gauge_rain")
+        if l.get("state")=="prior_optical_lightning_detected": evidence.append("optical_lightning")
+        stable=(p["y"],p["x"]) in persistent
+        classification=("existing_activity_nearby" if evidence else
+            "unconfirmed_persistent_growth" if stable else "unconfirmed_two_scan_growth")
+        key=f'{iso(observation)}|{p["y"]}|{p["x"]}'
+        rows.append({"candidate_id":sha256(key.encode()).hexdigest()[:24],
+            "observation_utc":iso(observation),"issued_utc":iso(issued),
+            "processing_delay_minutes":(issued-observation).total_seconds()/60,
+            "verification_end_utc":iso(issued+dt.timedelta(minutes=60)),
+            "lat":p["lat"],"lon":p["lon"],"persistent":stable,"classification":classification,
+            "prior_positive_evidence":evidence,"radar_state":r["state"],
+            "lightning_state":l["state"],"station_state":s["state"],"arome_state":a["state"],
+            "cooling_K15":p["cooling_K15"],"height_change_m_s":p["height_change_m_s"],
+            "previous_grid_y":p["previous_y"],"previous_grid_x":p["previous_x"],
+            "grid_y":p["y"],"grid_x":p["x"],"verified_outcome":None,
+            "operational_lead_minutes":None,"eligible_for_publication":False})
+    return {"schema":1,"state":"awaiting_future_observations","candidates":rows,
+            "observation_utc":iso(observation),"issued_utc":iso(issued),
+            "verification_horizon_minutes_provisional":60,
+            "note":"Patch hypotheses only; nearby rain is not proof of an existing thunderstorm. Absence of positive evidence is not a dry baseline. No false alarm or lead-time score without independent time-continuous observations, association and deduplication.",
+            "eligible_for_publication":False}
+
+def prospective_self_test():
+    t=dt.datetime(2026,12,10,17,40,tzinfo=UTC)
+    p={"lat":48.,"lon":2.,"x":10,"y":10,"previous_x":9,"previous_y":9,"cooling_K15":5.,"height_change_m_s":1.2}
+    wet={"state":"ready","candidates":[{"lat":48.,"lon":2.,"state":"prior_precipitation_detected"}]}
+    unknown={"state":"unavailable"}
+    persistence={"tracks":[{"latest":p}]}
+    issued=t+dt.timedelta(minutes=12)
+    a=prospective_candidates([p],persistence,wet,unknown,unknown,unknown,t,issued)["candidates"][0]
+    assert a["classification"]=="existing_activity_nearby" and a["processing_delay_minutes"]==12
+    assert a["operational_lead_minutes"] is None and a["verified_outcome"] is None
+    assert a["verification_end_utc"]==iso(issued+dt.timedelta(hours=1))
+    b=prospective_candidates([p],persistence,unknown,unknown,unknown,unknown,t,issued)["candidates"][0]
+    assert b["classification"]=="unconfirmed_persistent_growth" and b["candidate_id"]==a["candidate_id"]
+    assert prospective_candidates([p],{"tracks":[]},unknown,unknown,unknown,unknown,t,issued)["candidates"][0]["classification"]=="unconfirmed_two_scan_growth"
+    return True
+
 def run():
+    prospective_test=prospective_self_test()
     station_test=station_self_test()
     radar_test=radar_self_test()
     arome_test=arome_self_test()
@@ -677,8 +730,9 @@ def run():
                        "geometric_agreement":bool(agreement),
                        "quality_validated":False,"eligible_for_publication":False,
                        "reason":"quality flags and geometry require independent validation" if agreement else "parallax discrepancy or insufficient evidence"})
+    prospective=prospective_candidates(selected['joint_locations'],persistence,radar,lightning,stations,arome,t,dt.datetime.now(UTC))
     # No cooling computed from unmatched, uncorrected pixels.
-    print(json.dumps({"status":"three_scan_persistence_diagnostic","corrected_grid_overlap":coverage,"tracking_self_test":synthetic,"experimental_tracking":tracking,"matching_sensitivity":sensitivity,"three_scan_persistence":persistence,"lightning_self_test":lightning_test,"lightning_context":lightning,"arome_self_test":arome_test,"arome_context":arome,"radar_self_test":radar_test,"radar_context":radar,"station_self_test":station_test,"station_context":stations,"scans":out,"quality_and_parallax_pending":True,
+    print(json.dumps({"status":"three_scan_persistence_diagnostic","corrected_grid_overlap":coverage,"tracking_self_test":synthetic,"experimental_tracking":tracking,"matching_sensitivity":sensitivity,"three_scan_persistence":persistence,"lightning_self_test":lightning_test,"lightning_context":lightning,"arome_self_test":arome_test,"arome_context":arome,"radar_self_test":radar_test,"radar_context":radar,"station_self_test":station_test,"station_context":stations,"prospective_self_test":prospective_test,"prospective_candidates":prospective,"scans":out,"quality_and_parallax_pending":True,
                       "parallax_gate":{"provisional_p90_limit_deg":.03,"minimum_samples":100,"checks":checks,
                                        "eligible_for_publication":False}},allow_nan=False,indent=2))
 if __name__=="__main__":
