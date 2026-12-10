@@ -6,6 +6,8 @@ from pathlib import Path
 from datetime import datetime,timezone,timedelta
 from urllib.parse import urlparse,urljoin,parse_qs
 import requests,h5py,numpy as np
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 from pyproj import CRS,Transformer
 from PIL import Image
 BASE='https://public-api.meteofrance.fr/public/DPRadar/v1/'
@@ -18,13 +20,16 @@ def txt(x):return x.decode() if isinstance(x,bytes) else str(x)
 def time(a,d,t):return datetime.strptime(txt(a[d])+txt(a[t]),'%Y%m%d%H%M%S').replace(tzinfo=timezone.utc)
 def get():
     h={'apikey':os.environ['METEOFRANCE_API_KEY']}
-    r=requests.get(BASE+'mosaiques/METROPOLE/observations/LAME_D_EAU',headers=h,timeout=25);r.raise_for_status()
+    # Retry transient upstream errors without bypassing validation or altering timestamps.
+    session=requests.Session()
+    session.mount('https://public-api.meteofrance.fr/',HTTPAdapter(max_retries=Retry(total=4,connect=2,read=2,status=4,backoff_factor=2,status_forcelist=(429,500,502,503,504),allowed_methods=frozenset({'GET'}),respect_retry_after_header=True)))
+    r=session.get(BASE+'mosaiques/METROPOLE/observations/LAME_D_EAU',headers=h,timeout=(8,20));r.raise_for_status()
     links=[l for l in r.json()['links'] if l.get('rel','').endswith('/data') and parse_qs(urlparse(l['href']).query).get('maille')==['500']]
     if len(links)!=1:raise ValueError('Unexpected 500m catalog')
     l=links[0];url=urljoin(BASE,l['href']);p=urlparse(url)
     if p.scheme!='https' or p.hostname!='public-api.meteofrance.fr':raise ValueError('Unexpected upstream URL')
     b=bytearray()
-    with requests.get(url,headers=h,timeout=(15,90),stream=True) as r:
+    with session.get(url,headers=h,timeout=(15,90),stream=True) as r:
         r.raise_for_status()
         for chunk in r.iter_content(1024*1024):
             b.extend(chunk)
