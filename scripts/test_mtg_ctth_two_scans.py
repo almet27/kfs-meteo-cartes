@@ -366,7 +366,86 @@ def lightning_self_test():
     assert lightning_context(points,t+dt.timedelta(hours=3),feed)["candidates"][0]["state"]=="outside_retained_period"
     return True
 
+def arome_context(points, observation, get_json, radius_km=15):
+    """Match the existing KFS ARÔME initiation grid; diagnostic only."""
+    import re
+    from math import radians, sin, cos, asin, sqrt
+    def parse(v):
+        return dt.datetime.fromisoformat(v.replace("Z","+00:00"))
+    def distance(lat,lon,a,b):
+        p,q=radians(lat),radians(a)
+        h=sin((q-p)/2)**2+cos(p)*cos(q)*sin(radians(b-lon)/2)**2
+        return 6371*2*asin(sqrt(max(0,min(1,h))))
+    result={"source":"KFS ARÔME initiation","state":"unavailable","radius_km":radius_km,
+            "eligible_for_publication":False,"candidates":[]}
+    try:
+        m=get_json("manifest.json")
+        if m["schema"]!=1 or m["resolution_degrees"]!=.05 or m["bounds"]!=[-6,10,41,52]: return result
+        run=parse(m["run_utc"])
+        if not dt.timedelta(0)<=observation-run<=dt.timedelta(hours=12): 
+            result["state"]="run_not_valid_at_observation"
+            return result
+        frames=[]
+        for f in m["frames"]:
+            if not re.fullmatch(r"init-\d{10}-h\d{2}\.json",f["file"]): continue
+            valid=parse(f["valid_utc"])
+            if valid>=run and abs((valid-observation).total_seconds())<=1800:
+                frames.append((abs((valid-observation).total_seconds()),valid,f["file"]))
+        if not frames:
+            result["state"]="no_nearby_validity"
+            return result
+        _,valid,file=min(frames)
+        d=get_json(file)
+        if d["schema"]!=1 or d["run_utc"]!=m["run_utc"] or parse(d["valid_utc"])!=valid or not .8<=d["coverage"]<=1: return result
+        cells=d["cells"]
+        if not isinstance(cells,list) or len(cells)>70400: return result
+        for c in cells:
+            if not isinstance(c,list) or len(c)!=3 or any(type(v) is not int for v in c) or not (0<=c[0]<320 and 0<=c[1]<220 and c[2] in (1,2)): return result
+        result.update(state="ready",run_utc=m["run_utc"],valid_utc=d["valid_utc"],
+                      validity_offset_minutes=(valid-observation).total_seconds()/60,
+                      grid_coverage=d["coverage"],model_candidate_cells=len(cells))
+        for p in points:
+            lat,lon=p["lat"],p["lon"]
+            row={"lat":lat,"lon":lon,"model_level":None}
+            if not (-6<=lon<10 and 41<lat<=52):
+                row["state"]="outside_model_domain"
+            else:
+                nearby=[c[2] for c in cells if abs(52-c[1]*.05-lat)<.2 and abs(-6+c[0]*.05-lon)<.3
+                        and distance(lat,lon,52-c[1]*.05,-6+c[0]*.05)<=radius_km]
+                row.update(state="model_support_detected" if nearby else "no_model_candidate_nearby_not_no_risk",
+                           model_level=max(nearby) if nearby else None,nearby_model_cells=len(nearby))
+            result["candidates"].append(row)
+        return result
+    except Exception as exc:
+        result["state"]="unavailable"
+        result["error_type"]=type(exc).__name__
+        return result
+
+def load_arome_json(file):
+    from urllib.request import urlopen
+    with urlopen("https://github.com/almet27/kfs-meteo-cartes/releases/download/arome-initiation/"+file,timeout=12) as stream:
+        raw=stream.read(2000001)
+    if len(raw)>2000000: raise ValueError("model snapshot too large")
+    return json.loads(raw)
+
+def arome_self_test():
+    t=dt.datetime(2026,12,10,17,40,tzinfo=UTC)
+    run="2026-12-10T12:00:00Z"; valid="2026-12-10T18:00:00Z"
+    file="init-2026121012-h06.json"
+    manifest={"schema":1,"resolution_degrees":.05,"bounds":[-6,10,41,52],
+              "run_utc":run,"frames":[{"valid_utc":valid,"file":file}]}
+    frame={"schema":1,"run_utc":run,"valid_utc":valid,"coverage":.95,"cells":[[160,80,2]]}
+    get=lambda f: manifest if f=="manifest.json" else frame
+    result=arome_context([{"lat":48.,"lon":2.},{"lat":46.,"lon":2.}],t,get)
+    assert result["state"]=="ready" and result["candidates"][0]["model_level"]==2
+    assert result["candidates"][1]["model_level"] is None
+    assert arome_context([],t-dt.timedelta(hours=8),get)["state"]=="run_not_valid_at_observation"
+    frame["coverage"]=.5
+    assert arome_context([],t,get)["state"]=="unavailable"
+    return True
+
 def run():
+    arome_test=arome_self_test()
     synthetic=tracking_self_test()
     lightning_test=lightning_self_test()
     import eumdac
@@ -414,6 +493,7 @@ def run():
                  'quality_validated':False,'eligible_for_publication':False}
     sensitivity={'baseline':tracking,'support_16':selected}
     lightning=lightning_context(selected['joint_locations'],t,load_lightning_snapshot())
+    arome=arome_context(selected['joint_locations'],t,load_arome_json)
     # A diagnostic gate, not an operational validation: tolerances are
     # provisional. Never mark CTTH as trusted just because geometry agrees.
     checks=[]
@@ -430,7 +510,7 @@ def run():
                        "quality_validated":False,"eligible_for_publication":False,
                        "reason":"quality flags and geometry require independent validation" if agreement else "parallax discrepancy or insufficient evidence"})
     # No cooling computed from unmatched, uncorrected pixels.
-    print(json.dumps({"status":"three_scan_persistence_diagnostic","corrected_grid_overlap":coverage,"tracking_self_test":synthetic,"experimental_tracking":tracking,"matching_sensitivity":sensitivity,"three_scan_persistence":persistence,"lightning_self_test":lightning_test,"lightning_context":lightning,"scans":out,"quality_and_parallax_pending":True,
+    print(json.dumps({"status":"three_scan_persistence_diagnostic","corrected_grid_overlap":coverage,"tracking_self_test":synthetic,"experimental_tracking":tracking,"matching_sensitivity":sensitivity,"three_scan_persistence":persistence,"lightning_self_test":lightning_test,"lightning_context":lightning,"arome_self_test":arome_test,"arome_context":arome,"scans":out,"quality_and_parallax_pending":True,
                       "parallax_gate":{"provisional_p90_limit_deg":.03,"minimum_samples":100,"checks":checks,
                                        "eligible_for_publication":False}},allow_nan=False,indent=2))
 if __name__=="__main__":
