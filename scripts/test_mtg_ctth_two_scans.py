@@ -660,7 +660,86 @@ def prospective_self_test():
     assert prospective_candidates([p],{"tracks":[]},unknown,unknown,unknown,unknown,t,issued)["candidates"][0]["classification"]=="unconfirmed_two_scan_growth"
     return True
 
+def verify_future_radar(hypothesis, load, as_of, threshold_mm=.1):
+    """Retrospective fixed-neighborhood evidence; NOT verified storm onset or skill."""
+    if hypothesis.get("schema")!=1 or hypothesis.get("eligible_for_publication") is not False:
+        raise ValueError("invalid frozen hypothesis")
+    def stamp(v):
+        d=dt.datetime.fromisoformat(v.replace("Z","+00:00"))
+        if d.tzinfo is None: raise ValueError("naive timestamp")
+        return d.astimezone(UTC)
+    issued=stamp(hypothesis["issued_utc"])
+    end=issued+dt.timedelta(minutes=60)
+    out={"schema":1,"state":"window_open","issued_utc":iso(issued),"window_end_utc":iso(end),
+         "threshold_mm_5min_provisional":threshold_mm,"radius_km":15,"candidates":[],
+         "eligible_for_publication":False,"note":"Fixed-neighborhood rainfall evidence only; no storm association, onset or false-alarm claims."}
+    if as_of<end+dt.timedelta(minutes=15): return out
+    out["state"]="diagnostic_complete"
+    candidates=hypothesis["candidates"]
+    if not isinstance(candidates,list) or len(candidates)>2000: raise ValueError("invalid candidates")
+    active=[p for p in candidates if p["classification"]!="existing_activity_nearby"]
+    if any(stamp(p["issued_utc"])!=issued or stamp(p["verification_end_utc"])!=end for p in candidates):
+        raise ValueError("candidate timestamp mismatch")
+    # Only complete five-minute accumulation intervals after actual issue time.
+    first=issued.replace(minute=issued.minute//5*5,second=0,microsecond=0)
+    if first<issued: first+=dt.timedelta(minutes=5)
+    first+=dt.timedelta(minutes=5)
+    times=[]
+    while first<=end:
+        times.append(first);first+=dt.timedelta(minutes=5)
+    evidence={p["candidate_id"]:[] for p in active}
+    for t in times if active else []:
+        try:
+            d=load(t)
+        except Exception:
+            d=None
+        # Use exactly the requested timestamp. Never substitute an earlier frame.
+        ctx=radar_context(active,t,lambda s: d if s==t else None)
+        rows={(r["lat"],r["lon"]):r for r in ctx["candidates"]} if ctx["state"]=="ready" else {}
+        for p in active:
+            r=rows.get((p["lat"],p["lon"]),{})
+            v=r.get("peak_mm_5min")
+            evidence[p["candidate_id"]].append({"valid_utc":iso(t),"peak_mm_5min":v})
+    for p in candidates:
+        row={"candidate_id":p["candidate_id"],"classification":p["classification"],
+             "state":"excluded_prior_activity","expected_frames":len(times),"usable_frames":0,
+             "first_observed_positive_end_utc":None,"minutes_after_issue_to_positive_end":None,
+             "operational_lead_minutes":None,"verified_outcome":None}
+        if p["classification"]!="existing_activity_nearby":
+            frames=evidence[p["candidate_id"]]
+            usable=[r for r in frames if r["peak_mm_5min"] is not None]
+            hits=[r for r in usable if r["peak_mm_5min"]>=threshold_mm]
+            row.update(usable_frames=len(usable),frames=frames,
+                state="future_nearby_rain_detected" if hits else "incomplete_radar_coverage" if len(usable)<len(times) else "no_threshold_hit_in_samples_not_verified_false_alarm")
+            if hits:
+                t=stamp(hits[0]["valid_utc"])
+                row.update(first_observed_positive_end_utc=iso(t),
+                           minutes_after_issue_to_positive_end=(t-issued).total_seconds()/60)
+        out["candidates"].append(row)
+    return out
+
+def future_radar_self_test():
+    t=dt.datetime(2026,12,10,17,42,tzinfo=UTC)
+    lon,lat=np.meshgrid(np.linspace(-6,10,401),np.linspace(52,41,276))
+    mm=np.zeros(lon.shape); mm[100,200]=.5
+    p={"candidate_id":"test","lat":48.,"lon":2.,"issued_utc":iso(t),
+       "verification_end_utc":iso(t+dt.timedelta(hours=1)),"classification":"unconfirmed_two_scan_growth"}
+    h={"schema":1,"eligible_for_publication":False,"issued_utc":iso(t),"candidates":[p]}
+    def get(s):
+        return dict(schema=np.array(1),source=np.array("Météo-France ACRR 500m"),unit=np.array("mm"),
+            interval_minutes=np.array(5),valid_utc=np.array(iso(s)),lon=lon,lat=lat,values=mm,
+            quality=np.full(lon.shape,90,dtype=np.uint8),coverage=np.ones(lon.shape,dtype=bool))
+    assert verify_future_radar(h,get,t)["state"]=="window_open"
+    row=verify_future_radar(h,get,t+dt.timedelta(minutes=75))["candidates"][0]
+    assert row["minutes_after_issue_to_positive_end"]==8 and row["operational_lead_minutes"] is None
+    row=verify_future_radar(h,lambda s:None,t+dt.timedelta(minutes=75))["candidates"][0]
+    assert row["state"]=="incomplete_radar_coverage"
+    p["classification"]="existing_activity_nearby"
+    assert verify_future_radar(h,lambda s:None,t+dt.timedelta(minutes=75))["candidates"][0]["state"]=="excluded_prior_activity"
+    return True
+
 def run():
+    future_test=future_radar_self_test()
     prospective_test=prospective_self_test()
     station_test=station_self_test()
     radar_test=radar_self_test()
@@ -732,11 +811,17 @@ def run():
                        "reason":"quality flags and geometry require independent validation" if agreement else "parallax discrepancy or insufficient evidence"})
     prospective=prospective_candidates(selected['joint_locations'],persistence,radar,lightning,stations,arome,t,dt.datetime.now(UTC))
     # No cooling computed from unmatched, uncorrected pixels.
-    print(json.dumps({"status":"three_scan_persistence_diagnostic","corrected_grid_overlap":coverage,"tracking_self_test":synthetic,"experimental_tracking":tracking,"matching_sensitivity":sensitivity,"three_scan_persistence":persistence,"lightning_self_test":lightning_test,"lightning_context":lightning,"arome_self_test":arome_test,"arome_context":arome,"radar_self_test":radar_test,"radar_context":radar,"station_self_test":station_test,"station_context":stations,"prospective_self_test":prospective_test,"prospective_candidates":prospective,"scans":out,"quality_and_parallax_pending":True,
+    print(json.dumps({"status":"three_scan_persistence_diagnostic","corrected_grid_overlap":coverage,"tracking_self_test":synthetic,"experimental_tracking":tracking,"matching_sensitivity":sensitivity,"three_scan_persistence":persistence,"lightning_self_test":lightning_test,"lightning_context":lightning,"arome_self_test":arome_test,"arome_context":arome,"radar_self_test":radar_test,"radar_context":radar,"station_self_test":station_test,"station_context":stations,"future_radar_self_test":future_test,"prospective_self_test":prospective_test,"prospective_candidates":prospective,"scans":out,"quality_and_parallax_pending":True,
                       "parallax_gate":{"provisional_p90_limit_deg":.03,"minimum_samples":100,"checks":checks,
                                        "eligible_for_publication":False}},allow_nan=False,indent=2))
 if __name__=="__main__":
-    try: run()
+    import sys
+    try:
+        if len(sys.argv)==3 and sys.argv[1]=="--verify-record":
+            record=json.loads(Path(sys.argv[2]).read_text())
+            print(json.dumps(verify_future_radar(record["diagnostic"]["prospective_candidates"],load_radar_npz,dt.datetime.now(UTC)),indent=2,allow_nan=False))
+        elif len(sys.argv)==1: run()
+        else: raise ValueError("usage: test_mtg_ctth_two_scans.py [--verify-record diagnostic.json]")
     except Exception as e:
         print("Two-scan test failed:",type(e).__name__,str(e)[:500] if isinstance(e,ValueError) else "")
         raise SystemExit(1)
