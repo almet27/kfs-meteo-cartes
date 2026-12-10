@@ -80,15 +80,15 @@ jobs:
               assert p["eligible_for_publication"] is False
               assert p["classification"] in ("existing_activity_nearby","unconfirmed_persistent_growth","unconfirmed_two_scan_growth")
               assert all(math.isfinite(p[k]) for k in ("lat","lon","cooling_K15","height_change_m_s"))
-              rows.append({k:p[k] for k in ("lat","lon","classification","cooling_K15","height_change_m_s")})
-          out={"schema":1,"experimental":True,"meteorologically_validated":False,"observation_utc":h["observation_utc"],"issued_utc":h["issued_utc"],"source_run_id":d["run_id"],"candidates":rows}
-          p=Path("experimental/ctth-live.json")
+              rows.append({k:p[k] for k in ("lat","lon","classification","persistent","cooling_K15","height_change_m_s","prior_positive_evidence")})
+          out={"schema":1,"experimental":True,"quality_validated":False,"eligible_for_publication":False,"observation_utc":h["observation_utc"],"issued_utc":h["issued_utc"],"run_id":d["run_id"],"candidates":rows}
+          p=Path("experimental/ctth-live-preview.json")
           p.parent.mkdir(exist_ok=True)
           p.write_text(json.dumps(out,allow_nan=False,separators=(",",":"))+"\n")
           PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add experimental/ctth-live.json
+          git add experimental/ctth-live-preview.json
           if ! git diff --cached --quiet; then
             git commit -m "Archive experimental CTTH display snapshot [skip ci]"
             git push origin HEAD:refs/heads/kfs-initiation-hybride-v1
