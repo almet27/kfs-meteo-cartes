@@ -11,7 +11,9 @@ from PIL import Image
 BASE='https://public-api.meteofrance.fr/public/DPRadar/v1/'
 OUT=Path('mf-radar-preview')
 LEVELS=[.1,.3,1,3,8,15,30]
-COLORS=[(72,61,138,190),(33,28,201,210),(0,163,224,230),(0,130,185,235),(255,221,0,245),(255,129,0,250),(193,0,0,255)]
+PALETTE='kfs-radar-v2'
+# Preserve the calibrated levels and alpha codes; only improve the display palette.
+COLORS=[(72,202,234,190),(0,130,214,210),(15,74,191,230),(18,157,48,235),(239,213,0,245),(255,129,0,250),(193,0,0,255)]
 def txt(x):return x.decode() if isinstance(x,bytes) else str(x)
 def time(a,d,t):return datetime.strptime(txt(a[d])+txt(a[t]),'%Y%m%d%H%M%S').replace(tzinfo=timezone.utc)
 def get():
@@ -79,5 +81,5 @@ def main():
     mm,q=sample(p,lon,lat)
     np.savez_compressed(OUT/f'radar-{name}.npz',schema=np.array(1),source=np.array('Météo-France ACRR 500m'),unit=np.array('mm'),interval_minutes=np.array(5),valid_utc=np.array(t.isoformat()),lon=lon.astype(np.float32),lat=lat.astype(np.float32),values=mm,coverage=np.isfinite(mm),quality=q)
     print('SAMPLED COVERAGE',float(np.isfinite(mm).mean()),'QUALITY',float(np.mean(q[q<=100])),flush=True)
-    (OUT/'manifest.json').write_text(json.dumps({'schema':1,'source':'Météo-France ACRR 500m','valid_utc':t.isoformat(),'interval_minutes':5,'unit':'mm','projection':'KFS-stations-730x735-v2','width':2920,'height':2940,'file':f'radar-{name}-2920.png','verified_geometry_corners':True,'independent_validation':False},indent=2))
+    (OUT/'manifest.json').write_text(json.dumps({'schema':1,'source':'Météo-France ACRR 500m','valid_utc':t.isoformat(),'interval_minutes':5,'unit':'mm','projection':'KFS-stations-730x735-v2','width':2920,'height':2940,'file':f'radar-{name}-2920.png','palette':PALETTE,'verified_geometry_corners':True,'independent_validation':False},indent=2))
 if __name__=='__main__':main()

@@ -95,7 +95,7 @@ jobs:
           for f in old.get('web_frames',[]):
               if now-datetime.fromisoformat(f['observation_utc'])<=timedelta(minutes=45) and all((q/f[k]).is_file() for k in ('file','mobile_file','hd_file')):
                   rows[f['observation_utc']]=f
-          rows[t.isoformat()]={'observation_utc':t.isoformat(),'file':f'radar-{name}-730.png','hd_file':f'radar-{name}-2920.png','mobile_file':f'radar-{name}-1460.png'}
+          rows[t.isoformat()]={'observation_utc':t.isoformat(),'file':f'radar-{name}-730.png','hd_file':f'radar-{name}-2920.png','mobile_file':f'radar-{name}-1460.png','palette':m['palette']}
           frames=sorted(rows.values(),key=lambda f:f['observation_utc'])[-8:]
           doc={'schema':1,'source':'Météo-France ACRR 500m','web_projection':'KFS-stations-730x735-v2','web_frames':frames,'derniere_observation_utc':frames[-1]['observation_utc'],'interval_minutes':5,'native_resolution_m':500,'unit':'mm','render_unit':'mm/h equivalent over 5 min','coverage':'grey = missing','validation':'ODIM corner validation; initial matched comparison without detected displacement'}
           (q/'manifest.json').write_text(json.dumps(doc,indent=2))
