@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Experimental two-scan CTTH decoding test. No production publication."""
+import datetime as dt, json, os, tempfile, zipfile
+from pathlib import Path
+import numpy as np
+from netCDF4 import Dataset
+from satpy import Scene
+from collect_mtg_cloud_mask import product_end, iso, UTC, LON0, LAT0, STEP, NX, NY
+from probe_mtg_ctth_schema import plain, COLLECTION, LIMIT
+
+def get_product(product, root):
+    zpath=root/"product.zip"
+    with product.open() as src,zpath.open("wb") as dst:
+        total=0
+        while chunk:=src.read(1024*1024):
+            total+=len(chunk)
+            if total>LIMIT: raise ValueError("archive limit")
+            dst.write(chunk)
+    with zipfile.ZipFile(zpath) as z:
+        members=[m for m in z.infolist() if m.filename.lower().endswith(".nc")]
+        if len(members)!=1 or members[0].file_size>LIMIT: raise ValueError("unexpected CTTH files")
+        m=members[0]; path=root/Path(m.filename).name
+        with z.open(m) as src,path.open("wb") as dst:
+            total=0
+            while chunk:=src.read(1024*1024):
+                total+=len(chunk)
+                if total>m.file_size or total>LIMIT: raise ValueError("expanded size limit")
+                dst.write(chunk)
+    return path
+
+def decode(path):
+    scene=Scene(reader="fci_l2_nc",filenames=[str(path)])
+    names=scene.available_dataset_names()
+    name=next((n for n in ("cloud_top_temperature","ctth_tempe","ctt","cloud_top_temp") if n in names),None)
+    if not name: raise ValueError("temperature dataset unavailable; names="+str(names))
+    scene.load([name])
+    area=scene[name].attrs.get("area")
+    if area is None: raise ValueError("missing area")
+    lon,lat=np.meshgrid(LON0+STEP*np.arange(NX),LAT0+STEP*np.arange(NY))
+    x,y=area.get_array_indices_from_lonlat(lon,lat)
+    geo=~(np.ma.getmaskarray(x)|np.ma.getmaskarray(y))
+    xx=np.ma.filled(x,0).astype(int); yy=np.ma.filled(y,0).astype(int)
+    with Dataset(path) as ds:
+        projection={k:plain(ds.variables["mtg_geos_projection"].getncattr(k)) for k in ds.variables["mtg_geos_projection"].ncattrs()}
+        v=ds.variables["cloud_top_temperature"]
+        if tuple(v.shape)!=tuple(area.shape) or not np.isclose(float(v.scale_factor),.01) or int(v._FillValue)!=65535: raise ValueError("unexpected temperature packing")
+        geo &= (xx>=0)&(xx<v.shape[1])&(yy>=0)&(yy<v.shape[0])
+        if geo.mean()<.95: raise ValueError("poor geographic coverage")
+        # Crop to the bounding rectangle to avoid materialising every full disk field.
+        x0,x1=xx[geo].min(),xx[geo].max()+1; y0,y1=yy[geo].min(),yy[geo].max()+1
+        def sample(key):
+            v=ds.variables[key]
+            a=np.ma.asarray(v[y0:y1,x0:x1],dtype=np.float32).filled(np.nan)
+            out=np.full(lon.shape,np.nan,dtype=np.float32)
+            out[geo]=a[yy[geo]-y0,xx[geo]-x0]
+            return out
+        temp=sample("cloud_top_temperature"); height=sample("cloud_top_height")
+        dlat=sample("delta_latitude"); dlon=sample("delta_longitude")
+        valid=np.isfinite(temp)&(temp>=170)&(temp<=330)&np.isfinite(height)&(height>=0)&(height<=20000)
+        temp[~valid]=np.nan
+        qualities={}
+        for k in ("quality_status","quality_overall_processing","quality_method","quality_rtm","quality_nwp_parameters","quality_MTG_parameters"):
+            v=ds.variables[k]; a=sample(k)
+            vals,counts=np.unique(a[valid&np.isfinite(a)],return_counts=True)
+            qualities[k]={"attrs":{k:plain(v.getncattr(k)) for k in v.ncattrs()},"counts":{str(float(i)):int(n) for i,n in zip(vals,counts)}}
+        def stats(a,mask):
+            v=a[mask&np.isfinite(a)]
+            return {"n":int(v.size),"min":float(v.min()),"median":float(np.median(v)),"max":float(v.max())} if v.size else {"n":0}
+        return temp,{"geographic_fraction":float(geo.mean()),"retrieval_fraction":float(valid.mean()),"temperature_K":stats(temp,valid),"height_m":stats(height,valid),"parallax_delta_lat_deg":stats(dlat,valid),"parallax_delta_lon_deg":stats(dlon,valid),"projection":projection,"quality":qualities,"quality_validated":False,"parallax_applied":False}
+
+def run():
+    import eumdac
+    now=dt.datetime.now(UTC)
+    key,secret=(os.environ.get(k,"").strip() for k in ("EUMETSAT_CONSUMER_KEY","EUMETSAT_CONSUMER_SECRET"))
+    if not key or not secret: raise RuntimeError("credentials unavailable")
+    store=eumdac.DataStore(eumdac.AccessToken((key,secret)))
+    candidates={}
+    for p in store.get_collection(COLLECTION).search(dtstart=(now-dt.timedelta(minutes=100)).replace(tzinfo=None),dtend=now.replace(tzinfo=None)):
+        try:
+            end=product_end(p)
+            if dt.timedelta(0)<=now-end<=dt.timedelta(minutes=70): candidates[end]=p
+        except ValueError: pass
+    if len(candidates)<2: raise RuntimeError("two observations unavailable")
+    t=max(candidates)
+    older=[v for v in candidates if dt.timedelta(minutes=5)<=t-v<=dt.timedelta(minutes=20)]
+    if not older: raise RuntimeError("no consecutive observation")
+    out=[]
+    for stamp in (max(older),t):
+        with tempfile.TemporaryDirectory() as tmp:
+            _,summary=decode(get_product(candidates[stamp],Path(tmp)))
+        summary["observation_utc"]=iso(stamp)
+        out.append(summary)
+    # No cooling computed from unmatched, uncorrected pixels.
+    print(json.dumps({"status":"two_scan_diagnostic","scans":out,"quality_and_parallax_pending":True},allow_nan=False,indent=2))
+if __name__=="__main__":
+    try: run()
+    except Exception as e:
+        print("Two-scan test failed:",type(e).__name__,str(e)[:500] if isinstance(e,ValueError) else "")
+        raise SystemExit(1)
