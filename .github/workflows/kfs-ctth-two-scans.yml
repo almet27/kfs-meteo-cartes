@@ -28,4 +28,41 @@ jobs:
         env:
           EUMETSAT_CONSUMER_KEY: ${{ secrets.EUMETSAT_CONSUMER_KEY }}
           EUMETSAT_CONSUMER_SECRET: ${{ secrets.EUMETSAT_CONSUMER_SECRET }}
-        run: python scripts/test_mtg_ctth_two_scans.py
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p ctth-diagnostics
+          python scripts/test_mtg_ctth_two_scans.py | tee ctth-diagnostics/run-output.txt
+      - name: Extract and validate immutable diagnostic record
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          p=Path("ctth-diagnostics")
+          raw=(p/"run-output.txt").read_text()
+          decoder=json.JSONDecoder()
+          documents=[]
+          for i,c in enumerate(raw):
+              if c!="{" or (i and raw[i-1]!="\n"): continue
+              try:
+                  d,_=decoder.raw_decode(raw[i:])
+              except ValueError: continue
+              if isinstance(d,dict) and d.get("status")=="three_scan_persistence_diagnostic":
+                  documents.append(d)
+          assert len(documents)==1, "Expected exactly one diagnostic document"
+          d=documents[0]
+          hypothesis=d["prospective_candidates"]
+          assert hypothesis["schema"]==1 and hypothesis["eligible_for_publication"] is False
+          assert all(x["eligible_for_publication"] is False and x["verified_outcome"] is None for x in hypothesis["candidates"])
+          record={"schema":1,"run_id":os.environ["GITHUB_RUN_ID"],"run_attempt":os.environ["GITHUB_RUN_ATTEMPT"],
+                  "code_sha":os.environ["GITHUB_SHA"],"diagnostic":d}
+          (p/"diagnostic.json").write_text(json.dumps(record,allow_nan=False,separators=(",",":")))
+          print("Archived hypotheses:",len(hypothesis["candidates"]))
+          PY
+      - name: Retain experimental evidence as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ctth-diagnostic-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ctth-diagnostics/diagnostic.json
+          if-no-files-found: error
+          retention-days: 30
