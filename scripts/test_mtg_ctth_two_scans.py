@@ -95,6 +95,41 @@ def parallax_audit(area, xx, yy, valid, height, dlat, dlon, projection):
             "height_residual_m":stats(np.abs(z-h)),"height_bands":bands,
             "validated":False,"note":"Independent ellipsoidal ray test only; CTTH height datum and product flags remain unverified."}
 
+def experimental_remap(area, xx, yy, valid, temp, height, projection):
+    """Regrid independently corrected cloud tops. Diagnostic, not public."""
+    from satpy.modifiers.parallax import get_parallax_corrected_lonlats
+    from pyproj import Transformer
+    take=np.flatnonzero(valid)
+    # Deduplicate native pixels prior to scattering them to the target grid.
+    flat=yy.ravel()[take].astype(np.int64)*area.shape[1]+xx.ravel()[take]
+    _,first=np.unique(flat,return_index=True)
+    take=take[first]
+    xv,yv=area.get_proj_vectors()
+    lon,lat=Transformer.from_crs(area.crs,"EPSG:4326",always_xy=True).transform(xv[xx.ravel()[take]],yv[yy.ravel()[take]])
+    h=height.ravel()[take].astype(float)
+    t=temp.ravel()[take]
+    cl,ca=get_parallax_corrected_lonlats(float(projection["longitude_of_projection_origin"]),0.,float(projection["perspective_point_height"]),lon,lat,h)
+    ok=np.isfinite(cl)&np.isfinite(ca)&np.isfinite(t)&np.isfinite(h)
+    ix=np.rint((cl[ok]-LON0)/STEP).astype(int)
+    iy=np.rint((ca[ok]-LAT0)/STEP).astype(int)
+    inside=(ix>=0)&(ix<NX)&(iy>=0)&(iy<NY)
+    cl=cl[ok][inside]; ca=ca[ok][inside]; ix=ix[inside]; iy=iy[inside]
+    h=h[ok][inside]; t=t[ok][inside]
+    key=iy*NX+ix
+    distance=(cl-(LON0+STEP*ix))**2*np.cos(np.deg2rad(ca))**2+(ca-(LAT0+STEP*iy))**2
+    order=np.lexsort((distance,key))
+    _,first=np.unique(key[order],return_index=True)
+    choice=order[first]
+    gt=np.full((NY,NX),np.nan,dtype=np.float32)
+    gh=np.full_like(gt,np.nan)
+    gt.ravel()[key[choice]]=t[choice]
+    gh.ravel()[key[choice]]=h[choice]
+    return {"source_native_pixels":int(take.size),"inside_target":int(key.size),
+            "filled_target_pixels":int(choice.size),"target_fraction":float(choice.size/(NX*NY)),
+            "collision_count":int(key.size-choice.size),
+            "quality_validated":False,"eligible_for_publication":False,
+            "method":"Satpy cloud height parallax; nearest native pixel to target centre; no interpolation"},gt,gh
+
 def decode(path):
     scene=Scene(reader="fci_l2_nc",filenames=[str(path)])
     names=scene.available_dataset_names()
@@ -152,7 +187,8 @@ def decode(path):
         def stats(a,mask):
             v=a[mask&np.isfinite(a)]
             return {"n":int(v.size),"min":float(v.min()),"median":float(np.median(v)),"max":float(v.max())} if v.size else {"n":0}
-        return temp,{"geographic_fraction":float(geo.mean()),"retrieval_fraction":float(valid.mean()),"temperature_K":stats(temp,valid),"height_m":stats(height,valid),"parallax_delta_lat_deg":stats(dlat,valid),"parallax_delta_lon_deg":stats(dlon,valid),"projection":projection,"quality":qualities,"quality_validated":False,"parallax_applied":False,"parallax_audit":audit,"parallax_packing":packing}
+        remap,gt,gh=experimental_remap(area,xx,yy,valid,temp,height,projection)
+        return (gt,gh),{"experimental_remap":remap,"geographic_fraction":float(geo.mean()),"retrieval_fraction":float(valid.mean()),"temperature_K":stats(temp,valid),"height_m":stats(height,valid),"parallax_delta_lat_deg":stats(dlat,valid),"parallax_delta_lon_deg":stats(dlon,valid),"projection":projection,"quality":qualities,"quality_validated":False,"parallax_applied":False,"parallax_audit":audit,"parallax_packing":packing}
 
 def run():
     import eumdac
@@ -171,11 +207,17 @@ def run():
     older=[v for v in candidates if dt.timedelta(minutes=5)<=t-v<=dt.timedelta(minutes=20)]
     if not older: raise RuntimeError("no consecutive observation")
     out=[]
+    corrected=[]
     for stamp in (max(older),t):
         with tempfile.TemporaryDirectory() as tmp:
-            _,summary=decode(get_product(candidates[stamp],Path(tmp)))
+            fields,summary=decode(get_product(candidates[stamp],Path(tmp)))
+            corrected.append(fields)
         summary["observation_utc"]=iso(stamp)
         out.append(summary)
+    overlap=np.isfinite(corrected[0][0])&np.isfinite(corrected[1][0])
+    # Report coverage only. Same-grid differences are not cloud motion tracking.
+    coverage={"common_pixels":int(overlap.sum()),"common_fraction":float(overlap.mean()),
+              "motion_tracking_applied":False,"cooling_computed":False}
     # A diagnostic gate, not an operational validation: tolerances are
     # provisional. Never mark CTTH as trusted just because geometry agrees.
     checks=[]
@@ -192,7 +234,7 @@ def run():
                        "quality_validated":False,"eligible_for_publication":False,
                        "reason":"quality flags and geometry require independent validation" if agreement else "parallax discrepancy or insufficient evidence"})
     # No cooling computed from unmatched, uncorrected pixels.
-    print(json.dumps({"status":"two_scan_diagnostic","scans":out,"quality_and_parallax_pending":True,
+    print(json.dumps({"status":"two_scan_diagnostic","corrected_grid_overlap":coverage,"scans":out,"quality_and_parallax_pending":True,
                       "parallax_gate":{"provisional_p90_limit_deg":.03,"minimum_samples":100,"checks":checks,
                                        "eligible_for_publication":False}},allow_nan=False,indent=2))
 if __name__=="__main__":
