@@ -95,7 +95,7 @@ def parallax_audit(area, xx, yy, valid, height, dlat, dlon, projection):
             "height_residual_m":stats(np.abs(z-h)),"height_bands":bands,
             "validated":False,"note":"Independent ellipsoidal ray test only; CTTH height datum and product flags remain unverified."}
 
-def experimental_remap(area, xx, yy, valid, temp, height, projection):
+def experimental_remap(area, xx, yy, valid, temp, height, projection, raw_flags):
     """Regrid independently corrected cloud tops. Diagnostic, not public."""
     from satpy.modifiers.parallax import get_parallax_corrected_lonlats
     from pyproj import Transformer
@@ -124,11 +124,16 @@ def experimental_remap(area, xx, yy, valid, temp, height, projection):
     gh=np.full_like(gt,np.nan)
     gt.ravel()[key[choice]]=t[choice]
     gh.ravel()[key[choice]]=h[choice]
+    flags={}
+    for name, grid in raw_flags.items():
+        q=np.full_like(gt,np.nan)
+        q.ravel()[key[choice]]=grid.ravel()[take][ok][inside][choice]
+        flags[name]=q
     return {"source_native_pixels":int(take.size),"inside_target":int(key.size),
             "filled_target_pixels":int(choice.size),"target_fraction":float(choice.size/(NX*NY)),
             "collision_count":int(key.size-choice.size),
             "quality_validated":False,"eligible_for_publication":False,
-            "method":"Satpy cloud height parallax; nearest native pixel to target centre; no interpolation"},gt,gh
+            "method":"Satpy cloud height parallax; nearest native pixel to target centre; no interpolation"},gt,gh,flags
 
 def decode(path):
     scene=Scene(reader="fci_l2_nc",filenames=[str(path)])
@@ -180,21 +185,25 @@ def decode(path):
         audit["packed_value_checks"]=raw_checks
 
         qualities={}
+        raw_flags={}
         for k in ("quality_status","quality_overall_processing","quality_method","quality_rtm","quality_nwp_parameters","quality_MTG_parameters"):
             v=ds.variables[k]; a=sample(k)
+            raw_flags[k]=a
             vals,counts=np.unique(a[valid&np.isfinite(a)],return_counts=True)
             qualities[k]={"attrs":{k:plain(v.getncattr(k)) for k in v.ncattrs()},"counts":{str(float(i)):int(n) for i,n in zip(vals,counts)}}
         def stats(a,mask):
             v=a[mask&np.isfinite(a)]
             return {"n":int(v.size),"min":float(v.min()),"median":float(np.median(v)),"max":float(v.max())} if v.size else {"n":0}
-        remap,gt,gh=experimental_remap(area,xx,yy,valid,temp,height,projection)
-        return (gt,gh),{"experimental_remap":remap,"geographic_fraction":float(geo.mean()),"retrieval_fraction":float(valid.mean()),"temperature_K":stats(temp,valid),"height_m":stats(height,valid),"parallax_delta_lat_deg":stats(dlat,valid),"parallax_delta_lon_deg":stats(dlon,valid),"projection":projection,"quality":qualities,"quality_validated":False,"parallax_applied":False,"parallax_audit":audit,"parallax_packing":packing}
+        remap,gt,gh,flags=experimental_remap(area,xx,yy,valid,temp,height,projection,raw_flags)
+        return (gt,gh,flags),{"experimental_remap":remap,"geographic_fraction":float(geo.mean()),"retrieval_fraction":float(valid.mean()),"temperature_K":stats(temp,valid),"height_m":stats(height,valid),"parallax_delta_lat_deg":stats(dlat,valid),"parallax_delta_lon_deg":stats(dlon,valid),"projection":projection,"quality":qualities,"quality_validated":False,"parallax_applied":False,"parallax_audit":audit,"parallax_packing":packing}
 
 def track_cloud_patches(current, previous, minutes, stride=4):
     """Experimental bidirectional patch matching, never an alert or validation."""
     if not 5 <= minutes <= 20:
         raise ValueError("unexpected scan interval")
-    ct,ch=current; pt,ph=previous
+    ct,ch=current[:2]; pt,ph=previous[:2]
+    cf=current[2] if len(current)>2 else {}
+    pf=previous[2] if len(previous)>2 else {}
     if not (ct.shape==ch.shape==pt.shape==ph.shape):
         raise ValueError("grid shape mismatch")
     ny,nx=ct.shape
@@ -233,7 +242,7 @@ def track_cloud_patches(current, previous, minutes, stride=4):
         if not candidates or candidates[0][0]<.90: return None
         if len(candidates)>1 and candidates[0][0]-candidates[1][0]<.04: return None
         return candidates[0]
-    matches=[]; attempted=0
+    matches=[]; attempted=0; raw_code_groups={}
     for y in range(radius,ny-radius,stride):
         for x in range(radius,nx-radius,stride):
             if not np.isfinite(ct[y,x]): continue
@@ -245,13 +254,25 @@ def track_cloud_patches(current, previous, minutes, stride=4):
             reverse=best(pt,ct,ph,ch,y+dy,x+dx)
             if reverse is None or reverse[2]!=-dy or reverse[3]!=-dx: continue
             matches.append((corr,cooling,rise,dx,dy))
+            for name in sorted(cf.keys() & pf.keys()):
+                c=cf[name][y,x]; p=pf[name][y+dy,x+dx]
+                key=(str(int(c)) if np.isfinite(c) else 'missing')+'<-'+(str(int(p)) if np.isfinite(p) else 'missing')
+                raw_code_groups.setdefault(name,{}).setdefault(key,[]).append((cooling,rise))
     def stats(x):
         return {"median":float(np.median(x)),"p90":float(np.percentile(x,90))} if len(x) else None
     a=np.asarray(matches,dtype=float).reshape(-1,5)
+    groups={}
+    for name, pairs in raw_code_groups.items():
+        groups[name]={}
+        for key, values in pairs.items():
+            z=np.asarray(values)
+            groups[name][key]={"n":len(z),"cooling_K_per_15min":stats(z[:,0]),
+                "height_change_m_per_s":stats(z[:,1]),"joint_signals":int(((z[:,0]>=4)&(z[:,1]>=1)).sum())}
     return {"attempted_patches":attempted,"mutually_matched_patches":len(a),
             "cooling_K_per_15min":stats(a[:,1]),"top_height_change_m_per_s":stats(a[:,2]),
             "experimental_joint_signals":int(((a[:,1]>=4)&(a[:,2]>=1)).sum()),
             "thresholds":{"cooling_K_per_15min":4,"top_height_change_m_per_s":1},
+            "raw_quality_code_transitions":groups,"quality_code_semantics":"not validated; center pixel only; no quality inference",
             "sample_stride_cells":stride,"quality_validated":False,"eligible_for_publication":False,
             "note":"Patch-level diagnostic only; apparent cloud-top height change is not updraft speed; thresholds uncalibrated."}
 
