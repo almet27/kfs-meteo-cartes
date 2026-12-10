@@ -80,8 +80,11 @@ jobs:
               assert p["eligible_for_publication"] is False
               assert p["classification"] in ("existing_activity_nearby","unconfirmed_persistent_growth","unconfirmed_two_scan_growth")
               assert all(math.isfinite(p[k]) for k in ("lat","lon","cooling_K15","height_change_m_s"))
-              rows.append({k:p[k] for k in ("lat","lon","classification","persistent","cooling_K15","height_change_m_s","prior_positive_evidence")})
-          out={"schema":1,"experimental":True,"quality_validated":False,"eligible_for_publication":False,"observation_utc":h["observation_utc"],"issued_utc":h["issued_utc"],"run_id":d["run_id"],"candidates":rows}
+              row={k:p[k] for k in ("lat","lon","classification","persistent","cooling_K15","height_change_m_s","prior_positive_evidence","radar_state","lightning_state","station_state","arome_state")}
+              radar=[r for r in d["diagnostic"]["radar_context"]["candidates"] if r["lat"]==p["lat"] and r["lon"]==p["lon"]]
+              row["radar_peak_mm_5min"]=radar[0].get("peak_mm_5min") if len(radar)==1 else None
+              rows.append(row)
+          out={"schema":1,"experimental":True,"quality_validated":False,"eligible_for_publication":False,"observation_utc":h["observation_utc"],"issued_utc":h["issued_utc"],"run_id":d["run_id"],"candidates":rows,"sources":{"radar":d["diagnostic"]["radar_context"]["state"],"radar_valid_utc":d["diagnostic"]["radar_context"].get("valid_utc"),"arome":d["diagnostic"]["arome_context"]["state"],"stations":d["diagnostic"]["station_context"]["state"],"lightning_feed_end_utc":d["diagnostic"]["lightning_context"].get("feed_end_utc")}}
           p=Path("experimental/ctth-live-preview.json")
           p.parent.mkdir(exist_ok=True)
           p.write_text(json.dumps(out,allow_nan=False,separators=(",",":"))+"\n")
