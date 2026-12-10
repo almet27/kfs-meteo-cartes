@@ -515,7 +515,101 @@ def radar_self_test():
     assert radar_context(points,t,get)["state"]=="unavailable"
     return True
 
+def station_context(points, observation, feed, radius_km=20, max_age_minutes=30):
+    """Observed station context, not a forecast or proof of convective onset."""
+    result={"source":"Météo-France KFS Live stations","state":"unavailable",
+            "radius_km":radius_km,"max_age_minutes":max_age_minutes,
+            "rain_interval_minutes":6,"eligible_for_publication":False,"candidates":[]}
+    if not isinstance(feed,dict) or feed.get("schema")!=1: return result
+    def parse(v):
+        t=dt.datetime.fromisoformat(v.replace("Z","+00:00"))
+        if t.tzinfo is None: raise ValueError("naive timestamp")
+        return t
+    def number(v,lo,hi):
+        return isinstance(v,(int,float)) and not isinstance(v,bool) and np.isfinite(v) and lo<=v<=hi
+    try:
+        generated=parse(feed["generated_utc"])
+        if generated<observation-dt.timedelta(minutes=max_age_minutes):
+            result["state"]="stale_snapshot"
+            return result
+    except (KeyError,ValueError,TypeError,AttributeError): return result
+    rows=[]
+    specs=(("web_weather","web_weather_schema",9),("web_nowcast","web_nowcast_schema",8))
+    for key,schema,n in specs:
+        raw=feed.get(key)
+        if feed.get(schema)!=1 or not isinstance(raw,list) or len(raw)>10000: continue
+        for r in raw:
+            if not isinstance(r,list) or len(r)!=n or not number(r[0],-180,180) or not number(r[1],-90,90): continue
+            try: t=parse(r[2])
+            except (ValueError,TypeError,AttributeError): continue
+            age=(observation-t).total_seconds()/60
+            if not 0<=age<=max_age_minutes or t>generated: continue
+            if key=="web_weather":
+                if not isinstance(r[8],(str,int)) or isinstance(r[8],bool) or not number(r[3],0,100): continue
+                vals={"rain_mm_6min":r[3],"station_id":str(r[8])}
+            else:
+                vals={k:v for k,v,lo,hi in (("temperature_c",r[4],-55,55),("dewpoint_c",r[5],-80,55),("humidity_pct",r[6],0,100),("wind_kmh",r[7],0,250)) if number(v,lo,hi)}
+                if not vals: continue
+            rows.append({"lon":r[0],"lat":r[1],"observation_utc":iso(t),"age_minutes":age,**vals})
+    if not rows:
+        result["state"]="no_time_matched_measurements"
+        return result
+    result.update(state="ready",generated_utc=iso(generated),eligible_rows=len(rows))
+    def dist(a,b,c,d):
+        p,q=np.radians([a,c])
+        h=np.sin((q-p)/2)**2+np.cos(p)*np.cos(q)*np.sin(np.radians(d-b)/2)**2
+        return float(2*6371*np.arcsin(np.sqrt(np.clip(h,0,1))))
+    for p in points:
+        nearby=[]
+        for row in rows:
+            km=dist(p["lat"],p["lon"],row["lat"],row["lon"])
+            if km<=radius_km: nearby.append({**row,"distance_km":round(km,2)})
+        gauges={}
+        for row in nearby:
+            if "rain_mm_6min" not in row: continue
+            sid=row["station_id"]
+            if sid not in gauges or row["age_minutes"]<gauges[sid]["age_minutes"]: gauges[sid]=row
+        wet=[row for row in gauges.values() if row["rain_mm_6min"]>0]
+        env=[row for row in nearby if "station_id" not in row]
+        result["candidates"].append({"lat":p["lat"],"lon":p["lon"],
+            "state":"prior_gauge_precipitation_detected" if wet else "no_wet_gauge_in_sample_not_verified_absence" if gauges else "no_nearby_gauge",
+            "nearby_gauges":len(gauges),"wet_gauges":len(wet),
+            "max_rain_mm_6min":max((r["rain_mm_6min"] for r in gauges.values()),default=None),
+            "nearest_gauges":sorted(gauges.values(),key=lambda r:r["distance_km"])[:5],
+            "nearest_environment":sorted(env,key=lambda r:r["distance_km"])[:5]})
+    return result
+
+def load_station_snapshot():
+    from urllib.request import urlopen
+    try:
+        with urlopen("https://raw.githubusercontent.com/almet27/kfs-meteo-cartes/kfs-live-stations-snapshot/live-temperatures.json",timeout=12) as stream:
+            raw=stream.read(4000001)
+        if len(raw)>4000000: return None
+        return json.loads(raw)
+    except Exception:
+        return None
+
+def station_self_test():
+    t=dt.datetime(2026,12,10,17,40,tzinfo=UTC)
+    ts=iso(t-dt.timedelta(minutes=4))
+    points=[{"lat":48.,"lon":2.}]
+    feed={"schema":1,"generated_utc":iso(t),"web_weather_schema":1,"web_nowcast_schema":1,
+          "web_weather":[[2.,48.,ts,.4,None,None,None,None,"wet"],
+                         [2.,48.,iso(t+dt.timedelta(minutes=2)),99,None,None,None,None,"future"],
+                         [2.,48.,ts,None,None,None,None,None,"missing"],
+                         [2.,48.,iso(t-dt.timedelta(minutes=60)),90,None,None,None,None,"old"]],
+          "web_nowcast":[[2.,48.,ts,100,12,10,85,8]]}
+    hit=station_context(points,t,feed)["candidates"][0]
+    assert hit["nearby_gauges"]==1 and hit["wet_gauges"]==1 and hit["max_rain_mm_6min"]==.4
+    assert hit["nearest_environment"][0]["humidity_pct"]==85
+    assert station_context(points,t+dt.timedelta(hours=1),feed)["state"]=="stale_snapshot"
+    assert station_context([{"lat":45.,"lon":2.}],t,feed)["candidates"][0]["state"]=="no_nearby_gauge"
+    feed["web_weather"][0][3]=0
+    assert station_context(points,t,feed)["candidates"][0]["state"]=="no_wet_gauge_in_sample_not_verified_absence"
+    return True
+
 def run():
+    station_test=station_self_test()
     radar_test=radar_self_test()
     arome_test=arome_self_test()
     synthetic=tracking_self_test()
@@ -567,6 +661,7 @@ def run():
     lightning=lightning_context(selected['joint_locations'],t,load_lightning_snapshot())
     arome=arome_context(selected['joint_locations'],t,load_arome_json)
     radar=radar_context(selected['joint_locations'],t,load_radar_npz)
+    stations=station_context(selected['joint_locations'],t,load_station_snapshot())
     # A diagnostic gate, not an operational validation: tolerances are
     # provisional. Never mark CTTH as trusted just because geometry agrees.
     checks=[]
@@ -583,7 +678,7 @@ def run():
                        "quality_validated":False,"eligible_for_publication":False,
                        "reason":"quality flags and geometry require independent validation" if agreement else "parallax discrepancy or insufficient evidence"})
     # No cooling computed from unmatched, uncorrected pixels.
-    print(json.dumps({"status":"three_scan_persistence_diagnostic","corrected_grid_overlap":coverage,"tracking_self_test":synthetic,"experimental_tracking":tracking,"matching_sensitivity":sensitivity,"three_scan_persistence":persistence,"lightning_self_test":lightning_test,"lightning_context":lightning,"arome_self_test":arome_test,"arome_context":arome,"radar_self_test":radar_test,"radar_context":radar,"scans":out,"quality_and_parallax_pending":True,
+    print(json.dumps({"status":"three_scan_persistence_diagnostic","corrected_grid_overlap":coverage,"tracking_self_test":synthetic,"experimental_tracking":tracking,"matching_sensitivity":sensitivity,"three_scan_persistence":persistence,"lightning_self_test":lightning_test,"lightning_context":lightning,"arome_self_test":arome_test,"arome_context":arome,"radar_self_test":radar_test,"radar_context":radar,"station_self_test":station_test,"station_context":stations,"scans":out,"quality_and_parallax_pending":True,
                       "parallax_gate":{"provisional_p90_limit_deg":.03,"minimum_samples":100,"checks":checks,
                                        "eligible_for_publication":False}},allow_nan=False,indent=2))
 if __name__=="__main__":
