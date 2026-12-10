@@ -410,8 +410,10 @@ def arome_context(points, observation, get_json, radius_km=15):
             if not (-6<=lon<10 and 41<lat<=52):
                 row["state"]="outside_model_domain"
             else:
-                nearby=[c[2] for c in cells if abs(52-c[1]*.05-lat)<.2 and abs(-6+c[0]*.05-lon)<.3
-                        and distance(lat,lon,52-c[1]*.05,-6+c[0]*.05)<=radius_km]
+                # Generator groups five 0.01-degree samples per axis.
+                # Locate each block at its sample center, not its NW corner.
+                nearby=[c[2] for c in cells if abs(51.98-c[1]*.05-lat)<.2 and abs(-5.98+c[0]*.05-lon)<.3
+                        and distance(lat,lon,51.98-c[1]*.05,-5.98+c[0]*.05)<=radius_km]
                 row.update(state="model_support_detected" if nearby else "no_model_candidate_nearby_not_no_risk",
                            model_level=max(nearby) if nearby else None,nearby_model_cells=len(nearby))
             result["candidates"].append(row)
@@ -439,6 +441,9 @@ def arome_self_test():
     result=arome_context([{"lat":48.,"lon":2.},{"lat":46.,"lon":2.}],t,get)
     assert result["state"]=="ready" and result["candidates"][0]["model_level"]==2
     assert result["candidates"][1]["model_level"] is None
+    # Sub-kilometre query distinguishes the block center from its NW corner.
+    assert arome_context([{"lat":47.98,"lon":2.02}],t,get,radius_km=.5)["candidates"][0]["model_level"]==2
+    assert arome_context([{"lat":48.,"lon":2.}],t,get,radius_km=.5)["candidates"][0]["model_level"] is None
     assert arome_context([],t-dt.timedelta(hours=8),get)["state"]=="run_not_valid_at_observation"
     frame["coverage"]=.5
     assert arome_context([],t,get)["state"]=="unavailable"
