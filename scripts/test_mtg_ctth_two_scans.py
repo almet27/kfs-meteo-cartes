@@ -141,8 +141,25 @@ def run():
             _,summary=decode(get_product(candidates[stamp],Path(tmp)))
         summary["observation_utc"]=iso(stamp)
         out.append(summary)
+    # A diagnostic gate, not an operational validation: tolerances are
+    # provisional. Never mark CTTH as trusted just because geometry agrees.
+    checks=[]
+    for scan in out:
+        audit=scan.get("parallax_audit",{})
+        lat=audit.get("add_lat_abs_error_deg") or {}
+        lon=audit.get("add_lon_abs_error_deg") or {}
+        lat90=lat.get("p90"); lon90=lon.get("p90")
+        enough=audit.get("n",0)>=100
+        agreement=enough and lat90 is not None and lon90 is not None and lat90<=.03 and lon90<=.03
+        checks.append({"observation_utc":scan["observation_utc"],"sample_count":audit.get("n",0),
+                       "latitude_p90_abs_error_deg":lat90,"longitude_p90_abs_error_deg":lon90,
+                       "geometric_agreement":bool(agreement),
+                       "quality_validated":False,"eligible_for_publication":False,
+                       "reason":"quality flags and geometry require independent validation" if agreement else "parallax discrepancy or insufficient evidence"})
     # No cooling computed from unmatched, uncorrected pixels.
-    print(json.dumps({"status":"two_scan_diagnostic","scans":out,"quality_and_parallax_pending":True},allow_nan=False,indent=2))
+    print(json.dumps({"status":"two_scan_diagnostic","scans":out,"quality_and_parallax_pending":True,
+                      "parallax_gate":{"provisional_p90_limit_deg":.03,"minimum_samples":100,"checks":checks,
+                                       "eligible_for_publication":False}},allow_nan=False,indent=2))
 if __name__=="__main__":
     try: run()
     except Exception as e:
