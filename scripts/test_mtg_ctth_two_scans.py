@@ -444,7 +444,79 @@ def arome_self_test():
     assert arome_context([],t,get)["state"]=="unavailable"
     return True
 
+def radar_context(points, observation, load, radius_km=15, min_quality=50):
+    """Read-only, past-only ACRR diagnostic; no precipitation absence claim."""
+    result={"source":"Météo-France ACRR 500m (KFS sampled grid)","state":"unavailable",
+            "radius_km":radius_km,"minimum_quality_provisional":min_quality,
+            "eligible_for_publication":False,"candidates":[]}
+    end=observation.replace(minute=observation.minute//5*5,second=0,microsecond=0)
+    for lag in (0,5,10):
+        stamp=end-dt.timedelta(minutes=lag)
+        try:
+            d=load(stamp)
+            if d is None: continue
+            scalar=lambda k: d[k].item()
+            valid=dt.datetime.fromisoformat(scalar("valid_utc").replace("Z","+00:00"))
+            if (scalar("schema"),scalar("source"),scalar("unit"),scalar("interval_minutes"))!=(1,"Météo-France ACRR 500m","mm",5): continue
+            if valid!=stamp or not 0<=(observation-valid).total_seconds()<=600: continue
+            lon,lat,mm,q,c=(np.asarray(d[k]) for k in ("lon","lat","values","quality","coverage"))
+            if any(a.shape!=(276,401) for a in (lon,lat,mm,q,c)): continue
+            if not (np.allclose(lon,np.linspace(-6,10,401)[None,:],atol=1e-5,rtol=0) and np.allclose(lat,np.linspace(52,41,276)[:,None],atol=1e-5,rtol=0)): continue
+            if c.dtype!=np.bool_ or not np.issubdtype(q.dtype,np.integer): continue
+            good=c&np.isfinite(mm)&(mm>=0)&(q>=min_quality)&(q<=100)
+            if not np.any(good): continue
+        except Exception:
+            continue
+        result.update(state="ready",valid_utc=iso(valid),age_minutes=(observation-valid).total_seconds()/60,
+                      interval_minutes=5,sampled_grid_degrees=.04,domain_good_fraction=float(good.mean()))
+        for p in points:
+            a,b=p["lat"],p["lon"]
+            row={"lat":a,"lon":b,"state":"outside_grid","peak_mm_5min":None}
+            if 41<=a<=52 and -6<=b<=10:
+                # Spherical distance on the sampled grid, not native 500 m cells.
+                h=np.sin(np.radians(lat-a)/2)**2+np.cos(np.radians(a))*np.cos(np.radians(lat))*np.sin(np.radians(lon-b)/2)**2
+                near=2*6371*np.arcsin(np.sqrt(np.clip(h,0,1)))<=radius_km
+                accepted=near&good
+                count=int(near.sum())
+                fraction=float(accepted.sum()/count) if count else 0.
+                row.update(state="insufficient_local_coverage",sample_count=count,good_fraction=fraction)
+                if fraction>=.8 and 41+radius_km/110<=a<=52-radius_km/110 and -6+radius_km/(110*np.cos(np.radians(a)))<=b<=10-radius_km/(110*np.cos(np.radians(a))):
+                    peak=float(mm[accepted].max())
+                    row.update(state="prior_precipitation_detected" if peak>0 else "no_precipitation_in_sample_not_verified_absence",
+                               peak_mm_5min=peak,peak_mm_h_equivalent=peak*12)
+            result["candidates"].append(row)
+        return result
+    return result
+
+def load_radar_npz(stamp):
+    from urllib.request import urlopen
+    import io
+    name=stamp.strftime("%Y%m%d%H%M")
+    with urlopen("https://github.com/almet27/kfs-meteo-cartes/releases/download/mf-radar-hd/radar-"+name+".npz",timeout=8) as stream:
+        raw=stream.read(2000001)
+    if len(raw)>2000000: raise ValueError("radar snapshot too large")
+    with np.load(io.BytesIO(raw),allow_pickle=False) as data:
+        return {k:data[k] for k in ("schema","source","unit","interval_minutes","valid_utc","lon","lat","values","quality","coverage")}
+
+def radar_self_test():
+    t=dt.datetime(2026,12,10,17,40,tzinfo=UTC)
+    lon,lat=np.meshgrid(np.linspace(-6,10,401),np.linspace(52,41,276))
+    mm=np.zeros(lon.shape); mm[100,200]=.5
+    d=dict(schema=np.array(1),source=np.array("Météo-France ACRR 500m"),unit=np.array("mm"),
+           interval_minutes=np.array(5),valid_utc=np.array(iso(t)),lon=lon,lat=lat,values=mm,
+           quality=np.full(lon.shape,90,dtype=np.uint8),coverage=np.ones(lon.shape,dtype=bool))
+    points=[{"lat":48.,"lon":2.}]
+    get=lambda stamp: d if stamp==t else None
+    assert radar_context(points,t,get)["candidates"][0]["peak_mm_5min"]==.5
+    assert radar_context([{"lat":46.,"lon":2.}],t,get)["candidates"][0]["state"]=="no_precipitation_in_sample_not_verified_absence"
+    assert radar_context(points,t-dt.timedelta(minutes=1),get)["state"]=="unavailable"
+    assert radar_context(points,t+dt.timedelta(minutes=11),get)["state"]=="unavailable"
+    d["quality"][:]=0
+    assert radar_context(points,t,get)["state"]=="unavailable"
+    return True
+
 def run():
+    radar_test=radar_self_test()
     arome_test=arome_self_test()
     synthetic=tracking_self_test()
     lightning_test=lightning_self_test()
@@ -494,6 +566,7 @@ def run():
     sensitivity={'baseline':tracking,'support_16':selected}
     lightning=lightning_context(selected['joint_locations'],t,load_lightning_snapshot())
     arome=arome_context(selected['joint_locations'],t,load_arome_json)
+    radar=radar_context(selected['joint_locations'],t,load_radar_npz)
     # A diagnostic gate, not an operational validation: tolerances are
     # provisional. Never mark CTTH as trusted just because geometry agrees.
     checks=[]
@@ -510,7 +583,7 @@ def run():
                        "quality_validated":False,"eligible_for_publication":False,
                        "reason":"quality flags and geometry require independent validation" if agreement else "parallax discrepancy or insufficient evidence"})
     # No cooling computed from unmatched, uncorrected pixels.
-    print(json.dumps({"status":"three_scan_persistence_diagnostic","corrected_grid_overlap":coverage,"tracking_self_test":synthetic,"experimental_tracking":tracking,"matching_sensitivity":sensitivity,"three_scan_persistence":persistence,"lightning_self_test":lightning_test,"lightning_context":lightning,"arome_self_test":arome_test,"arome_context":arome,"scans":out,"quality_and_parallax_pending":True,
+    print(json.dumps({"status":"three_scan_persistence_diagnostic","corrected_grid_overlap":coverage,"tracking_self_test":synthetic,"experimental_tracking":tracking,"matching_sensitivity":sensitivity,"three_scan_persistence":persistence,"lightning_self_test":lightning_test,"lightning_context":lightning,"arome_self_test":arome_test,"arome_context":arome,"radar_self_test":radar_test,"radar_context":radar,"scans":out,"quality_and_parallax_pending":True,
                       "parallax_gate":{"provisional_p90_limit_deg":.03,"minimum_samples":100,"checks":checks,
                                        "eligible_for_publication":False}},allow_nan=False,indent=2))
 if __name__=="__main__":
