@@ -60,6 +60,20 @@ def parallax_audit(area, xx, yy, valid, height, dlat, dlon, projection):
     clon,clat,z=from_xyz.transform(gx+t*(sx-gx),gy+t*(sy-gy),gz+t*(sz-gz))
     elat=clat-lat; elon=(clon-lon+180)%360-180
     slat=dlat.ravel()[take]; slon=dlon.ravel()[take]
+    # Third implementation: public Satpy spherical-earth correction.
+    from satpy.modifiers.parallax import get_parallax_corrected_lonlats
+    from pyproj import Geod
+    satpy_lon,satpy_lat=get_parallax_corrected_lonlats(sat_lon,0.,sat_h,lon,lat,h)
+    _,_,model_distance=Geod(a=a,b=b).inv(clon,clat,satpy_lon,satpy_lat)
+    _,_,product_distance=Geod(a=a,b=b).inv(clon,clat,lon+slon,lat+slat)
+    # Test, but do not assume, a geodetic/geocentric latitude convention mismatch.
+    gc_lat=np.rad2deg(np.arctan((b/a)**2*np.tan(np.deg2rad(lat))))
+    gc_clat=np.rad2deg(np.arctan((b/a)**2*np.tan(np.deg2rad(clat))))
+    lat_hypotheses={"geodetic":elat,"geocentric":gc_clat-gc_lat,
+                    "mixed_geocentric_cloud":gc_clat-lat,
+                    "mixed_geocentric_surface":clat-gc_lat,
+                    "twice_geocentric_difference":elat+2*(gc_lat-lat)}
+
     def stats(v):
         v=np.asarray(v); v=v[np.isfinite(v)]
         return {"median":float(np.median(v)),"p90":float(np.percentile(v,90))} if v.size else None
@@ -68,7 +82,11 @@ def parallax_audit(area, xx, yy, valid, height, dlat, dlon, projection):
         m=(h>=low)&(h<high)
         if m.any():
             bands[f"{low}-{high}m"]={"n":int(m.sum()),"expected_lat_deg":stats(elat[m]),"product_lat_deg":stats(slat[m])}
-    return {"n":int(take.size),"expected_lat_deg":stats(elat),"expected_lon_deg":stats(elon),
+    return {"n":int(take.size),
+            "satpy_vs_ellipsoid_m":stats(model_distance),
+            "product_vs_ellipsoid_m":stats(product_distance),
+            "latitude_convention_abs_error_deg":{k:stats(np.abs(slat-v)) for k,v in lat_hypotheses.items()},
+            "expected_lat_deg":stats(elat),"expected_lon_deg":stats(elon),
             "product_lat_deg":stats(slat),"product_lon_deg":stats(slon),
             "add_lat_abs_error_deg":stats(np.abs(slat-elat)),
             "subtract_lat_abs_error_deg":stats(np.abs(-slat-elat)),
@@ -109,6 +127,23 @@ def decode(path):
         temp[~valid]=np.nan
         audit=parallax_audit(area,xx,yy,valid,height,dlat,dlon,projection)
         packing={k:{a:plain(ds.variables[k].getncattr(a)) for a in ds.variables[k].ncattrs()} for k in ('delta_latitude','delta_longitude','cloud_top_height')}
+        # Verify packed signed values independently of netCDF auto-scaling.
+        raw_checks={}
+        for key,decoded in (("delta_latitude",dlat),("delta_longitude",dlon)):
+            vv=ds.variables[key]
+            vv.set_auto_maskandscale(False)
+            try:
+                raw=np.asarray(vv[y0:y1,x0:x1])
+            finally:
+                vv.set_auto_maskandscale(True)
+            q=raw[yy[valid]-y0,xx[valid]-x0]
+            mask=(q!=int(vv._FillValue))&np.isfinite(decoded[valid])
+            manual=q[mask].astype(float)*float(vv.scale_factor)+float(getattr(vv,"add_offset",0.))
+            delta=np.abs(manual-decoded[valid][mask])
+            raw_checks[key]={"dtype":str(raw.dtype),"n":int(mask.sum()),
+                              "max_decode_error_deg":float(delta.max()) if delta.size else None}
+        audit["packed_value_checks"]=raw_checks
+
         qualities={}
         for k in ("quality_status","quality_overall_processing","quality_method","quality_rtm","quality_nwp_parameters","quality_MTG_parameters"):
             v=ds.variables[k]; a=sample(k)
