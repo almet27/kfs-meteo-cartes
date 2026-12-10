@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "source": "ECMWF IFS Open Data",
-  "run_utc": "2026-12-09T12:00:00+00:00",
+  "run_utc": "2026-12-10T00:00:00+00:00",
   "resolution_deg": 0.25,
   "experimental": true,
   "probability": false,
@@ -10,7 +10,7 @@
   "hail_layer_method": "first downward temperature crossings -10 and -30 C, no hail size forecast",
   "steps": {
     "12": {
-      "valid_utc": "2026-12-10T00:00:00+00:00",
+      "valid_utc": "2026-12-10T12:00:00+00:00",
       "maps": {
         "mucape_jkg": {
           "file": "mucape_jkg-h012.png",
@@ -109,15 +109,15 @@
           "Très favorable"
         ],
         "convective_interval_utc": [
-          "2026-12-09T21:00:00+00:00",
-          "2026-12-10T00:00:00+00:00"
+          "2026-12-10T09:00:00+00:00",
+          "2026-12-10T12:00:00+00:00"
         ],
         "convective_signal_threshold_mm": 0.2,
         "not_tornado_hail_probability": true
       }
     },
     "24": {
-      "valid_utc": "2026-12-10T12:00:00+00:00",
+      "valid_utc": "2026-12-11T00:00:00+00:00",
       "maps": {
         "mucape_jkg": {
           "file": "mucape_jkg-h024.png",
@@ -131,7 +131,7 @@
         },
         "lapse_700_500_k_km": {
           "file": "lapse_700_500_k_km-h024.png",
-          "coverage": 1.0,
+          "coverage": 0.999,
           "unit": "K/km"
         },
         "freezing_level_agl_m": {
@@ -146,7 +146,7 @@
         },
         "convective_3h_mm": {
           "file": "convective_3h_mm-h024.png",
-          "coverage": 1.0,
+          "coverage": 0.952,
           "unit": "mm"
         },
         "severe_environment": {
@@ -166,7 +166,7 @@
         },
         "srh_10m_3km_approx_m2s2": {
           "file": "srh_10m_3km_approx_m2s2-h024.png",
-          "coverage": 1.0,
+          "coverage": 0.999,
           "unit": "m²/s²"
         },
         "hail_growth_layer_depth_m": {
@@ -181,22 +181,22 @@
         },
         "hail_environment": {
           "file": "hail_environment-h024.png",
-          "coverage": 1.0,
+          "coverage": 0.999,
           "unit": "classe"
         },
         "large_hail_environment": {
           "file": "large_hail_environment-h024.png",
-          "coverage": 1.0,
+          "coverage": 0.999,
           "unit": "classe"
         },
         "tornado_environment": {
           "file": "tornado_environment-h024.png",
-          "coverage": 1.0,
+          "coverage": 0.999,
           "unit": "classe"
         },
         "lightning_environment": {
           "file": "lightning_environment-h024.png",
-          "coverage": 1.0,
+          "coverage": 0.952,
           "unit": "classe"
         },
         "mucape_shear_product": {
@@ -216,15 +216,15 @@
           "Très favorable"
         ],
         "convective_interval_utc": [
-          "2026-12-10T09:00:00+00:00",
-          "2026-12-10T12:00:00+00:00"
+          "2026-12-10T21:00:00+00:00",
+          "2026-12-11T00:00:00+00:00"
         ],
         "convective_signal_threshold_mm": 0.2,
         "not_tornado_hail_probability": true
       }
     },
     "48": {
-      "valid_utc": "2026-12-11T12:00:00+00:00",
+      "valid_utc": "2026-12-12T00:00:00+00:00",
       "maps": {
         "mucape_jkg": {
           "file": "mucape_jkg-h048.png",
@@ -273,12 +273,12 @@
         },
         "srh_10m_3km_approx_m2s2": {
           "file": "srh_10m_3km_approx_m2s2-h048.png",
-          "coverage": 1.0,
+          "coverage": 0.997,
           "unit": "m²/s²"
         },
         "hail_growth_layer_depth_m": {
           "file": "hail_growth_layer_depth_m-h048.png",
-          "coverage": 0.999,
+          "coverage": 0.989,
           "unit": "m"
         },
         "temperature_500_c": {
@@ -288,17 +288,17 @@
         },
         "hail_environment": {
           "file": "hail_environment-h048.png",
-          "coverage": 0.999,
+          "coverage": 0.989,
           "unit": "classe"
         },
         "large_hail_environment": {
           "file": "large_hail_environment-h048.png",
-          "coverage": 0.999,
+          "coverage": 0.989,
           "unit": "classe"
         },
         "tornado_environment": {
           "file": "tornado_environment-h048.png",
-          "coverage": 1.0,
+          "coverage": 0.997,
           "unit": "classe"
         },
         "lightning_environment": {
@@ -323,8 +323,8 @@
           "Très favorable"
         ],
         "convective_interval_utc": [
-          "2026-12-11T09:00:00+00:00",
-          "2026-12-11T12:00:00+00:00"
+          "2026-12-11T21:00:00+00:00",
+          "2026-12-12T00:00:00+00:00"
         ],
         "convective_signal_threshold_mm": 0.2,
         "not_tornado_hail_probability": true
@@ -350,7 +350,7 @@
       "https://doi.org/10.5194/nhess-23-3651-2023"
     ]
   },
-  "publication_id": "20261209T12Z-20261209T194918Z",
-  "generated_utc": "2026-12-09T19:49:18.557042+00:00",
+  "publication_id": "20261210T00Z-20261210T090042Z",
+  "generated_utc": "2026-12-10T09:00:42.732768+00:00",
   "published_map_count": 51
 }
