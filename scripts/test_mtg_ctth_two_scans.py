@@ -294,8 +294,81 @@ def tracking_self_test():
     if empty["mutually_matched_patches"]!=0: raise AssertionError("ambiguous flat field accepted")
     return {"translated_cooling_rising":True,"flat_field_rejected":True}
 
+def lightning_context(points, observation, feed, radius_km=20, window_minutes=15):
+    """Positive-only optical lightning evidence. Missing is never clear sky."""
+    from math import radians, sin, cos, asin, sqrt
+    def distance(a,b,c,d):
+        p,q=radians(a),radians(c)
+        h=sin((q-p)/2)**2+cos(p)*cos(q)*sin(radians(d-b)/2)**2
+        return 6371*2*asin(sqrt(max(0,min(1,h))))
+    def time(v):
+        return dt.datetime.fromisoformat(v.replace("Z","+00:00")).timestamp()
+    stamp=observation.timestamp()
+    end=None
+    area=None
+    if isinstance(feed,dict) and feed.get("schema")==1 and feed.get("provider")=="EUMETSAT-MTG-LI-LFL" and feed.get("state")=="ready":
+        try:
+            end=time(feed["latest_product_end_utc"])
+            area=feed["area_wsen"]
+            retention=float(feed["retained_minutes"])
+            if len(area)!=4 or not all(np.isfinite(area)) or not 0<retention<=1440 or not isinstance(feed.get("flashes"),list):
+                end=None
+        except (KeyError,ValueError,TypeError,AttributeError):
+            end=None
+    out=[]
+    for p in points:
+        result={"lat":p["lat"],"lon":p["lon"],"state":"unavailable","nearby_flashes":None}
+        if end is not None:
+            if not (area[0]<=p["lon"]<=area[2] and area[1]<=p["lat"]<=area[3]):
+                result["state"]="outside_feed_area"
+            elif not end-retention*60<=stamp<=end+60:
+                result["state"]="outside_retained_period"
+            else:
+                found=[]
+                for f in feed["flashes"]:
+                    if not isinstance(f,dict): continue
+                    lat,lon,ts=(f.get(k) for k in ("lat","lon","ts"))
+                    if not all(isinstance(v,(int,float)) and not isinstance(v,bool) and np.isfinite(v) for v in (lat,lon,ts)): continue
+                    if not (-90<=lat<=90 and -180<=lon<=180): continue
+                    if stamp-window_minutes*60<=ts<=min(stamp,end) and distance(p["lat"],p["lon"],lat,lon)<=radius_km:
+                        found.append(f)
+                result["nearby_flashes"]=len({f.get("id") for f in found if isinstance(f.get("id"),str)})
+                result["state"]="prior_optical_lightning_detected" if found else "no_flash_in_snapshot_not_verified_absence"
+                result["truncated"]=bool(feed.get("truncated"))
+        out.append(result)
+    return {"source":"EUMETSAT MTG-LI LFL","radius_km":radius_km,"lookback_minutes":window_minutes,
+            "feed_end_utc":feed.get("latest_product_end_utc") if end is not None else None,
+            "candidates":out,"eligible_for_publication":False,
+            "note":"Positive matches only; coverage and collection continuity unverified; no ground strike claim."}
+
+def load_lightning_snapshot():
+    from urllib.request import urlopen
+    try:
+        with urlopen("https://raw.githubusercontent.com/almet27/kfs-meteo-cartes/main/foudre-li/flash-points.json",timeout=12) as stream:
+            raw=stream.read(3000001)
+        if len(raw)>3000000: return None
+        return json.loads(raw)
+    except Exception:
+        return None
+
+def lightning_self_test():
+    t=dt.datetime(2026,12,10,17,40,tzinfo=UTC)
+    points=[{"lat":48.,"lon":2.}]
+    feed={"schema":1,"provider":"EUMETSAT-MTG-LI-LFL","state":"ready","latest_product_end_utc":iso(t),
+          "area_wsen":[-7.5,40.5,10,52],"retained_minutes":120,
+          "flashes":[{"id":"prior","lat":48.01,"lon":2.,"ts":t.timestamp()-60},
+                     {"id":"future","lat":48.01,"lon":2.,"ts":t.timestamp()+60}]}
+    hit=lightning_context(points,t,feed)["candidates"][0]
+    assert hit["state"]=="prior_optical_lightning_detected" and hit["nearby_flashes"]==1
+    feed["flashes"]=[feed["flashes"][1]]
+    assert lightning_context(points,t,feed)["candidates"][0]["state"]=="no_flash_in_snapshot_not_verified_absence"
+    assert lightning_context(points,t,None)["candidates"][0]["state"]=="unavailable"
+    assert lightning_context(points,t+dt.timedelta(hours=3),feed)["candidates"][0]["state"]=="outside_retained_period"
+    return True
+
 def run():
     synthetic=tracking_self_test()
+    lightning_test=lightning_self_test()
     import eumdac
     now=dt.datetime.now(UTC)
     key,secret=(os.environ.get(k,"").strip() for k in ("EUMETSAT_CONSUMER_KEY","EUMETSAT_CONSUMER_SECRET"))
@@ -340,6 +413,7 @@ def run():
                  'persistent_joint_candidates':len(persistent),'tracks':persistent,
                  'quality_validated':False,'eligible_for_publication':False}
     sensitivity={'baseline':tracking,'support_16':selected}
+    lightning=lightning_context(selected['joint_locations'],t,load_lightning_snapshot())
     # A diagnostic gate, not an operational validation: tolerances are
     # provisional. Never mark CTTH as trusted just because geometry agrees.
     checks=[]
@@ -356,7 +430,7 @@ def run():
                        "quality_validated":False,"eligible_for_publication":False,
                        "reason":"quality flags and geometry require independent validation" if agreement else "parallax discrepancy or insufficient evidence"})
     # No cooling computed from unmatched, uncorrected pixels.
-    print(json.dumps({"status":"three_scan_persistence_diagnostic","corrected_grid_overlap":coverage,"tracking_self_test":synthetic,"experimental_tracking":tracking,"matching_sensitivity":sensitivity,"three_scan_persistence":persistence,"scans":out,"quality_and_parallax_pending":True,
+    print(json.dumps({"status":"three_scan_persistence_diagnostic","corrected_grid_overlap":coverage,"tracking_self_test":synthetic,"experimental_tracking":tracking,"matching_sensitivity":sensitivity,"three_scan_persistence":persistence,"lightning_self_test":lightning_test,"lightning_context":lightning,"scans":out,"quality_and_parallax_pending":True,
                       "parallax_gate":{"provisional_p90_limit_deg":.03,"minimum_samples":100,"checks":checks,
                                        "eligible_for_publication":False}},allow_nan=False,indent=2))
 if __name__=="__main__":
