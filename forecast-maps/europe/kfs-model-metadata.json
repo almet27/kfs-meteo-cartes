@@ -2,10 +2,10 @@
   "schema": 1,
   "model": "kfs",
   "label": "KFS (expérimental)",
-  "generated_utc": "2026-12-10T18:55:26.777307+00:00",
+  "generated_utc": "2026-12-10T19:39:39.840953+00:00",
   "publication_mode": "progressive",
-  "updated_steps": 10,
-  "finalized_steps": 10,
+  "updated_steps": 15,
+  "finalized_steps": 15,
   "run_utc": "2026-12-10T12:00:00+00:00",
   "step_hours": 24,
   "steps": [
@@ -101,11 +101,11 @@
       "192": "2026-12-10T12:00:00+00:00",
       "216": "2026-12-10T12:00:00+00:00",
       "240": "2026-12-10T12:00:00+00:00",
-      "264": "2026-12-10T06:00:00+00:00",
-      "288": "2026-12-10T06:00:00+00:00",
-      "312": "2026-12-10T06:00:00+00:00",
-      "336": "2026-12-10T06:00:00+00:00",
-      "360": "2026-12-10T06:00:00+00:00"
+      "264": "2026-12-10T12:00:00+00:00",
+      "288": "2026-12-10T12:00:00+00:00",
+      "312": "2026-12-10T12:00:00+00:00",
+      "336": "2026-12-10T12:00:00+00:00",
+      "360": "2026-12-10T12:00:00+00:00"
     }
   },
   "details": {
@@ -770,16 +770,16 @@
       "ifs_resolution_deg": 0.5
     },
     "264": {
-      "generated_utc": "2026-12-10T11:58:51.303827+00:00",
+      "generated_utc": "2026-12-10T19:39:31.224497+00:00",
       "publication_status": "final",
-      "valid_utc": "2026-12-21T06:00:00+00:00",
+      "valid_utc": "2026-12-21T12:00:00+00:00",
       "weights": {
-        "ifs": 0.26549360991995524,
-        "aifs-single": 0.3626729127280769,
-        "gfs": 0.3718334773519678
+        "ifs": 0.332772645184097,
+        "aifs-single": 0.3285333806310428,
+        "gfs": 0.3386939741848602
       },
-      "bonus_model": "aifs-single",
-      "normalized_spread": 1.222,
+      "bonus_model": "ifs",
+      "normalized_spread": 1.027,
       "skill": {
         "status": "adaptive",
         "months": [
@@ -822,30 +822,30 @@
           "gfs": 0.36381167665803993
         },
         "convergence_component": {
-          "ifs": 0.3062864412890129,
-          "aifs-single": 0.35564901471224936,
-          "gfs": 0.3380645439987377
+          "ifs": 0.34409467133729266,
+          "aifs-single": 0.332382879629332,
+          "gfs": 0.32352244903337524
         }
       },
       "runs_utc": {
-        "ifs": "2026-12-10T00:00:00+00:00",
-        "aifs-single": "2026-12-10T06:00:00+00:00",
-        "gfs": "2026-12-10T06:00:00+00:00"
+        "ifs": "2026-12-10T12:00:00+00:00",
+        "aifs-single": "2026-12-10T12:00:00+00:00",
+        "gfs": "2026-12-10T12:00:00+00:00"
       },
-      "ifs_age_hours": 6,
+      "ifs_age_hours": 0,
       "ifs_resolution_deg": 0.25
     },
     "288": {
-      "generated_utc": "2026-12-10T11:58:51.303827+00:00",
+      "generated_utc": "2026-12-10T19:39:31.224497+00:00",
       "publication_status": "final",
-      "valid_utc": "2026-12-22T06:00:00+00:00",
+      "valid_utc": "2026-12-22T12:00:00+00:00",
       "weights": {
-        "ifs": 0.270038987410714,
-        "aifs-single": 0.36401626887267274,
-        "gfs": 0.3659447437166132
+        "ifs": 0.3366386230881983,
+        "aifs-single": 0.3319015293842528,
+        "gfs": 0.3314598475275489
       },
-      "bonus_model": "gfs",
-      "normalized_spread": 1.143,
+      "bonus_model": "ifs",
+      "normalized_spread": 1.154,
       "skill": {
         "status": "adaptive",
         "months": [
@@ -888,30 +888,30 @@
           "gfs": 0.33425193850902546
         },
         "convergence_component": {
-          "ifs": 0.310299846047105,
-          "aifs-single": 0.35334686123313985,
-          "gfs": 0.33635329271975517
+          "ifs": 0.34189805115012123,
+          "aifs-single": 0.3430750180286218,
+          "gfs": 0.3150269308212569
         }
       },
       "runs_utc": {
-        "ifs": "2026-12-10T00:00:00+00:00",
-        "aifs-single": "2026-12-10T06:00:00+00:00",
-        "gfs": "2026-12-10T06:00:00+00:00"
+        "ifs": "2026-12-10T12:00:00+00:00",
+        "aifs-single": "2026-12-10T12:00:00+00:00",
+        "gfs": "2026-12-10T12:00:00+00:00"
       },
-      "ifs_age_hours": 6,
+      "ifs_age_hours": 0,
       "ifs_resolution_deg": 0.25
     },
     "312": {
-      "generated_utc": "2026-12-10T11:58:51.303827+00:00",
+      "generated_utc": "2026-12-10T19:39:31.224497+00:00",
       "publication_status": "final",
-      "valid_utc": "2026-12-23T06:00:00+00:00",
+      "valid_utc": "2026-12-23T12:00:00+00:00",
       "weights": {
-        "ifs": 0.27146937190725356,
-        "aifs-single": 0.36620063075807985,
-        "gfs": 0.3623299973346665
+        "ifs": 0.33423734271236144,
+        "aifs-single": 0.3365273936079271,
+        "gfs": 0.3292352636797115
       },
-      "bonus_model": "gfs",
-      "normalized_spread": 1.034,
+      "bonus_model": "aifs-single",
+      "normalized_spread": 1.388,
       "skill": {
         "status": "adaptive",
         "months": [
@@ -954,30 +954,30 @@
           "gfs": 0.33456224015257624
         },
         "convergence_component": {
-          "ifs": 0.3223946119477276,
-          "aifs-single": 0.3468466813438185,
-          "gfs": 0.33075870670845386
+          "ifs": 0.3339639423335584,
+          "aifs-single": 0.35041872872708363,
+          "gfs": 0.3156173289393579
         }
       },
       "runs_utc": {
-        "ifs": "2026-12-10T00:00:00+00:00",
-        "aifs-single": "2026-12-10T06:00:00+00:00",
-        "gfs": "2026-12-10T06:00:00+00:00"
+        "ifs": "2026-12-10T12:00:00+00:00",
+        "aifs-single": "2026-12-10T12:00:00+00:00",
+        "gfs": "2026-12-10T12:00:00+00:00"
       },
-      "ifs_age_hours": 6,
+      "ifs_age_hours": 0,
       "ifs_resolution_deg": 0.25
     },
     "336": {
-      "generated_utc": "2026-12-10T11:58:51.303827+00:00",
+      "generated_utc": "2026-12-10T19:39:31.224497+00:00",
       "publication_status": "final",
-      "valid_utc": "2026-12-24T06:00:00+00:00",
+      "valid_utc": "2026-12-24T12:00:00+00:00",
       "weights": {
-        "ifs": 0.2713012279881638,
-        "aifs-single": 0.3694336734356923,
-        "gfs": 0.3592650985761439
+        "ifs": 0.33495437738193046,
+        "aifs-single": 0.33939573078830426,
+        "gfs": 0.3256498918297653
       },
       "bonus_model": "gfs",
-      "normalized_spread": 0.963,
+      "normalized_spread": 1.366,
       "skill": {
         "status": "adaptive",
         "months": [
@@ -1020,40 +1020,42 @@
           "gfs": 0.3267135940254874
         },
         "convergence_component": {
-          "ifs": 0.32300487039919595,
-          "aifs-single": 0.3421677185073218,
-          "gfs": 0.33482741109348224
+          "ifs": 0.3391020643945983,
+          "aifs-single": 0.34517057647991417,
+          "gfs": 0.31572735912548755
         }
       },
       "runs_utc": {
-        "ifs": "2026-12-10T00:00:00+00:00",
-        "aifs-single": "2026-12-10T06:00:00+00:00",
-        "gfs": "2026-12-10T06:00:00+00:00"
+        "ifs": "2026-12-10T12:00:00+00:00",
+        "aifs-single": "2026-12-10T12:00:00+00:00",
+        "gfs": "2026-12-10T12:00:00+00:00"
       },
-      "ifs_age_hours": 6,
+      "ifs_age_hours": 0,
       "ifs_resolution_deg": 0.25
     },
     "360": {
-      "generated_utc": "2026-12-10T11:58:51.303827+00:00",
+      "generated_utc": "2026-12-10T19:39:31.224497+00:00",
       "publication_status": "final",
-      "valid_utc": "2026-12-25T06:00:00+00:00",
+      "valid_utc": "2026-12-25T12:00:00+00:00",
       "weights": {
-        "aifs-single": 0.37499999999999994,
-        "gfs": 0.625
+        "ifs": 0.2,
+        "aifs-single": 0.3,
+        "gfs": 0.5
       },
       "bonus_model": "gfs",
-      "normalized_spread": 0.882,
+      "normalized_spread": 1.403,
       "skill": {
         "status": "fallback",
         "reason": "moins de trois mois complets appariés",
         "months": []
       },
       "runs_utc": {
-        "aifs-single": "2026-12-10T06:00:00+00:00",
-        "gfs": "2026-12-10T06:00:00+00:00"
+        "ifs": "2026-12-10T12:00:00+00:00",
+        "aifs-single": "2026-12-10T12:00:00+00:00",
+        "gfs": "2026-12-10T12:00:00+00:00"
       },
-      "ifs_age_hours": null,
-      "ifs_resolution_deg": null
+      "ifs_age_hours": 0,
+      "ifs_resolution_deg": 0.25
     }
   },
   "grids": {
