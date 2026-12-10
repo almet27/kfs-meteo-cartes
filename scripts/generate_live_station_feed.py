@@ -19,7 +19,7 @@ def bounded(p,key,lo,hi):
     return v if v is not None and lo<=v<=hi else None
 
 def build(current,hourly,names,elevations,now):
-    rows=[]; weather=[]; nowcast=[]; times=[]
+    rows=[]; weather=[]; nowcast=[]; times=[]; gusts=[]
     for sid,(lon,lat,p) in current.items():
         t=stamp(p)
         if not t or not timedelta(0)<=now-t<=timedelta(minutes=90) or not (-5.8<=lon<=10 and 41.1<=lat<=51.6):
@@ -43,8 +43,21 @@ def build(current,hourly,names,elevations,now):
             rh=round(min(100,max(0,100*math.exp(17.625*dew/(243.04+dew)-17.625*temp/(243.04+temp)))),1)
         if any(v is not None for v in (temp,dew,rh,wind)):
             nowcast.append([round(lon,5),round(lat,5),ts,elevations.get(str(sid).zfill(8)),temp,dew,rh,wind])
+    for sid,(lon,lat,p) in {**hourly,**current}.items():
+        if not (-5.8<=lon<=10 and 41.1<=lat<=51.6):
+            continue
+        t=stamp(p)
+        speed=m.kmh(p.get("fxi10"))
+        direction=m.wind_bearing(p.get("dxi10"))
+        if speed is None or not t or not timedelta(0)<=now-t<=timedelta(minutes=90):
+            h=hourly.get(sid,(None,None,{}))[2]
+            t=stamp(h)
+            speed,direction=m.hourly_gust(h)
+        if speed is None or not 0<=speed<=250 or not t or not timedelta(0)<=now-t<=timedelta(minutes=90):
+            continue
+        gusts.append([round(lon,4),round(lat,4),speed,direction,names.get(str(sid).zfill(8),"")[:40],t.isoformat().replace("+00:00","Z")])
     if len(rows)<100: raise RuntimeError(f"Insufficient fresh temperature observations: {len(rows)}")
-    return {"schema":1,"observation_utc":max(times).isoformat().replace("+00:00","Z"),"generated_utc":now.isoformat().replace("+00:00","Z"),"rows":rows,"web_weather_schema":1,"web_weather":weather,"web_nowcast_schema":1,"web_nowcast":nowcast}
+    return {"schema":1,"observation_utc":max(times).isoformat().replace("+00:00","Z"),"generated_utc":now.isoformat().replace("+00:00","Z"),"rows":rows,"web_weather_schema":1,"web_weather":weather,"web_nowcast_schema":1,"web_nowcast":nowcast,"web_gusts_schema":1,"web_gusts":gusts}
 
 def main():
     parser=argparse.ArgumentParser()
@@ -52,11 +65,12 @@ def main():
     args=parser.parse_args()
     now=datetime.now(timezone.utc)
     if args.self_test:
-        p={"t":280.15,"rr_per":0,"validity_time":now.isoformat()}
+        p={"t":280.15,"rr_per":0,"fxi10":10,"dxi10":270,"validity_time":now.isoformat()}
         current={str(i):(2,48,p) for i in range(100)}
         current["old"]=(2,48,dict(p,validity_time=(now-timedelta(hours=3)).isoformat()))
         d=build(current,{}, {}, {},now)
         assert len(d["rows"])==100 and len(d["web_weather"])==100 and d["rows"][0][2]==7 and d["web_weather"][0][3]==0
+        assert len(d["web_gusts"])==100 and d["web_gusts"][0][2:4]==[36,270]
         print("Compact live observations tests passed")
         return
     auth=m.token()
