@@ -199,6 +199,18 @@ let geo=prepared?.geo,data=prepared?.ensemble||{};
  for(const type of types.filter(t=>KFS_ALERT_RULES[t]||t==='chaleur'||t==='neige_montagne')){const key=type==='chaleur'?'gel':type==='neige_montagne'?'neige_chutes':type,base=type==='chaleur'?0:KFS_ALERT_RULES[key][0],snow=type==='neige_chutes'||type==='neige_montagne';const v=models.flatMap(m=>{const all=m.p.zones?.[z]?.[key]?.[String(base)],x=all?.[i],amount=type==='chaleur'?x?.tmax:x?.amount;const elevation=Number.isFinite(x?.elevation)?x.elevation:m.p.zones?.[z]?.neige_chutes?.['5']?.[i]?.elevation;return Array.isArray(all)&&all.length===pts.length&&kfsProbaValidMemberResult(x)&&Number.isFinite(amount)&&(!snow||Number.isFinite(elevation)&&(type==='neige_chutes'?elevation<=KFS_ALERT_PLAIN_MAX_ELEVATION:elevation>KFS_ALERT_PLAIN_MAX_ELEVATION))&&(!kfsAlertPlainOnly(type)||kfsAlertPlainElevation(elevation))?[{m,amount,elevation}]:[];});
  if(!v.length)continue;const amount=v.reduce((a,x)=>a+x.amount,0)/v.length,elevation=snow||kfsAlertPlainOnly(type)?Math.max(...v.map(x=>x.elevation)):null,level=kfsAlertIntensity(type,amount,elevation);if(level===null)continue;for(const x of v){used.add(x.m.name);times.add(x.m.m.generated_at_utc);}
  kfsAlertRecordPoint(row,{level,amount,models:v.map(x=>x.m.name),lat,lon,type,elevation});
+ if(type==='vent'||type==='pluie'){
+  const scenarioKey=lat.toFixed(4)+','+lon.toFixed(4)+','+type,scenarios=[];
+  for(const x of v){
+   const source=x.m.id==='ecmwf_ifs025_ensemble'?'IFS ENS':x.m.id==='ncep_gefs025'?'GEFS':null;
+   if(!source)continue;
+   const minimum=source==='IFS ENS'?40:24,fields=x.m.p.zones?.[z]?.[type],raw=fields?.[String(base)]?.[i];
+   const options=[...(raw?.upper?[{value:raw.upper.value,pct:raw.upper.pct,members:raw.members}]:[]),...Object.entries(fields||{}).flatMap(([threshold,arr])=>{const q=arr?.[i];return kfsProbaValidMemberResult(q)?[{value:Number(threshold),pct:q.pct,members:q.members}]:[];})];
+   const valid=options.filter(q=>Number.isFinite(q.value)&&q.value>=0&&q.value<=(type==='vent'?350:500)&&Number.isFinite(q.pct)&&q.pct>=10&&q.pct<=100&&Number.isInteger(q.members)&&q.members>=minimum).sort((a,b)=>b.value-a.value||b.pct-a.pct);
+   if(valid.length){const q=valid[0];scenarios.push([q.value,Math.round(q.pct),q.members,source]);}
+  }
+  if(scenarios.length)(row.scenarios??=new Map()).set(scenarioKey,scenarios);
+ }
  if(type==='vent')kfsAlertRecordWind(row,amount,lat,lon,elevation);
  if(!row.values[type]||level>row.values[type].level||(type==='vent'&&level===row.values[type].level&&amount>row.values[type].amount))row.values[type]={level,amount,models:v.map(x=>x.m.name),lat,lon,type,elevation};}
  }}
@@ -217,7 +229,7 @@ function renderRisk(d,day,date){
  for(const row of d.rows){
   const path=kfsProbaRings(row.f).map(r=>r.map((p,i)=>(i?"L":"M")+X(p[0]).toFixed(1)+" "+Y(p[1]).toFixed(1)).join(" ")+"Z").join(" ");
   const v=row.best,title=row.name+" · "+(v?KFS_ALERT_LEVEL_NAMES[v.level]+" · "+v.type:"Données indisponibles");
-  const points=[...(row.points?.values()||[])].map(p=>[Number(X(p.lon).toFixed(1)),Number(Y(p.lat).toFixed(1)),p.level,p.type,Number.isFinite(p.amount)?Number(p.amount.toFixed(2)):null,Number.isFinite(p.elevation)?Math.round(p.elevation):null,p.duration??null,p.probability??null,!!p.deterministic]);
+  const points=[...(row.points?.values()||[])].map(p=>[Number(X(p.lon).toFixed(1)),Number(Y(p.lat).toFixed(1)),p.level,p.type,Number.isFinite(p.amount)?Number(p.amount.toFixed(2)):null,Number.isFinite(p.elevation)?Math.round(p.elevation):null,p.duration??null,p.probability??null,!!p.deterministic,...(row.scenarios?.has(p.lat.toFixed(4)+','+p.lon.toFixed(4)+','+p.type)?[row.scenarios.get(p.lat.toFixed(4)+','+p.lon.toFixed(4)+','+p.type)]:[])]);
   svg+='<path d="'+path+'" data-kfs-dept="'+esc(row.code)+'" data-kfs-points="'+esc(JSON.stringify(points))+'" fill="rgb('+kfsAlertColor(v?.level).join(",") +')"><title>'+esc(title)+'</title></path>';
  }
  svg+='</g><g data-kfs-layer="risk-icons" pointer-events="none" text-anchor="middle" dominant-baseline="middle" font-family="system-ui,sans-serif" font-size="28">';
