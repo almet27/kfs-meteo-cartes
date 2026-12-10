@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: npm install --no-audit --no-fund playwright-core@1.56.1
-      - name: Verify real published HD asset, zoom and low-resolution fallback
+      - name: Verify published HD asset, stable zoom and matching radar style
         run: |
           node <<'JS'
           const {chromium,devices}=require('playwright-core');
@@ -24,11 +24,14 @@ jobs:
             console.log('PUBLISHED',JSON.stringify(info));
             // Isolate rendering from the live animation, using exactly one actual
             // published observation. No invented frames or timestamps.
-            await p.evaluate(async info=>{clearTimeout(obsRainTimer);const r=await fetch('/api/mf-radar-hd/'+info.frame.file),blob=await r.blob();const f={...info.frame,blob,url:URL.createObjectURL(blob)};obsRainFrames=[f];obsRainIndex=0;obsRainAt=f.observation_utc;const svg=document.getElementById('obs-svg'),layer=document.getElementById('obs-rain-overlay');document.getElementById('obs-layer').value='temp';document.getElementById('obs-hour').value='0';document.getElementById('obs-rain-overlay-toggle').checked=true;document.getElementById('obs-snow-only-toggle').checked=false;document.getElementById('obs-stations-view').scrollIntoView();svg.setAttribute('viewBox','0 0 730 735');layer.setAttribute('href',kfsRadarHDHref(f,layer));if(layer.hasAttribute('data-kfs-radar-hd'))throw Error('HD used at national scale');svg.setAttribute('viewBox','100 100 250 250');layer.setAttribute('href',kfsRadarHDHref(f,layer));},info);
+            await p.evaluate(async info=>{clearTimeout(obsRainTimer);const r=await fetch('/api/mf-radar-hd/'+info.frame.file),blob=await r.blob();const f={...info.frame,blob,url:URL.createObjectURL(blob)};obsRainFrames=[f];obsRainIndex=0;obsRainAt=f.observation_utc;const svg=document.getElementById('obs-svg'),layer=document.getElementById('obs-rain-overlay');document.getElementById('obs-layer').value='temp';document.getElementById('obs-hour').value='0';document.getElementById('obs-rain-overlay-toggle').checked=true;document.getElementById('obs-snow-only-toggle').checked=false;document.getElementById('obs-stations-view').scrollIntoView();svg.setAttribute('viewBox','0 0 730 735');layer.setAttribute('href',kfsRadarHDHref(f,layer));svg.setAttribute('viewBox','100 100 250 250');layer.setAttribute('href',kfsRadarHDHref(f,layer));},info);
             try{await p.waitForFunction(()=>document.getElementById('obs-rain-overlay').hasAttribute('data-kfs-radar-hd'),null,{timeout:20000});}catch(e){console.log('HD DIAGNOSTIC',JSON.stringify(await p.evaluate(()=>({active:kfsRadarHDActive(),live:kfsLiveRadarActive(),zoom:kfsRadarZoomed(document.getElementById('obs-svg')),mode:kfsRadarMode(),at:obsRainAt,source:obsRainFrames[0]?.source,cache:[...kfsRadarHDCache.keys()],retry:[...kfsRadarHDRetry.keys()],pending:kfsRadarHDPending?.file,status:document.getElementById('obs-rain-overlay-status')?.textContent,home:document.getElementById('home-live')?.hidden,view:document.getElementById('obs-stations-view')?.hidden,rect:document.getElementById('obs-stations-view')?.getBoundingClientRect().toJSON()}))),'requests',requests,'errors',errors);throw e;}
             console.log('HD LOADED',requests.filter(x=>x.includes('-2920.png')));
-            await p.evaluate(()=>{document.getElementById('obs-svg').setAttribute('viewBox','0 0 730 735');kfsRadarHDRefresh();if(document.getElementById('obs-rain-overlay').hasAttribute('data-kfs-radar-hd'))throw Error('HD not released on zoom out');});
-            console.log('PASS zoom in/out, actual HD frame, low-resolution fallback on zoom-out','ERRORS',JSON.stringify(errors));
+            const inspect=()=>p.evaluate(async()=>{const layer=document.getElementById('obs-rain-overlay');const im=new Image();im.src=layer.getAttribute('href');await im.decode();const css=getComputedStyle(layer);return {width:im.naturalWidth,height:im.naturalHeight,opacity:css.opacity,rendering:css.imageRendering};});
+            const first=await inspect();console.log('ZOOM RENDER',first);if(first.width!==2920||first.height!==2940||first.opacity!=='1'||!['pixelated','crisp-edges'].includes(first.rendering))throw Error('Unexpected HD dimensions or style');
+            await p.evaluate(()=>{document.getElementById('obs-svg').setAttribute('viewBox','0 0 730 735');kfsRadarHDRefresh();document.getElementById('obs-svg').setAttribute('viewBox','100 100 250 250');kfsRadarHDRefresh();});
+            await p.waitForTimeout(5000);const second=await inspect();console.log('AFTER RECALC',second);if(second.width!==2920||second.height!==2940)throw Error('Radar downgraded after recalculation');
+            console.log('PASS zoom in/out, actual HD frame retained, matched opacity and crisp style','ERRORS',JSON.stringify(errors));
             if(errors.some(e=>/kfsRadarHD|Unexpected token|is not defined/.test(e)))throw Error('Browser JavaScript error');
           }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
           JS
