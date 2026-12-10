@@ -28,6 +28,55 @@ def get_product(product, root):
                 dst.write(chunk)
     return path
 
+
+def parallax_audit(area, xx, yy, valid, height, dlat, dlon, projection):
+    """Independent geodetic ray intersection; diagnostic only, no remapping."""
+    from pyproj import CRS, Transformer
+    take=np.flatnonzero(valid & np.isfinite(dlat) & np.isfinite(dlon) & (height>=500))
+    if not take.size: return {"n":0,"validated":False}
+    take=take[::max(1,int(np.ceil(take.size/4000)))]
+    row=yy.ravel()[take]; col=xx.ravel()[take]
+    h=height.ravel()[take].astype(float)
+    a=float(projection["semi_major_axis"]); b=float(projection["semi_minor_axis"])
+    sat_h=float(projection["perspective_point_height"])
+    sat_lon=float(projection["longitude_of_projection_origin"])
+    crs_geo=CRS.from_proj4(f"+proj=longlat +a={a} +b={b} +type=crs")
+    crs_xyz=CRS.from_proj4(f"+proj=geocent +a={a} +b={b} +units=m +type=crs")
+    to_geo=Transformer.from_crs(area.crs,crs_geo,always_xy=True)
+    to_xyz=Transformer.from_crs(crs_geo,crs_xyz,always_xy=True)
+    from_xyz=Transformer.from_crs(crs_xyz,crs_geo,always_xy=True)
+    xv,yv=area.get_proj_vectors()
+    lon,lat=to_geo.transform(xv[col],yv[row])
+    gx,gy,gz=to_xyz.transform(lon,lat,np.zeros_like(h))
+    sx,sy,sz=to_xyz.transform(sat_lon,0.,sat_h)
+    # Move from apparent surface pixel toward the spacecraft until the
+    # independently computed ellipsoidal altitude matches cloud height.
+    lo=np.zeros_like(h); hi=np.ones_like(h)
+    for _ in range(32):
+        t=(lo+hi)/2
+        _,_,z=from_xyz.transform(gx+t*(sx-gx),gy+t*(sy-gy),gz+t*(sz-gz))
+        lo=np.where(z<h,t,lo); hi=np.where(z>=h,t,hi)
+    t=(lo+hi)/2
+    clon,clat,z=from_xyz.transform(gx+t*(sx-gx),gy+t*(sy-gy),gz+t*(sz-gz))
+    elat=clat-lat; elon=(clon-lon+180)%360-180
+    slat=dlat.ravel()[take]; slon=dlon.ravel()[take]
+    def stats(v):
+        v=np.asarray(v); v=v[np.isfinite(v)]
+        return {"median":float(np.median(v)),"p90":float(np.percentile(v,90))} if v.size else None
+    bands={}
+    for low,high in ((500,3000),(3000,6000),(6000,10000),(10000,20000)):
+        m=(h>=low)&(h<high)
+        if m.any():
+            bands[f"{low}-{high}m"]={"n":int(m.sum()),"expected_lat_deg":stats(elat[m]),"product_lat_deg":stats(slat[m])}
+    return {"n":int(take.size),"expected_lat_deg":stats(elat),"expected_lon_deg":stats(elon),
+            "product_lat_deg":stats(slat),"product_lon_deg":stats(slon),
+            "add_lat_abs_error_deg":stats(np.abs(slat-elat)),
+            "subtract_lat_abs_error_deg":stats(np.abs(-slat-elat)),
+            "add_lon_abs_error_deg":stats(np.abs(slon-elon)),
+            "subtract_lon_abs_error_deg":stats(np.abs(-slon-elon)),
+            "height_residual_m":stats(np.abs(z-h)),"height_bands":bands,
+            "validated":False,"note":"Independent ellipsoidal ray test only; CTTH height datum and product flags remain unverified."}
+
 def decode(path):
     scene=Scene(reader="fci_l2_nc",filenames=[str(path)])
     names=scene.available_dataset_names()
@@ -58,6 +107,8 @@ def decode(path):
         dlat=sample("delta_latitude"); dlon=sample("delta_longitude")
         valid=np.isfinite(temp)&(temp>=170)&(temp<=330)&np.isfinite(height)&(height>=0)&(height<=20000)
         temp[~valid]=np.nan
+        audit=parallax_audit(area,xx,yy,valid,height,dlat,dlon,projection)
+        packing={k:{a:plain(ds.variables[k].getncattr(a)) for a in ds.variables[k].ncattrs()} for k in ('delta_latitude','delta_longitude','cloud_top_height')}
         qualities={}
         for k in ("quality_status","quality_overall_processing","quality_method","quality_rtm","quality_nwp_parameters","quality_MTG_parameters"):
             v=ds.variables[k]; a=sample(k)
@@ -66,7 +117,7 @@ def decode(path):
         def stats(a,mask):
             v=a[mask&np.isfinite(a)]
             return {"n":int(v.size),"min":float(v.min()),"median":float(np.median(v)),"max":float(v.max())} if v.size else {"n":0}
-        return temp,{"geographic_fraction":float(geo.mean()),"retrieval_fraction":float(valid.mean()),"temperature_K":stats(temp,valid),"height_m":stats(height,valid),"parallax_delta_lat_deg":stats(dlat,valid),"parallax_delta_lon_deg":stats(dlon,valid),"projection":projection,"quality":qualities,"quality_validated":False,"parallax_applied":False}
+        return temp,{"geographic_fraction":float(geo.mean()),"retrieval_fraction":float(valid.mean()),"temperature_K":stats(temp,valid),"height_m":stats(height,valid),"parallax_delta_lat_deg":stats(dlat,valid),"parallax_delta_lon_deg":stats(dlon,valid),"projection":projection,"quality":qualities,"quality_validated":False,"parallax_applied":False,"parallax_audit":audit,"parallax_packing":packing}
 
 def run():
     import eumdac
