@@ -24,7 +24,7 @@ LON=np.arange(-6.0,10.01,RES)
 X,Y=np.meshgrid(LON,LAT)
 SHAPE=X.shape
 MAPS={
- "mucape_jkg":("MUCAPE","J/kg",[0,100,250,500,1000,1500,2500,4000],"YlOrRd"),
+ "mucape_jkg":("MUCAPE","J/kg",[0,10,25,50,100,250,500,1000,1500,2500,4000],"KFS_MUCAPE"),
  "shear_10m_6km_ms":("Cisaillement 10 m – 6 km","m/s",[0,5,10,15,20,25,30,40],"viridis"),
  "lapse_700_500_k_km":("Gradient thermique 700–500 hPa","K/km",[0,4,5,6,6.5,7,7.5,8.5,10],"YlOrRd"),
  "freezing_level_agl_m":("Niveau de congélation","m AGL",[0,250,500,1000,1500,2000,3000,4000,5000],"viridis"),
@@ -170,7 +170,16 @@ def render(key,a,run,step,convective=None):
     categorical=key=="severe_environment" or key in EXPERT_KEYS
     if categorical:
         cmap=ListedColormap(["#e5e9e9","#f6db68","#ec9851","#c7474a"])
-    im=ax.contourf(X,Y,np.ma.masked_invalid(a),levels=levels,cmap=cmap,extend="neither" if categorical else "both",transform=ccrs.PlateCarree())
+    extend="neither" if categorical else "both"
+    norm=None
+    if key=="mucape_jkg":
+        # Keep the scale fixed across runs; distinguish near-zero winter instability.
+        cmap=ListedColormap(["#e8edf0","#d1ecf3","#9ed7ec","#5fb6df","#91d18a","#f6df70","#f5af55","#ec7844","#c94549","#873472"])
+        cmap.set_over("#50245e")
+        cmap.set_bad("#aeb6bf")
+        norm=BoundaryNorm(levels,cmap.N)
+        extend="max"
+    im=ax.contourf(X,Y,np.ma.masked_invalid(a),levels=levels,cmap=cmap,norm=norm,extend=extend,transform=ccrs.PlateCarree())
     if categorical and key!="lightning_environment" and convective is not None:
         # Distinguish favorable ingredients from a modelled convection signal.
         if np.any(np.isfinite(convective)&(convective>=.2)):
@@ -200,7 +209,11 @@ def render(key,a,run,step,convective=None):
     filename=f"{key}-h{step:03d}.png"
     fig.savefig(OUT/filename,bbox_inches="tight")
     plt.close(fig)
-    return {"file":filename,"coverage":round(float(np.isfinite(a).mean()),3),"unit":unit}
+    result={"file":filename,"coverage":round(float(np.isfinite(a).mean()),3),"unit":unit}
+    if key=="mucape_jkg":
+        values=a[np.isfinite(a)]
+        result["statistics"]={"min":float(np.min(values)),"median":float(np.median(values)),"p95":float(np.percentile(values,95)),"max":float(np.max(values)),"fraction_below_10":float(np.mean(values<10)),"fraction_at_least_100":float(np.mean(values>=100))}
+    return result
 
 def main():
     selftest_environment()
