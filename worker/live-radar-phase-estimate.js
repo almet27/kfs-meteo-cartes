@@ -3,7 +3,9 @@
  * Browser source appended to the existing KFS core. */
 (function(){
 "use strict";
-const rainColors=[[105,183,255],[67,154,240],[33,122,220],[24,96,190],[23,77,157],[18,57,125],[12,39,95]];
+const rainColors=[[72,61,138],[33,28,201],[0,163,224],[0,130,185],[255,221,0],[255,129,0],[193,0,0]];
+const rainLevels=[.1,.3,1,3,8,15,30];
+const phaseRGB=Object.fromEntries(["snow","mixed","graupel"].map(k=>[k,rainLevels.map(v=>{const rgb=kfsLivePhaseColor(k,v);return [rgb>>16,(rgb>>8)&255,rgb&255]})]));
 const radarAlpha=[190,210,230,235,245,250,255];
 const cache=new Map(), pending=new Map(), phases=new Map();
 const origHref=kfsRadarHDHref,origSync=kfsSyncSnowRadar,origLoad=kfsRadarHDLoad;
@@ -27,7 +29,7 @@ function classify(radar,model,w,h,mw,mh,manifest,mode){
    if(kind==="snow")snow++;
    if(mode==="snow"&&kind!=="snow"){radar[i+3]=0;continue;}
    let level=0;for(let n=1;n<radarAlpha.length;n++)if(Math.abs(a-radarAlpha[n])<Math.abs(a-radarAlpha[level]))level=n;
-   const rgb=kind==="rain"?rainColors[level]:kind==="snow"?[255,255,255]:kind==="mixed"?[177,117,231]:kind==="graupel"?[240,154,62]:[147,158,174];
+   const rgb=mode==="snow"?[255,255,255]:(phaseRGB[kind]?.[level]||rainColors[level]);
    radar[i]=rgb[0];radar[i+1]=rgb[1];radar[i+2]=rgb[2];
   }
  }
@@ -96,7 +98,7 @@ kfsSyncSnowRadar=function(){
  if(mode==="all"&&!v?.url&&raw!==f.url)v=available(f,f.url,mode)||v;
  if(v?.url){
   layer.setAttribute("href",v.url);layer.style.display="";layer.dataset.kfsHybridPhase="1";
-  legend.textContent=(mode==="snow"?"Neige estimée (blanc), uniquement sur les échos mesurés. ":"Radar Météo-France + phases estimées ARÔME : bleu pluie, blanc neige, violet mixte, orange grésil, gris phase inconnue. ")+(v.counts.echoes&&!v.counts.known?"Aucune phase identifiable. ":"")+"Cumul ARÔME horaire jusqu’à "+fmt(new Date(v.end).toISOString())+" · intensité radar sur 5 min, classification non observée au sol.";
+  legend.textContent=(mode==="snow"?"Neige estimée (blanc), uniquement sur les échos mesurés. ":"Radar Météo-France : intensités et phases estimées selon la palette PIAF. Une phase inconnue conserve la couleur de son intensité toutes phases. ")+(v.counts.echoes&&!v.counts.known?"Aucune phase identifiable. ":"")+"Cumul ARÔME horaire jusqu’à "+fmt(new Date(v.end).toISOString())+" · intensité radar sur 5 min, classification non observée au sol.";
  }else{
   delete layer.dataset.kfsHybridPhase;
   if(mode==="snow")layer.style.display="none";

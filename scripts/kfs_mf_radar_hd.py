@@ -11,9 +11,9 @@ from PIL import Image
 BASE='https://public-api.meteofrance.fr/public/DPRadar/v1/'
 OUT=Path('mf-radar-preview')
 LEVELS=[.1,.3,1,3,8,15,30]
-PALETTE='kfs-radar-v2'
+PALETTE='piaf-wcs-v1'
 # Preserve the calibrated levels and alpha codes; only improve the display palette.
-COLORS=[(72,202,234,190),(0,130,214,210),(15,74,191,230),(18,157,48,235),(239,213,0,245),(255,129,0,250),(193,0,0,255)]
+COLORS=[(72,61,138,190),(33,28,201,210),(0,163,224,230),(0,130,185,235),(255,221,0,245),(255,129,0,250),(193,0,0,255)]
 def txt(x):return x.decode() if isinstance(x,bytes) else str(x)
 def time(a,d,t):return datetime.strptime(txt(a[d])+txt(a[t]),'%Y%m%d%H%M%S').replace(tzinfo=timezone.utc)
 def get():
