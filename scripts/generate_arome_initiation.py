@@ -165,15 +165,27 @@ def main():
         hours=list(range(start,start+7))
         if all(exists(run,h,p) for h in (hours[0],hours[-1]) for p in ("SP1","SP2")): break
     else: raise RuntimeError("No complete recent HD cycle for next six hours")
+    # Retain up to two already-valid hourly frames from the same model run
+    # for collocation with delayed satellite observations. Never shorten
+    # the existing seven future frames or accept an unavailable package.
+    history=[h for h in range(max(1,start-2),start)
+             if all(exists(run,h,p) for p in ("SP1","SP2"))]
     previous=Path("previous-initiation.json")
     if previous.exists():
         try:
             old=json.loads(previous.read_text())
-            if old.get("run_utc")==run.isoformat() and old.get("diagnostic_version")==2 and {f["hour"] for f in old["frames"]}.issuperset(hours): return
+            if old.get("run_utc")==run.isoformat() and old.get("diagnostic_version")==2 and {f["hour"] for f in old["frames"]}.issuperset(hours+history): return
         except (ValueError,KeyError): pass
     with TemporaryDirectory() as tmp,ThreadPoolExecutor(max_workers=2) as pool:
         terrain=optional_fields(run,hours[0],"SP3",tmp).get("terrain")
         frames=list(pool.map(lambda h:frame(run,h,tmp,terrain),hours))
+        # Missing retrospective data must not prevent the future product.
+        for h in history:
+            try:
+                frames.append(frame(run,h,tmp,terrain))
+            except Exception as exc:
+                print("Historical collocation frame unavailable",h,type(exc).__name__,flush=True)
+        frames.sort(key=lambda f:f["hour"])
     doc={"schema":1,"diagnostic_version":2,"run_utc":run.isoformat(),"generated_utc":now.isoformat(),"source":"Météo-France ARÔME 0.01 SP1/SP2","bounds":[W,E,S,N],"resolution_degrees":RES*BLOCK,"origin":[W,N],"diagnostic":"experimental uncalibrated MUCAPE + 10m convergence + 2m RH + optional 100m convergence and terrain lift proxy","frames":frames}
     (OUT/"manifest.json").write_text(json.dumps(doc,indent=2))
 
