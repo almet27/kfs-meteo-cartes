@@ -60,13 +60,46 @@ def main():
         print("Compact live observations tests passed")
         return
     auth=m.token()
-    current=m.stations(m.obs(auth))
     now=datetime.now(timezone.utc)
-    end=(now-timedelta(minutes=18)).replace(minute=0,second=0,microsecond=0)
-    try: hourly=m.stations(m.obs(auth,period="horaire",date=end.strftime("%Y-%m-%dT%H:%M:%SZ")))
-    except RuntimeError as exc:
-        print("Hourly clouds unavailable:",exc,flush=True)
-        hourly={}
+    base=now-timedelta(minutes=18)
+    base=base.replace(minute=(base.minute//6)*6,second=0,microsecond=0)
+    end=base.replace(minute=0)
+    # A delayed or incomplete six-minute packet must not block the Live feed.
+    # Keep the actual observation timestamps and the existing freshness checks.
+    def packet(period, when):
+        from urllib.request import Request, urlopen
+        from urllib.parse import urlencode
+        query=urlencode({"format":"geojson","date":when.strftime("%Y-%m-%dT%H:%M:%SZ")})
+        try:
+            req=Request(m.API+"/"+period+"?"+query,headers={"Authorization":"Bearer "+auth,"Accept":"application/json"})
+            with urlopen(req,timeout=20) as response:
+                payload=json.load(response)
+            features=payload if isinstance(payload,list) else payload.get("features",[])
+            return m.stations([x for x in features if isinstance(x,dict) and (x.get("geometry") or {}).get("type")=="Point"])
+        except (OSError,ValueError,TypeError,AttributeError) as exc:
+            print("Live packet unavailable:",period,when.isoformat(),type(exc).__name__,flush=True)
+            return {}
+    from concurrent.futures import ThreadPoolExecutor
+    def count_fresh(data):
+        return sum(1 for lon,lat,p in data.values() if -5.8<=lon<=10 and 41.1<=lat<=51.6
+                   and (t:=stamp(p)) and timedelta(0)<=datetime.now(timezone.utc)-t<=timedelta(minutes=90)
+                   and (v:=m.kelvin(p.get("t"))) is not None and -55<=v<=55)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        hourly_future=pool.submit(packet,"horaire",end)
+        current=packet("infrahoraire-6m",base)
+        if count_fresh(current)<100:
+            for offset in (6,18,30):
+                candidate=packet("infrahoraire-6m",base-timedelta(minutes=offset))
+                if count_fresh(candidate)>count_fresh(current):
+                    current=candidate
+                if count_fresh(current)>=100:
+                    break
+        hourly=hourly_future.result()
+    if count_fresh(current)<100 and count_fresh(hourly)>=100:
+        print("Live: using actual recent hourly observations as fallback",flush=True)
+        # Hourly sunshine/precipitation cannot be treated as six-minute totals.
+        current={sid:(lon,lat,{k:v for k,v in p.items() if k not in ("rr_per","insolh")})
+                 for sid,(lon,lat,p) in hourly.items()}
     elevations={}
     names=m.station_names(elevations)
     doc=build(current,hourly,names,elevations,datetime.now(timezone.utc))
