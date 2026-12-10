@@ -171,6 +171,7 @@ function kfsProbaMemberProbability(hourly,day,type,threshold,endDay=day,startHou
  if(!ids.length || !kfsProbaPeriodComplete(hourly.time,ids,day,endDay,1))return null;
  if(startHour!==null){if(day!==endDay||!Number.isInteger(startHour)||startHour<0||startHour>23)return null;for(let j=ids.length-1;j>=0;j--)if(Number(String(hourly.time[ids[j]]).slice(11,13))<startHour)ids.splice(j,1);if(!ids.length)return null;}
  let pass=0,valid=0,anyRain=0,amountSum=0;
+ const upperValues=[];const upperEnabled=(type==='vent'&&threshold===100)||(type==='pluie'&&threshold===40);
  const keys=Object.keys(hourly).filter(k=>k.startsWith(KFS_PROBA_RULES[type].variable+"_")&&/member\d+/.test(k));
  for(const key of keys){
   const arr=hourly[key];if(!Array.isArray(arr))continue;
@@ -183,11 +184,12 @@ function kfsProbaMemberProbability(hourly,day,type,threshold,endDay=day,startHou
    type==="neige_chutes"?Math.max(0,nums.reduce((a,b)=>a+b,0))*10/7:
    type==="vent"?Math.max(0,...nums):type==="gel"?Math.min(...nums):Math.max(0,...nums)*100;
   if(!Number.isFinite(amount))continue;
-  valid++;amountSum+=amount;
+  valid++;amountSum+=amount;if(upperEnabled)upperValues.push(amount);
   if(type==="gel"?amount<=threshold:amount>=threshold)pass++;
   if(type==="pluie"&&amount>=0.1)anyRain++;
  }
- return valid>=2?{pct:100*pass/valid,amount:amountSum/valid,members:valid,
+ let upper=null;if(upperEnabled&&upperValues.length>=10){upperValues.sort((a,b)=>a-b);const q=upperValues[Math.ceil(0.9*upperValues.length)-1],value=Math.floor(q/5)*5;upper={value,pct:100*upperValues.filter(v=>v>=value).length/upperValues.length};}
+ return valid>=2?{pct:100*pass/valid,amount:amountSum/valid,members:valid,...(upper?{upper}:{}),
   wetPct:type==="pluie"?100*anyRain/valid:null,...(type==="verglas"?{includes_rime:true}:{})}:null;
 }
 
