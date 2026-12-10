@@ -190,7 +190,87 @@ def decode(path):
         remap,gt,gh=experimental_remap(area,xx,yy,valid,temp,height,projection)
         return (gt,gh),{"experimental_remap":remap,"geographic_fraction":float(geo.mean()),"retrieval_fraction":float(valid.mean()),"temperature_K":stats(temp,valid),"height_m":stats(height,valid),"parallax_delta_lat_deg":stats(dlat,valid),"parallax_delta_lon_deg":stats(dlon,valid),"projection":projection,"quality":qualities,"quality_validated":False,"parallax_applied":False,"parallax_audit":audit,"parallax_packing":packing}
 
+def track_cloud_patches(current, previous, minutes, stride=4):
+    """Experimental bidirectional patch matching, never an alert or validation."""
+    if not 5 <= minutes <= 20:
+        raise ValueError("unexpected scan interval")
+    ct,ch=current; pt,ph=previous
+    if not (ct.shape==ch.shape==pt.shape==ph.shape):
+        raise ValueError("grid shape mismatch")
+    ny,nx=ct.shape
+    radius=2
+    # Limit trial motions to a conservative 45 m/s and at most 8 grid cells.
+    maxshift=8
+    def best(a,b,ah,bh,y,x):
+        if not (np.isfinite(a[y,x]) and np.isfinite(ah[y,x])):
+            return None
+        ap=a[y-2:y+3,x-2:x+3]
+        hp=ah[y-2:y+3,x-2:x+3]
+        if ap.shape!=(5,5) or np.isfinite(ap).sum()<20:
+            return None
+        candidates=[]
+        lat=LAT0+STEP*y
+        for dy in range(-maxshift,maxshift+1):
+            for dx in range(-maxshift,maxshift+1):
+                speed=np.hypot(dy*STEP*111195,dx*STEP*111195*np.cos(np.deg2rad(lat)))/(minutes*60)
+                if speed>45: continue
+                yy,xx=y+dy,x+dx
+                if yy<radius or xx<radius or yy>=ny-radius or xx>=nx-radius: continue
+                if not (np.isfinite(b[yy,xx]) and np.isfinite(bh[yy,xx])): continue
+                bp=b[yy-2:yy+3,xx-2:xx+3]
+                hq=bh[yy-2:yy+3,xx-2:xx+3]
+                mask=np.isfinite(ap)&np.isfinite(bp)&np.isfinite(hp)&np.isfinite(hq)
+                if mask.sum()<20: continue
+                u=ap[mask].astype(float); v=bp[mask].astype(float)
+                du=u-u.mean(); dv=v-v.mean()
+                if du.std()<1.5 or dv.std()<1.5: continue
+                corr=float(np.dot(du,dv)/np.sqrt(np.dot(du,du)*np.dot(dv,dv)))
+                rmse=float(np.sqrt(np.mean((du-dv)**2)))
+                if not np.isfinite(corr) or corr<.85 or rmse>4: continue
+                candidates.append((corr,-rmse,dy,dx,float(np.median(v-u))*15/minutes,
+                    float(np.median(hp[mask]-hq[mask]))/(minutes*60)))
+        candidates.sort(reverse=True)
+        if not candidates or candidates[0][0]<.90: return None
+        if len(candidates)>1 and candidates[0][0]-candidates[1][0]<.04: return None
+        return candidates[0]
+    matches=[]; attempted=0
+    for y in range(radius,ny-radius,stride):
+        for x in range(radius,nx-radius,stride):
+            if not np.isfinite(ct[y,x]): continue
+            if np.isfinite(ct[y-2:y+3,x-2:x+3]).sum()<20: continue
+            attempted+=1
+            m=best(ct,pt,ch,ph,y,x)
+            if m is None: continue
+            corr,_,dy,dx,cooling,rise=m
+            reverse=best(pt,ct,ph,ch,y+dy,x+dx)
+            if reverse is None or reverse[2]!=-dy or reverse[3]!=-dx: continue
+            matches.append((corr,cooling,rise,dx,dy))
+    def stats(x):
+        return {"median":float(np.median(x)),"p90":float(np.percentile(x,90))} if len(x) else None
+    a=np.asarray(matches,dtype=float).reshape(-1,5)
+    return {"attempted_patches":attempted,"mutually_matched_patches":len(a),
+            "cooling_K_per_15min":stats(a[:,1]),"top_height_change_m_per_s":stats(a[:,2]),
+            "experimental_joint_signals":int(((a[:,1]>=4)&(a[:,2]>=1)).sum()),
+            "thresholds":{"cooling_K_per_15min":4,"top_height_change_m_per_s":1},
+            "sample_stride_cells":stride,"quality_validated":False,"eligible_for_publication":False,
+            "note":"Patch-level diagnostic only; apparent cloud-top height change is not updraft speed; thresholds uncalibrated."}
+
+def tracking_self_test():
+    rng=np.random.default_rng(42)
+    previous=rng.uniform(235,275,(17,17))
+    current=np.full_like(previous,np.nan)
+    current[1:,2:]=previous[:-1,:-2]-6
+    ph=np.full_like(previous,4000.)
+    ch=np.where(np.isfinite(current),4600.,np.nan)
+    result=track_cloud_patches((current,ch),(previous,ph),10,stride=4)
+    if result["mutually_matched_patches"]==0 or abs(result["cooling_K_per_15min"]["median"]-9)>1e-6 or abs(result["top_height_change_m_per_s"]["median"]-1)>1e-6:
+        raise AssertionError("translated cooling/rising cloud self-test failed")
+    empty=track_cloud_patches((current*0+250,ch),(ph*0+250,ph),10,stride=4)
+    if empty["mutually_matched_patches"]!=0: raise AssertionError("ambiguous flat field accepted")
+    return {"translated_cooling_rising":True,"flat_field_rejected":True}
+
 def run():
+    synthetic=tracking_self_test()
     import eumdac
     now=dt.datetime.now(UTC)
     key,secret=(os.environ.get(k,"").strip() for k in ("EUMETSAT_CONSUMER_KEY","EUMETSAT_CONSUMER_SECRET"))
@@ -218,6 +298,7 @@ def run():
     # Report coverage only. Same-grid differences are not cloud motion tracking.
     coverage={"common_pixels":int(overlap.sum()),"common_fraction":float(overlap.mean()),
               "motion_tracking_applied":False,"cooling_computed":False}
+    tracking=track_cloud_patches(corrected[1],corrected[0],(t-max(older)).total_seconds()/60)
     # A diagnostic gate, not an operational validation: tolerances are
     # provisional. Never mark CTTH as trusted just because geometry agrees.
     checks=[]
@@ -234,7 +315,7 @@ def run():
                        "quality_validated":False,"eligible_for_publication":False,
                        "reason":"quality flags and geometry require independent validation" if agreement else "parallax discrepancy or insufficient evidence"})
     # No cooling computed from unmatched, uncorrected pixels.
-    print(json.dumps({"status":"two_scan_diagnostic","corrected_grid_overlap":coverage,"scans":out,"quality_and_parallax_pending":True,
+    print(json.dumps({"status":"two_scan_diagnostic","corrected_grid_overlap":coverage,"tracking_self_test":synthetic,"experimental_tracking":tracking,"scans":out,"quality_and_parallax_pending":True,
                       "parallax_gate":{"provisional_p90_limit_deg":.03,"minimum_samples":100,"checks":checks,
                                        "eligible_for_publication":False}},allow_nan=False,indent=2))
 if __name__=="__main__":
