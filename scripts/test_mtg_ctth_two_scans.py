@@ -197,7 +197,7 @@ def decode(path):
         remap,gt,gh,flags=experimental_remap(area,xx,yy,valid,temp,height,projection,raw_flags)
         return (gt,gh,flags),{"experimental_remap":remap,"geographic_fraction":float(geo.mean()),"retrieval_fraction":float(valid.mean()),"temperature_K":stats(temp,valid),"height_m":stats(height,valid),"parallax_delta_lat_deg":stats(dlat,valid),"parallax_delta_lon_deg":stats(dlon,valid),"projection":projection,"quality":qualities,"quality_validated":False,"parallax_applied":False,"parallax_audit":audit,"parallax_packing":packing}
 
-def track_cloud_patches(current, previous, minutes, stride=4, min_support=20, min_corr=.90, min_margin=.04):
+def track_cloud_patches(current, previous, minutes, stride=4, min_support=20, min_corr=.90, min_margin=.04, centers=None):
     """Experimental bidirectional patch matching, never an alert or validation."""
     if not 5 <= minutes <= 20 or not 15 <= min_support <= 25 or not .85 <= min_corr <= 1 or not .02 <= min_margin <= .1:
         raise ValueError("unexpected scan interval")
@@ -242,22 +242,26 @@ def track_cloud_patches(current, previous, minutes, stride=4, min_support=20, mi
         if not candidates or candidates[0][0]<min_corr: return None
         if len(candidates)>1 and candidates[0][0]-candidates[1][0]<min_margin: return None
         return candidates[0]
-    matches=[]; attempted=0; raw_code_groups={}
-    for y in range(radius,ny-radius,stride):
-        for x in range(radius,nx-radius,stride):
-            if not np.isfinite(ct[y,x]): continue
-            if np.isfinite(ct[y-2:y+3,x-2:x+3]).sum()<min_support: continue
-            attempted+=1
-            m=best(ct,pt,ch,ph,y,x)
-            if m is None: continue
-            corr,_,dy,dx,cooling,rise=m
-            reverse=best(pt,ct,ph,ch,y+dy,x+dx)
-            if reverse is None or reverse[2]!=-dy or reverse[3]!=-dx: continue
-            matches.append((corr,cooling,rise,dx,dy))
-            for name in sorted(cf.keys() & pf.keys()):
-                c=cf[name][y,x]; p=pf[name][y+dy,x+dx]
-                key=(str(int(c)) if np.isfinite(c) else 'missing')+'<-'+(str(int(p)) if np.isfinite(p) else 'missing')
-                raw_code_groups.setdefault(name,{}).setdefault(key,[]).append((cooling,rise))
+    matches=[]; attempted=0; raw_code_groups={}; joint_locations=[]
+    targets=((y,x) for y in range(radius,ny-radius,stride) for x in range(radius,nx-radius,stride)) if centers is None else sorted(set(centers))
+    for y,x in targets:
+        if not (radius<=y<ny-radius and radius<=x<nx-radius): continue
+        if not np.isfinite(ct[y,x]): continue
+        if np.isfinite(ct[y-2:y+3,x-2:x+3]).sum()<min_support: continue
+        attempted+=1
+        m=best(ct,pt,ch,ph,y,x)
+        if m is None: continue
+        corr,_,dy,dx,cooling,rise=m
+        reverse=best(pt,ct,ph,ch,y+dy,x+dx)
+        if reverse is None or reverse[2]!=-dy or reverse[3]!=-dx: continue
+        matches.append((corr,cooling,rise,dx,dy))
+        if cooling>=4 and rise>=1:
+            joint_locations.append({"y":y,"x":x,"previous_y":y+dy,"previous_x":x+dx,
+                "lat":float(LAT0+STEP*y),"lon":float(LON0+STEP*x),"cooling_K15":cooling,"height_change_m_s":rise,"correlation":corr})
+        for name in sorted(cf.keys() & pf.keys()):
+            c=cf[name][y,x]; p=pf[name][y+dy,x+dx]
+            key=(str(int(c)) if np.isfinite(c) else 'missing')+'<-'+(str(int(p)) if np.isfinite(p) else 'missing')
+            raw_code_groups.setdefault(name,{}).setdefault(key,[]).append((cooling,rise))
     def stats(x):
         return {"median":float(np.median(x)),"p90":float(np.percentile(x,90))} if len(x) else None
     a=np.asarray(matches,dtype=float).reshape(-1,5)
@@ -270,7 +274,7 @@ def track_cloud_patches(current, previous, minutes, stride=4, min_support=20, mi
                 "height_change_m_per_s":stats(z[:,1]),"joint_signals":int(((z[:,0]>=4)&(z[:,1]>=1)).sum())}
     return {"attempted_patches":attempted,"mutually_matched_patches":len(a),
             "cooling_K_per_15min":stats(a[:,1]),"top_height_change_m_per_s":stats(a[:,2]),
-            "experimental_joint_signals":int(((a[:,1]>=4)&(a[:,2]>=1)).sum()),
+            "experimental_joint_signals":int(((a[:,1]>=4)&(a[:,2]>=1)).sum()),"joint_locations":joint_locations,
             "thresholds":{"cooling_K_per_15min":4,"top_height_change_m_per_s":1},
             "raw_quality_code_transitions":groups,"quality_code_semantics":"not validated; center pixel only; no quality inference",
             "sample_stride_cells":stride,"matching_config":{"min_support":min_support,"min_corr":min_corr,"min_margin":min_margin},"quality_validated":False,"eligible_for_publication":False,
@@ -307,26 +311,35 @@ def run():
     t=max(candidates)
     older=[v for v in candidates if dt.timedelta(minutes=5)<=t-v<=dt.timedelta(minutes=20)]
     if not older: raise RuntimeError("no consecutive observation")
+    middle=max(older)
+    earliest=[v for v in candidates if dt.timedelta(minutes=5)<=middle-v<=dt.timedelta(minutes=20)]
+    if not earliest: raise RuntimeError("third consecutive observation unavailable")
+    first=max(earliest)
     out=[]
     corrected=[]
-    for stamp in (max(older),t):
+    for stamp in (first,middle,t):
         with tempfile.TemporaryDirectory() as tmp:
             fields,summary=decode(get_product(candidates[stamp],Path(tmp)))
             corrected.append(fields)
         summary["observation_utc"]=iso(stamp)
         out.append(summary)
-    overlap=np.isfinite(corrected[0][0])&np.isfinite(corrected[1][0])
+    overlap=np.isfinite(corrected[1][0])&np.isfinite(corrected[2][0])
     # Report coverage only. Same-grid differences are not cloud motion tracking.
     coverage={"common_pixels":int(overlap.sum()),"common_fraction":float(overlap.mean()),
               "motion_tracking_applied":False,"cooling_computed":False}
-    minutes=(t-max(older)).total_seconds()/60
-    tracking=track_cloud_patches(corrected[1],corrected[0],minutes)
-    # Compare one parameter at a time; no operational threshold change.
-    sensitivity={}
-    for name, cfg in (("support_18",{"min_support":18}),("support_16",{"min_support":16}),("margin_003",{"min_margin":.03})):
-        d=track_cloud_patches(corrected[1],corrected[0],minutes,**cfg)
-        sensitivity[name]={k:v for k,v in d.items() if k!="raw_quality_code_transitions"}
-    sensitivity["baseline"]={k:v for k,v in tracking.items() if k!="raw_quality_code_transitions"}
+    minutes=(t-middle).total_seconds()/60
+    tracking=track_cloud_patches(corrected[2],corrected[1],minutes)
+    selected=track_cloud_patches(corrected[2],corrected[1],minutes,min_support=16)
+    # Follow joint candidates backwards from their exact matched center, not a coarse grid.
+    centers=[(z['previous_y'],z['previous_x']) for z in selected['joint_locations']]
+    earlier=track_cloud_patches(corrected[1],corrected[0],(middle-first).total_seconds()/60,min_support=16,centers=centers)
+    lookup={(z['y'],z['x']):z for z in earlier['joint_locations']}
+    persistent=[{'latest':z,'earlier':lookup[(z['previous_y'],z['previous_x'])]} for z in selected['joint_locations'] if (z['previous_y'],z['previous_x']) in lookup]
+    persistence={'intervals_minutes':[(middle-first).total_seconds()/60,minutes],
+                 'latest_joint_candidates':len(centers),'earlier_matched':earlier['mutually_matched_patches'],
+                 'persistent_joint_candidates':len(persistent),'tracks':persistent,
+                 'quality_validated':False,'eligible_for_publication':False}
+    sensitivity={'baseline':tracking,'support_16':selected}
     # A diagnostic gate, not an operational validation: tolerances are
     # provisional. Never mark CTTH as trusted just because geometry agrees.
     checks=[]
@@ -343,7 +356,7 @@ def run():
                        "quality_validated":False,"eligible_for_publication":False,
                        "reason":"quality flags and geometry require independent validation" if agreement else "parallax discrepancy or insufficient evidence"})
     # No cooling computed from unmatched, uncorrected pixels.
-    print(json.dumps({"status":"two_scan_diagnostic","corrected_grid_overlap":coverage,"tracking_self_test":synthetic,"experimental_tracking":tracking,"matching_sensitivity":sensitivity,"scans":out,"quality_and_parallax_pending":True,
+    print(json.dumps({"status":"three_scan_persistence_diagnostic","corrected_grid_overlap":coverage,"tracking_self_test":synthetic,"experimental_tracking":tracking,"matching_sensitivity":sensitivity,"three_scan_persistence":persistence,"scans":out,"quality_and_parallax_pending":True,
                       "parallax_gate":{"provisional_p90_limit_deg":.03,"minimum_samples":100,"checks":checks,
                                        "eligible_for_publication":False}},allow_nan=False,indent=2))
 if __name__=="__main__":
