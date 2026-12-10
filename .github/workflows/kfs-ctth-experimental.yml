@@ -1,0 +1,32 @@
+name: KFS - CTTH experimental schema validation
+on:
+  push:
+    branches: [kfs-initiation-hybride-v1]
+    paths:
+      - scripts/probe_mtg_ctth_schema.py
+      - scripts/collect_mtg_ctth_experimental.py
+      - .github/workflows/kfs-ctth-experimental.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kfs-ctth-experimental
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install official data access and NetCDF reader
+        run: python -m pip install --disable-pip-version-check eumdac numpy netCDF4
+      - name: Validate syntax
+        run: python -m py_compile scripts/probe_mtg_ctth_schema.py scripts/collect_mtg_ctth_experimental.py
+      - name: Probe one official observation
+        env:
+          EUMETSAT_CONSUMER_KEY: ${{ secrets.EUMETSAT_CONSUMER_KEY }}
+          EUMETSAT_CONSUMER_SECRET: ${{ secrets.EUMETSAT_CONSUMER_SECRET }}
+        run: python scripts/probe_mtg_ctth_schema.py
