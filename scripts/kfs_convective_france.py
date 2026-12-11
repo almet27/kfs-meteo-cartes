@@ -18,6 +18,8 @@ from kfs_convective_expert import diagnose,number
 
 OUT=Path("orages-expert-france")
 STEPS=(12,24,48)
+# Preserve displayed map cadence; compute additional ingredients without rendering PNGs.
+RISK_STEPS=tuple(range(3,49,3))
 RES=0.25
 LAT=np.arange(41.0,52.01,RES)
 LON=np.arange(-6.0,10.01,RES)
@@ -232,7 +234,8 @@ def main():
             Path(path).unlink()
             return fields
         terrain=retrieve("terrain.grib2",0,["z"],levtype="sfc")
-        for step in STEPS:
+        risk_steps={}
+        for step in RISK_STEPS:
             s=retrieve("surface.grib2",step,SURFACE,levtype="sfc")
             p=retrieve("profile.grib2",step,PRESSURE,levtype="pl",levelist=LEVELS)
             a=calculate(s,terrain,p)
@@ -244,8 +247,13 @@ def main():
             a["severe_environment"]=environment(a["mucape_jkg"],a["shear_10m_6km_ms"])
             a.update(expert_classes(a))
             np.savez_compressed(OUT/f"ingredients-h{step:03d}.npz",lat=LAT,lon=LON,**a)
-            maps={k:render(k,v,run,step,a["convective_3h_mm"]) for k,v in a.items()}
-            catalog["steps"][str(step)]={"valid_utc":(run+timedelta(hours=step)).isoformat(),"maps":maps}
+            valid=(run+timedelta(hours=step)).isoformat()
+            risk_steps[str(step)]={"valid_utc":valid,"coverage":{k:round(float(np.isfinite(v).mean()),4) for k,v in a.items()}}
+            if step in STEPS:
+                maps={k:render(k,v,run,step,a["convective_3h_mm"]) for k,v in a.items()}
+                catalog["steps"][str(step)]={"valid_utc":valid,"maps":maps}
+            print("KFS numerical step",step,risk_steps[str(step)]["coverage"]["severe_environment"],flush=True)
+        catalog["risk_steps"]=risk_steps
     (OUT/"latest.json").write_text(json.dumps(catalog,indent=2,allow_nan=False)+"\n")
     print("KFS France experimental maps:",X.size,"grid points;",len(STEPS)*len(MAPS),"maps")
 if __name__=="__main__":
