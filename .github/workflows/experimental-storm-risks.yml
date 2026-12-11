@@ -25,6 +25,7 @@ jobs:
           sparse-checkout: |
             scripts/build_experimental_storm_risks.cjs
             forecast-maps/france/orages-expert/
+            forecast-maps/france/hourly-web/
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
