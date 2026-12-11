@@ -1,0 +1,47 @@
+name: KFS - validation risques Orages Expert
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/build_experimental_storm_risks.cjs
+      - .github/workflows/experimental-storm-risks.yml
+  workflow_run:
+    workflows: ["Orages Expert - cartes France"]
+    types: [completed]
+permissions:
+  contents: read
+concurrency:
+  group: kfs-experimental-storm-risks
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            scripts/build_experimental_storm_risks.cjs
+            forecast-maps/france/orages-expert/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check scripts/build_experimental_storm_risks.cjs
+      - run: node scripts/build_experimental_storm_risks.cjs --self-test
+      - name: Check numerical export availability
+        id: data
+        run: |
+          node -e 'const fs=require("fs");const m=JSON.parse(fs.readFileSync("forecast-maps/france/orages-expert/latest.json","utf8"));const ready=m.risk_ingredients?.coverage_mode==="3h_samples_h03_h48";fs.appendFileSync(process.env.GITHUB_OUTPUT,"ready="+ready+"\n");if(!ready)console.log("Waiting for first sixteen-step numerical publication");'
+      - name: Generate isolated departmental diagnostics
+        if: steps.data.outputs.ready == 'true'
+        run: node scripts/build_experimental_storm_risks.cjs
+      - uses: actions/upload-artifact@v4
+        if: steps.data.outputs.ready == 'true'
+        with:
+          name: orages-expert-departmental-diagnostics
+          path: proba/experimental-orages/departments.json
+          if-no-files-found: error
+          retention-days: 7
