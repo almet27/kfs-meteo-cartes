@@ -163,6 +163,43 @@ async function kfsAlertFreezingHourly(rows,date,day,used,includeWind=false,windo
  }
 }
 
+
+ // Midnight recovery: only observed-valid forecast hours of the current Paris day.
+ // No previous-day risk window or full-day aggregate is substituted for remaining hours.
+ async function kfsHourlyRiskFallback(features,date,hour){
+  const rows=features.map(f=>({f,code:String(f.properties.code),name:f.properties.nom||f.properties.name||String(f.properties.code),values:{},best:null}));
+  const bounds=rows.map(row=>({row,b:kfsProbaBBox([row.f])})),used=new Set(),times=new Set();
+  const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'});
+  const expected=Array.from({length:24-hour},(_,i)=>hour+i);
+  for(const [id,name] of [['arome','ARÔME'],['ifs','ECMWF IFS'],['gfs','GFS']]){
+   const d=await hourlyDoc(id),age=Date.now()-Date.parse(d?.fetched_utc);
+   if(d?.schema!==1||d.model!==id||!Number.isFinite(age)||age<0||age>18*3600000||!Array.isArray(d.times)||!Array.isArray(d.rows)||!Array.isArray(d.points)||!Array.isArray(d.fields)||d.rows.length!==d.points.length)continue;
+   const byHour=new Map();d.times.forEach((t,i)=>{const ms=Date.parse(t);if(Number.isFinite(ms)&&fmt.format(new Date(ms))===date)byHour.set(localHour(ms),i)});
+   if(!expected.every(h=>byHour.has(h)))continue;
+   const ids=expected.map(h=>byHour.get(h));
+   for(let j=0;j<d.points.length;j++){
+    const p=d.points[j],r=d.rows[j],elevation=d.elevations?.[j];if(!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)||!Array.isArray(r))continue;
+    const [lon,lat]=p,target=deptAt(bounds,lat,lon);if(!target)continue;const row=target.row;
+    const series=field=>{const k=d.fields.indexOf(field);if(k<0)return null;const a=ids.map(i=>r[i]?.[k]);return a.length&&a.every(Number.isFinite)?a:null};
+    const gust=series('wind_gusts_10m'),temp=series('temperature_2m'),rain=series('precipitation'),snow=series('snowfall'),code=series('weather_code');
+    const record=(type,amount,level,extra={})=>{
+     if(!Number.isFinite(amount)||!Number.isInteger(level)||level<0||level>4)return;
+     const v={type,amount,level,lat,lon,elevation,models:[name],deterministic:true,partial:true,...extra},old=row.values[type];
+     kfsAlertRecordPoint(row,v);
+     if(!old||level>old.level||(level===old.level&&(type==='gel'?amount<old.amount:amount>old.amount)))row.values[type]=v;
+     used.add(name);times.add(d.fetched_utc);
+    };
+    if(gust&&gust.every(v=>v>=0&&v<=300)&&kfsAlertPlainElevation(elevation)){const amount=Math.max(...gust);record('vent',amount,kfsAlertIntensity('vent',amount,elevation));kfsAlertRecordWind(row,amount,lat,lon,elevation)}
+    if(temp&&kfsAlertPlainElevation(elevation)){const min=Math.min(...temp),max=Math.max(...temp);record('gel',min,kfsAlertIntensity('gel',min,elevation));record('chaleur',max,kfsAlertIntensity('chaleur',max,elevation))}
+    if(rain&&rain.every(v=>v>=0)){const amount=rain.reduce((a,b)=>a+b,0);record('pluie',amount,kfsAlertIntensity('pluie',amount,elevation))}
+    if(snow&&snow.every(v=>v>=0)&&kfsAlertPlainElevation(elevation)){const amount=snow.reduce((a,b)=>a+b,0);record('neige_chutes',amount,kfsAlertIntensity('neige_chutes',amount*10/7,elevation))}
+    if(code&&rain&&rain.every(v=>v>=0)&&kfsAlertPlainElevation(elevation)){let mm=0,streak=0,duration=0;for(let i=0;i<code.length;i++){if([56,57,66,67].includes(code[i])){mm+=rain[i];duration=Math.max(duration,++streak)}else streak=0}record('verglas',mm,kfsIceLevel(mm,duration),{duration})}
+   }
+  }
+  for(const row of rows){kfsAlertWindExtent(row);row.best=Object.values(row.values).sort((a,b)=>b.level-a.level)[0]||null;}
+  return {rows,features,date,used:[...used],times:[...times],local:[],windowStartHour:hour,sourceMode:'hourly-deterministic'};
+ }
+
 async function kfsAlertData(day,zone,types,prepared=null){
  const date=kfsProbaDay(day),wanted=new Set(zone==='FR'?Object.values(KFS_PROBA_DEPTS).flat():KFS_PROBA_DEPTS[zone]||[]);
  if(!wanted.size)throw Error('Zone invalide');
@@ -179,7 +216,7 @@ let geo=prepared?.geo,data=prepared?.ensemble||{};
  const validModels=KFS_PROBA_BLEND_MODELS.flatMap(([name,id])=>{const m=data.models?.[id],age=Date.now()-Date.parse(m?.generated_at_utc);return Number.isFinite(age)&&age>=0&&age<=28*3600000?[{name,id,m}]:[];});
  const rolling=day===0?validModels.flatMap(x=>{const p=x.m.risk_j0?.[hour];return p?.start_day===date&&p.end_day===date&&p.start_hour===hour&&p.zones?[{...x,p}]:[];}):[];
  const rollingToday=rolling.length>0;
- if(day===0&&!rollingToday)return {rows:[],features,date,used:[],times:[],local:[],windowStartHour:null};
+ if(day===0&&!rollingToday)return kfsHourlyRiskFallback(features,date,hour);
  const models=rollingToday?rolling:validModels.flatMap(x=>{const p=Object.values(x.m.periods||{}).find(period=>period?.start_day===date&&period?.end_day===date);return p?[{...x,p}]:[];});
  
  const rows=features.map(f=>({f,code:String(f.properties.code),name:f.properties.nom||f.properties.name||String(f.properties.code),values:{},best:null}));
@@ -260,7 +297,7 @@ function renderRisk(d,day,date){
  svg+='</g><text x="450" y="22" fill="#fff" font-size="18" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">KFS MÉTÉO · RISQUES J+'+day+' · '+esc(date)+(day===0?(d.windowStartHour===null?' · journée entière':' · dès '+String(d.windowStartHour).padStart(2,'0')+' h'):'')+'</text>';
  const names=["Très faible","Faible","Modéré","Fort","Très fort","Indisponible"];
  for(let i=0;i<6;i++){const x=36+i*140;svg+='<rect x="'+x+'" y="684" width="18" height="18" rx="3" fill="rgb('+KFS_ALERT_COLORS[i].join(",")+')"/><text x="'+(x+24)+'" y="698" fill="#e3eef5" font-size="13" font-family="system-ui,sans-serif">'+names[i]+'</text>'}
- svg+='<text x="450" y="730" fill="#b3c9da" font-size="12" text-anchor="middle" font-family="system-ui,sans-serif">Sources : '+esc(d.used.join(" · "))+' · risques modélisés, non officiels</text></svg>';
+ svg+='<text x="450" y="730" fill="#b3c9da" font-size="12" text-anchor="middle" font-family="system-ui,sans-serif">Sources : '+esc(d.used.join(" · "))+(d.sourceMode==='hourly-deterministic'?' · secours déterministe, orage non évalué':'')+' · risques modélisés, non officiels</text></svg>';
 
 return svg;
 }
@@ -280,7 +317,7 @@ return svg;
   const svg=renderRisk(d,day,date),file=today+'-j'+day+'.svg';
   if(!svg.startsWith('<svg')||!svg.endsWith('</svg>'))throw Error('Invalid SVG');
   await fs.writeFile(path.join(out,file),svg);
-  manifest.days[day]={date,file,models:d.used,coverage:count,ensemble_times:d.times,...(day===0?{window_start_hour:d.windowStartHour,window_mode:d.windowStartHour===null?'full-day-fallback':'remaining-day'}:{})};
+  manifest.days[day]={date,file,models:d.used,coverage:count,ensemble_times:d.times,source_mode:d.sourceMode||'ensemble',...(day===0?{window_start_hour:d.windowStartHour,window_mode:d.windowStartHour===null?'full-day-fallback':'remaining-day'}:{})};
   console.log(day,date,count,d.used.join(', '),svg.length);
  }
  // Publish exact remaining-day windows in advance; no full-day fallback for J0.
@@ -290,10 +327,10 @@ return svg;
   const count=d.rows.filter(r=>r.best).length;if(!d.used.length||!count||d.windowStartHour!==hour)continue;
   const file=today+'-j0-h'+String(hour).padStart(2,'0')+'.svg',svg=renderRisk(d,0,today);
   if(!svg.startsWith('<svg')||!svg.endsWith('</svg>'))throw Error('Invalid hourly SVG');
-  await fs.writeFile(path.join(out,file),svg);manifest.remaining_hours[hour]={date:today,file,models:d.used,coverage:count,ensemble_times:d.times,window_start_hour:hour,window_mode:'remaining-day'};
+  await fs.writeFile(path.join(out,file),svg);manifest.remaining_hours[hour]={date:today,file,models:d.used,coverage:count,ensemble_times:d.times,source_mode:d.sourceMode||'ensemble',window_start_hour:hour,window_mode:'remaining-day'};
   console.log('Remaining J0',hour,count,d.used.join(', '),svg.length);
  }
- if(!Object.keys(manifest.days).length)throw Error('No valid risk maps');
+ if(!manifest.days[0]||!manifest.remaining_hours[startHour])throw Error('No valid remaining-day risk map for current Paris hour');
  await fs.writeFile(path.join(out,'manifest.json'),JSON.stringify(manifest));
  for(const file of await fs.readdir(out))if(/^\d{4}-\d{2}-\d{2}-j(?:[0-5]|0-h\d{2})\.svg$/.test(file)&&!file.startsWith(today+'-'))await fs.unlink(path.join(out,file));
 })().catch(e=>{console.error(e);process.exitCode=1});
