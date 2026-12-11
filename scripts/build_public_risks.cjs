@@ -257,6 +257,14 @@ let geo=prepared?.geo,data=prepared?.ensemble||{};
  for(const row of rows){if(!prepared||prepared.manual)for(const [t,ms] of Object.entries(row.local||{})){if(row.values[t]&&!(t==='vent'&&day<=2))continue;const ranked=day<=1?['ARÔME','ICON EU']:day===2?['ICON EU','ECMWF IFS']:['ECMWF IFS','GFS'];const model=t==='vent'&&day<=2?ranked.filter(m=>ms[m]).sort((a,b)=>ms[b].value-ms[a].value)[0]:ranked.find(m=>ms[m]);if(model){const v=ms[model];const old=row.values[t];if(!old||v.level>old.level||(t==='vent'&&v.level===old.level&&v.value>old.amount)){row.values[t]={...v,amount:v.value,models:[model],type:t,deterministic:true};used.add(model);}}}kfsAlertWindExtent(row);row.best=Object.values(row.values).sort((a,b)=>b.level-a.level||["orage","vent","neige_chutes","pluie","verglas","gel","chaleur"].indexOf(a.type)-["orage","vent","neige_chutes","pluie","verglas","gel","chaleur"].indexOf(b.type))[0]||null;}
  return {rows,features,date,used:[...used],times:[...times],local,windowStartHour:rollingToday?hour:null};
 }
+// Prefer the thunderstorm symbol over rain at orange or above, without
+// changing either hazard's computed severity or its underlying local values.
+function kfsAlertDisplay(row){
+ const best=row.best,storm=row.values?.orage;
+ if(best?.type==='pluie'&&Number.isInteger(storm?.level)&&storm.level>=2&&Number.isFinite(storm.lat)&&Number.isFinite(storm.lon))
+  return {...storm,level:best.level,stormLevel:storm.level,rainLevel:best.level,rainPriority:true};
+ return best;
+}
 function renderRisk(d,day,date){
  const esc=v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
  const W=900,H=760,scale=Math.min(836/(15.8*Math.cos(46.4*Math.PI/180)),624/10.5),cos=Math.cos(46.4*Math.PI/180);
@@ -265,14 +273,14 @@ function renderRisk(d,day,date){
  let svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 760" width="900" height="760" role="img"><rect width="900" height="760" fill="#091426"/><g stroke="#d7e5f0" stroke-width=".8" fill-rule="evenodd">';
  for(const row of d.rows){
   const path=kfsProbaRings(row.f).map(r=>r.map((p,i)=>(i?"L":"M")+X(p[0]).toFixed(1)+" "+Y(p[1]).toFixed(1)).join(" ")+"Z").join(" ");
-  const v=row.best,title=row.name+" · "+(v?KFS_ALERT_LEVEL_NAMES[v.level]+" · "+v.type:"Données indisponibles");
+  const v=kfsAlertDisplay(row),title=row.name+" · "+(v?(v.rainPriority?KFS_ALERT_LEVEL_NAMES[v.level]+" · orage ("+KFS_ALERT_LEVEL_NAMES[v.stormLevel]+") / pluie ("+KFS_ALERT_LEVEL_NAMES[v.rainLevel]+")":KFS_ALERT_LEVEL_NAMES[v.level]+" · "+v.type):"Données indisponibles");
   const points=[...(row.points?.values()||[])].map(p=>[Number(X(p.lon).toFixed(1)),Number(Y(p.lat).toFixed(1)),p.level,p.type,Number.isFinite(p.amount)?Number(p.amount.toFixed(2)):null,Number.isFinite(p.elevation)?Math.round(p.elevation):null,p.duration??null,p.probability??null,!!p.deterministic,...(row.scenarios?.has(p.lat.toFixed(4)+','+p.lon.toFixed(4)+','+p.type)?[row.scenarios.get(p.lat.toFixed(4)+','+p.lon.toFixed(4)+','+p.type)]:[])]);
   svg+='<path d="'+path+'" data-kfs-dept="'+esc(row.code)+'" data-kfs-points="'+esc(JSON.stringify(points))+'" fill="rgb('+kfsAlertColor(v?.level).join(",") +')"><title>'+esc(title)+'</title></path>';
  }
  svg+='</g><g data-kfs-layer="risk-icons" pointer-events="none" text-anchor="middle" dominant-baseline="middle" font-family="system-ui,sans-serif" font-size="28">';
  const secondary=[];
  for(const row of d.rows){
-  const v=row.best;if(!v||v.level<2||!Number.isFinite(v.lat)||!Number.isFinite(v.lon))continue;
+  const v=kfsAlertDisplay(row);if(!v||v.level<2||!Number.isFinite(v.lat)||!Number.isFinite(v.lon))continue;
   const x=X(v.lon).toFixed(1),y=Y(v.lat).toFixed(1);
   let icon="";
   if(v.type==="gel"){
@@ -290,7 +298,7 @@ function renderRisk(d,day,date){
    icon='<text fill="#fff" stroke="#091426" stroke-width="2" paint-order="stroke">'+esc(symbols[v.type]||"!")+'</text>';
   }
   const iconScale=({gel:1.13,chaleur:1.25,pluie:1.40,verglas:1.12,vent:1.25})[v.type]||1;
-  svg+='<g transform="translate('+x+' '+y+') scale('+iconScale+')"><title>'+esc(row.name+" · "+v.type)+'</title>'+icon+'</g>';
+  svg+='<g transform="translate('+x+' '+y+') scale('+iconScale+')"><title>'+esc(row.name+" · "+(v.rainPriority?"orage "+KFS_ALERT_LEVEL_NAMES[v.stormLevel]+" / pluie "+KFS_ALERT_LEVEL_NAMES[v.rainLevel]:v.type))+'</title>'+icon+'</g>';
   const ice=row.values.verglas;if(v.type!=='verglas'&&ice?.level>=2)secondary.push('<g transform="translate('+(Number(x)+29)+' '+(Number(y)+5)+') scale(1.12)"><title>'+esc(row.name+' · verglas')+'</title><path d="M0 -12.5L12 9.5Q12.5 11 10.8 11H-10.8Q-12.5 11 -12 9.5Z" fill="#fff" stroke="#d52b2b" stroke-width="2.5" stroke-linejoin="round"/><g fill="#17212a" transform="rotate(-12 0 0)"><path d="M-4.5 -1L-3 -4.1H2.5L4.4 -1L5.1 .2V3.3H-5.1V.2Z"/><path d="M-2.5 -3.2H1.9L3 -.7H-3.5Z" fill="#fff"/><rect x="-4.6" y="2.5" width="2" height="1.8" rx=".4"/><rect x="2.6" y="2.5" width="2" height="1.8" rx=".4"/></g><path d="M-5 5C-2.5 3.5 -3.5 7.7 -6 8.1M2 5C4.8 3.5 4.1 7.7 1.5 8.2" fill="none" stroke="#17212a" stroke-width="1.15" stroke-linecap="round"/></g>');
  }
  svg+=secondary.join('');
