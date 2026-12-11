@@ -84,7 +84,7 @@ jobs:
                       raise ValueError("Invalid PNG "+name)
                   shutil.copy2(p,folder/name)
                   files.add(name)
-              if not entry["synthesis"].get("file"):raise ValueError("No synthesis")
+              if not entry["synthesis"].get("file") and entry["synthesis"].get("status")!="insufficient_coverage":raise ValueError("No synthesis status")
           if len(files)<24:raise ValueError("Too few maps")
           # Export numerical ingredients for the risk engine, separate from the public PNGs.
           import numpy as np
