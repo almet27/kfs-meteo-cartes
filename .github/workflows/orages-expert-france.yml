@@ -86,6 +86,32 @@ jobs:
                   files.add(name)
               if not entry["synthesis"].get("file"):raise ValueError("No synthesis")
           if len(files)<24:raise ValueError("Too few maps")
+          # Export numerical ingredients for the risk engine, separate from the public PNGs.
+          import numpy as np
+          fields=("severe_environment","hail_environment","large_hail_environment","tornado_environment","lightning_environment","convective_3h_mm","mucape_jkg","shear_10m_6km_ms","shear_10m_1km_ms","srh_10m_3km_approx_m2s2","surface_lcl_approx_agl_m")
+          grids={}
+          lat=lon=None
+          for step,entry in m["steps"].items():
+              with np.load(src/f"ingredients-h{int(step):03d}.npz",allow_pickle=False) as data:
+                  y,x=data["lat"],data["lon"]
+                  if y.ndim!=1 or x.ndim!=1 or len(y)!=45 or len(x)!=65 or not np.allclose(y,np.arange(41,52.01,.25)) or not np.allclose(x,np.arange(-6,10.01,.25)):
+                      raise ValueError("Invalid numerical grid")
+                  lat,lon=y.tolist(),x.tolist()
+                  arrays={}
+                  for key in fields:
+                      a=data[key]
+                      if a.shape!=(len(y),len(x)):raise ValueError("Invalid ingredient shape "+key)
+                      valid=np.isfinite(a)
+                      if key.endswith("_environment") and np.any(valid & ((a<0)|(a>3)|(a!=np.floor(a)))):
+                          raise ValueError("Invalid environment class "+key)
+                      if key=="convective_3h_mm" and np.any(valid & (a<0)):
+                          raise ValueError("Invalid convective precipitation")
+                      arrays[key]=[round(float(v),3) if np.isfinite(v) else None for v in a.ravel()]
+                  valid=datetime.fromisoformat(entry["valid_utc"])
+                  grids[step]={"valid_utc":valid.isoformat(),"convective_interval_start_utc":(valid-timedelta(hours=3)).isoformat(),"fields":arrays}
+          grid={"schema":1,"source":"ECMWF IFS Open Data / KFS Orages Expert","run_utc":m["run_utc"],"generated_utc":now.isoformat(),"experimental":True,"probability":False,"conditional_only":True,"coverage_mode":"discrete_samples_only","lat":lat,"lon":lon,"steps":grids}
+          (folder/"risk-ingredients.json").write_text(json.dumps(grid,separators=(",",":"),allow_nan=False)+"\n")
+          m["risk_ingredients"]={"file":"risk-ingredients.json","schema":1,"coverage_mode":"discrete_samples_only","operational_risk_enabled":False}
           m.update(publication_id=version,generated_utc=now.isoformat(),published_map_count=len(files))
           old.write_text(json.dumps(m,indent=2,ensure_ascii=False,allow_nan=False)+"\n")
           # Keep the new directory and the two previous publications for cache continuity.
