@@ -184,7 +184,7 @@ async function kfsAlertFreezingHourly(rows,date,day,used,includeWind=false,windo
     const gust=series('wind_gusts_10m'),temp=series('temperature_2m'),rain=series('precipitation'),snow=series('snowfall'),code=series('weather_code');
     const record=(type,amount,level,extra={})=>{
      if(!Number.isFinite(amount)||!Number.isInteger(level)||level<0||level>4)return;
-     const v={type,amount,level,lat,lon,elevation,models:[name],deterministic:true,partial:true,...extra},old=row.values[type];
+     const v={type,amount,level,lat,lon,elevation,models:[name],deterministic:true,partial:date===kfsProbaDay(0),...extra},old=row.values[type];
      kfsAlertRecordPoint(row,v);
      if(!old||level>old.level||(level===old.level&&(type==='gel'?amount<old.amount:amount>old.amount)))row.values[type]=v;
      used.add(name);times.add(d.fetched_utc);
@@ -197,7 +197,7 @@ async function kfsAlertFreezingHourly(rows,date,day,used,includeWind=false,windo
    }
   }
   for(const row of rows){kfsAlertWindExtent(row);row.best=Object.values(row.values).sort((a,b)=>b.level-a.level)[0]||null;}
-  return {rows,features,date,used:[...used],times:[...times],local:[],windowStartHour:hour,sourceMode:'hourly-deterministic'};
+  return {rows,features,date,used:[...used],times:[...times],local:[],windowStartHour:date===kfsProbaDay(0)?hour:null,sourceMode:'hourly-deterministic'};
  }
 
 async function kfsAlertData(day,zone,types,prepared=null){
@@ -218,6 +218,7 @@ let geo=prepared?.geo,data=prepared?.ensemble||{};
  const rollingToday=rolling.length>0;
  if(day===0&&!rollingToday)return kfsHourlyRiskFallback(features,date,hour);
  const models=rollingToday?rolling:validModels.flatMap(x=>{const p=Object.values(x.m.periods||{}).find(period=>period?.start_day===date&&period?.end_day===date);return p?[{...x,p}]:[];});
+ if(day>0&&!models.length)return kfsHourlyRiskFallback(features,date,0);
  
  const rows=features.map(f=>({f,code:String(f.properties.code),name:f.properties.nom||f.properties.name||String(f.properties.code),values:{},best:null}));
  const used=new Set(),times=new Set();
