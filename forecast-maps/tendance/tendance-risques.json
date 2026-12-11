@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_utc": "2026-12-11T00:42:06.775749+00:00",
+  "generated_utc": "2026-12-11T01:34:36.935638+00:00",
   "atlas_generated_utc": "2026-12-10T21:23:52.462576+00:00",
   "reference": "ECMWF Open Data, Copernicus DEM GLO-90 via Open-Meteo — champs géoréférencés",
   "stages": [
@@ -2066,8 +2066,15 @@
       "background_path": "forecast-maps/tendance/tendance-risques-fond-j15.png",
       "risks": {
         "neige": {
-          "status": "indisponible",
-          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
+          "status": "marque",
+          "max": 10.2,
+          "unit": "mm équiv. eau/6h",
+          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 111 zones échantillonnées",
+          "mountain_signal": true,
+          "mountain_max": 9.3,
+          "lowland_sample_count": 93,
+          "highland_sample_count": 111,
+          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
         },
         "verglas": {
           "status": "indisponible",
@@ -2107,6 +2114,22 @@
       },
       "markers": [
         {
+          "lon": 11.5,
+          "lat": 49.5,
+          "value": 10.2,
+          "kind": "neige",
+          "altitude_m": 384,
+          "terrain_context": "hors relief marqué"
+        },
+        {
+          "lon": 8.25,
+          "lat": 51.25,
+          "value": 5.2,
+          "kind": "neige",
+          "altitude_m": 493,
+          "terrain_context": "hors relief marqué"
+        },
+        {
           "lon": 7.75,
           "lat": 46.0,
           "value": -18.744696044921852,
@@ -2116,12 +2139,6 @@
           "lon": 9.5,
           "lat": 41.25,
           "value": 126.8,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": 8.5,
-          "lat": 50.25,
-          "value": 105.2,
           "kind": "vent_fort"
         },
         {
@@ -2155,15 +2172,9 @@
           "kind": "vent_fort"
         },
         {
-          "lon": 3.5,
-          "lat": 44.0,
-          "value": 76.4,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": 0.5,
-          "lat": 50.25,
-          "value": 67.2,
+          "lon": 7.25,
+          "lat": 48.5,
+          "value": 80.4,
           "kind": "vent_fort"
         }
       ],
@@ -4749,8 +4760,15 @@
       "background_path": "forecast-maps/tendance/tendance-risques-fond-france-j15.png",
       "risks": {
         "neige": {
-          "status": "indisponible",
-          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
+          "status": "marque",
+          "max": 2.0,
+          "unit": "mm équiv. eau/6h",
+          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 39 zones échantillonnées",
+          "mountain_signal": true,
+          "mountain_max": 9.3,
+          "lowland_sample_count": 11,
+          "highland_sample_count": 39,
+          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
         },
         "verglas": {
           "status": "indisponible",
@@ -4802,15 +4820,17 @@
           "kind": "vent_fort"
         },
         {
+          "lon": 6.25,
+          "lat": 47.75,
+          "value": 2.0,
+          "kind": "neige",
+          "altitude_m": 326,
+          "terrain_context": "hors relief marqué"
+        },
+        {
           "lon": 0.0,
           "lat": 42.75,
           "value": 89.0,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": 7.25,
-          "lat": 48.5,
-          "value": 80.4,
           "kind": "vent_fort"
         },
         {
@@ -4860,6 +4880,14 @@
           "lat": 42.5,
           "value": -5.244696044921852,
           "kind": "gel"
+        },
+        {
+          "lon": 5.25,
+          "lat": 44.75,
+          "value": 0.7,
+          "kind": "neige",
+          "altitude_m": 460,
+          "terrain_context": "hors relief marqué"
         }
       ],
       "synoptic_consensus": {
