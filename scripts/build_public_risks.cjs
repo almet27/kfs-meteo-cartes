@@ -340,6 +340,10 @@ return svg;
   console.log('Remaining J0',hour,count,d.used.join(', '),svg.length);
  }
  if(!manifest.days[0]||!manifest.remaining_hours[startHour])throw Error('No valid remaining-day risk map for current Paris hour');
+ // Never publish mixed Paris dates if generation straddles midnight.
+ if(kfsProbaDay(0)!==today)throw Error('Paris date changed during risk generation; retry with new date');
+ const missingDays=[0,1,2,3,4,5].filter(day=>!manifest.days[day]);
+ if(missingDays.length)console.warn('Risk coverage incomplete for days:',missingDays.join(','));
  await fs.writeFile(path.join(out,'manifest.json'),JSON.stringify(manifest));
  for(const file of await fs.readdir(out))if(/^\d{4}-\d{2}-\d{2}-j(?:[0-5]|0-h\d{2})\.svg$/.test(file)&&!file.startsWith(today+'-'))await fs.unlink(path.join(out,file));
 })().catch(e=>{console.error(e);process.exitCode=1});
