@@ -19,8 +19,11 @@ def main():
             expected=environment(d["mucape_jkg"],d["shear_10m_6km_ms"])
             if not np.allclose(grade,expected,equal_nan=True):
                 raise ValueError("Inconsistent synthesis classes")
-        if min(np.isfinite(cp).mean(),np.isfinite(grade).mean())<.9:
-            raise ValueError("Incomplete synthesis")
+        cp_cov=float(np.isfinite(cp).mean()); grade_cov=float(np.isfinite(grade).mean())
+        print(f"KFS synthesis H+{step:03d}: convective={cp_cov:.3f}, environment={grade_cov:.3f}")
+        if min(cp_cov,grade_cov)<.9:
+            entry["synthesis"]={"file":None,"status":"insufficient_coverage","convective_coverage":cp_cov,"environment_coverage":grade_cov,"conditional_only":True,"thresholds_calibrated":False}
+            continue
         name=entry["maps"]["severe_environment"]["file"]
         if not name or not (OUT/name).is_file():raise ValueError("Synthesis map missing")
         np.savez_compressed(OUT/f"synthesis-h{step:03d}.npz",conditional_class=grade,convective_mm_3h=cp)
