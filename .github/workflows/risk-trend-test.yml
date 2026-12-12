@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [kfs-risques-tendance-j5-j10]
-    paths: ['scripts/build_risk_trend.cjs', '.github/workflows/risk-trend-test.yml']
+    paths: ['scripts/build_risk_trend_sharded.cjs', '.github/workflows/risk-trend-test.yml']
 permissions:
   contents: read
 jobs:
@@ -15,12 +15,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check scripts/build_risk_trend.cjs
+      - run: node --check scripts/build_risk_trend_sharded.cjs
       - name: Test consensus and spatial filtering
         run: |
           node <<'JS'
           const assert=require('node:assert/strict');
-          const {consensus,pickMarkers,ice}=require('./scripts/build_risk_trend.cjs');
+          const {consensus,pickMarkers,ice}=require('./scripts/build_risk_trend_sharded.cjs');
           assert.equal(consensus({members:50,pct:50},{members:30,pct:20}).signal,true);
           assert.equal(consensus({members:50,pct:80},{members:30,pct:10}).signal,false);
           assert.equal(consensus({members:5,pct:100},{members:30,pct:100}),null);
@@ -33,8 +33,45 @@ jobs:
           h.rain_member01[0]=1;
           assert.equal(ice(h,'2026-12-17',1).pct,100);
           JS
-      - name: Generate real ensemble outlook
-        run: node scripts/build_risk_trend.cjs
+  acquire:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        model: [ecmwf_ifs025_ensemble, ncep_gefs025]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Acquire regional ensemble
+        env:
+          RISK_TREND_MODEL: ${{ matrix.model }}
+        run: node scripts/build_risk_trend_sharded.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: risk-input-${{ matrix.model }}
+          path: proba/risk-trend-input/*.json
+          if-no-files-found: error
+  merge:
+    needs: acquire
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: risk-input-*
+          merge-multiple: true
+          path: proba/risk-trend-input
+      - name: Validate and render outlook
+        run: node scripts/build_risk_trend_sharded.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
