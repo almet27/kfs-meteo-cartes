@@ -93,8 +93,8 @@ async function main(){
    if(offset>0||name!=='ECMWF ENS')await sleep(65000);
    const query=new URLSearchParams({latitude:batch.map(p=>p.lat).join(','),longitude:batch.map(p=>p.lon).join(','),models:id,hourly:fields,start_date:dates[0],end_date:dates.at(-1),timezone:'Europe/Paris',timeformat:'unixtime',temporal_resolution:'hourly_1'});
    let docs;
-   try{let d;for(let attempt=0;attempt<2;attempt++){try{d=await getJson('https://ensemble-api.open-meteo.com/v1/ensemble?'+query);break}catch(e){if(attempt||!e.message.includes('HTTP 429')||!e.message.includes('Minutely'))throw e;await sleep(65000)}}docs=Array.isArray(d)?d:[d];if(docs.length!==batch.length)throw Error('Unexpected point count')}
-   catch(e){failures.push(name+' batch '+offset+': '+e.message);break}
+   try{let d;for(let attempt=0;attempt<3;attempt++){try{d=await getJson('https://ensemble-api.open-meteo.com/v1/ensemble?'+query);break}catch(e){if(attempt===2||(!/fetch failed|timeout|HTTP 5\d\d|Minutely/i.test(e.message)))throw e;await sleep(65000)}}docs=Array.isArray(d)?d:[d];if(docs.length!==batch.length)throw Error('Unexpected point count')}
+   catch(e){failures.push(name+' batch '+offset+': '+e.message+' '+(e.cause?.code||''));continue}
    for(let i=0;i<docs.length;i++){
     const doc=docs[i];if(!doc.hourly)continue;
     const h=api.kfsProbaNormalizeHourly(doc.hourly);
