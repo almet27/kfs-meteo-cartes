@@ -28,12 +28,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: 250
+          fetch-depth: 1
           filter: blob:none
           sparse-checkout: |
             /scripts/publish_discord_runs.py
             /forecast-maps/europe/kfs-model-metadata.json
             /forecast-maps/europe/kfs-h*-z500_msl.png
+            /forecast-maps/europe/kfs-h*-t850.png
           sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
@@ -42,10 +43,9 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check requests
           python - <<'PY'
-          import json, sys, subprocess
+          import json, sys
           from pathlib import Path
           from datetime import datetime, timedelta, timezone
-          from tempfile import TemporaryDirectory
           sys.path.insert(0,"scripts")
           from publish_discord_runs import get_state, post_pair, iso
           root=Path("forecast-maps/europe")
@@ -60,12 +60,11 @@ jobs:
                       and detail.get("publication_status")=="final"
                       and bool(detail.get("weights"))
                       and set(detail["weights"]) <= {"ifs","aifs-single","gfs"}
-                      and d["maps"]["kfs"][k]["z500_msl"]==str(root/f"kfs-h{s:03}-z500_msl.png"))
+                      and d["maps"]["kfs"][k]["z500_msl"]==str(root/f"kfs-h{s:03}-z500_msl.png")
+                      and d["maps"]["kfs"][k]["t850"]==str(root/f"kfs-h{s:03}-t850.png"))
           def verified(d,run,s):
               try: return valid(d,run,s)
               except (KeyError,ValueError,TypeError): return False
-          def git(*args):
-              return subprocess.check_output(["git",*args],stderr=subprocess.DEVNULL,timeout=25)
           d=json.loads(manifest.read_text())
           run=utc(d["run_utc"])
           if datetime.now(timezone.utc)-run>timedelta(hours=24):
@@ -76,48 +75,20 @@ jobs:
           if not steps:
               print("KFS Discord surveillance",iso(run),"no new verified step;",sum((iso(run),s) in sent for s in range(24,361,24)),"/ 15 sent",flush=True)
               sys.exit(0)
-          # Only compare actual archived KFS maps at the same valid time.
-          # The comparison must not delay publication if history is unavailable.
-          history=[]
-          try:
-              for sha in git("log","-n","25","--format=%H","--",str(manifest)).decode().splitlines():
-                  try:
-                      old=json.loads(git("show",f"{sha}:{manifest}"))
-                      oldrun=utc(old["run_utc"])
-                      if oldrun<run and (run-oldrun).total_seconds()%86400==0:
-                          history.append((sha,old,oldrun))
-                  except Exception: continue
-          except Exception as exc:
-              print("Comparison history unavailable",type(exc).__name__)
-          with TemporaryDirectory() as td:
-              previous=Path(td)/"previous.png"
-              print("KFS Discord surveillance",iso(run),"pending verified leads",steps,flush=True)
-              for s in steps:
-                  current=root/f"kfs-h{s:03}-z500_msl.png"
-                  if not current.is_file(): raise FileNotFoundError(current)
-                  paths=[current]
-                  comparison=None
-                  for sha,old,oldrun in history:
-                      oldstep=s+int((run-oldrun).total_seconds()/3600)
-                      if oldstep>360 or not verified(old,oldrun,oldstep): continue
-                      try:
-                          previous.write_bytes(git("show",f"{sha}:{root}/kfs-h{oldstep:03}-z500_msl.png"))
-                          if not previous.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"): continue
-                          paths.append(previous)
-                          comparison=(oldrun,oldstep)
-                          break
-                      except Exception: continue
-                  # The gateway currently accepts historical cycles up to 18h old.
-                  # Daily-map comparisons require 24h spacing. A rejected
-                  # comparison must never block the verified current card.
-                  try:
-                      posted=post_pair("kfs",run,s,paths,comparison)
-                  except RuntimeError as exc:
-                      if comparison is None or 'HTTP 400: {"error":"comparison validity"}' not in str(exc):
-                          raise
-                      print("KFS comparison rejected; publishing verified current card only",s,flush=True)
-                      posted=post_pair("kfs",run,s,[current],None)
-                  if not posted: break
-                  sent.add((iso(run),s))
-              print("KFS Discord surveillance",iso(run),sum((iso(run),s) in sent for s in range(24,361,24)),"/ 15 sent",flush=True)
+          def valid_png(path):
+              if not path.is_file() or not 2500 <= path.stat().st_size <= 3750000:
+                  return False
+              with path.open("rb") as f:
+                  return f.read(8)==b"\x89PNG\r\n\x1a\n"
+          print("KFS Discord surveillance",iso(run),"pending verified leads",steps,flush=True)
+          for s in steps:
+              current=root/f"kfs-h{s:03}-z500_msl.png"
+              temperature=root/f"kfs-h{s:03}-t850.png"
+              if not all(valid_png(p) for p in (current,temperature)):
+                  print("KFS pair not yet available",s,flush=True)
+                  break
+              if not post_pair("kfs",run,s,[current],temperature=temperature):
+                  break
+              sent.add((iso(run),s))
+          print("KFS Discord surveillance",iso(run),sum((iso(run),s) in sent for s in range(24,361,24)),"/ 15 sent",flush=True)
           PY

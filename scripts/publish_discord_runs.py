@@ -284,15 +284,19 @@ def comparison_candidates(model,run,step):
         if old_step<=horizon(model,old_run):
             yield old_run,old_step
 
-def post_pair(model,run,step,paths,previous=None):
+def post_pair(model,run,step,paths,previous=None,temperature=None):
     global TOKEN
     import requests
+    if temperature is not None and (model!="kfs" or previous is not None):
+        raise ValueError("KFS temperature pair cannot include a historical comparison")
     for attempt in range(4):
         delay=5*(attempt+1)
         try:
             with ExitStack() as opened:
-                data={"model":model,"run":iso(run),"step":str(step),"format":"run-comparison-v1"}
+                data={"model":model,"run":iso(run),"step":str(step),"format":"run-pair-v1" if temperature is not None else "run-comparison-v1"}
                 files={"z500":("z500.png",opened.enter_context(paths[0].open("rb")),"image/png")}
+                if temperature is not None:
+                    files["t850"]=("t850.png",opened.enter_context(temperature.open("rb")),"image/png")
                 if previous is not None:
                     old_run,old_step=previous
                     data.update(previous_run=iso(old_run),previous_step=str(old_step))
