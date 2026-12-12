@@ -172,6 +172,35 @@ def increments(rows,k,horizon):
         output[h]=np.maximum(v,0)
     return output
 
+def hourly_risk_elevations(points):
+    # Terrain elevations are static. Reuse validated coordinates from the last publication.
+    # Source: Copernicus DEM GLO-90 via Open-Meteo elevation API.
+    from urllib.parse import urlencode
+    import time
+    source="Copernicus DEM GLO-90 / Open-Meteo"
+    cache={}
+    try:
+        old=json.loads((OUT/"hourly-arome-sky.json").read_text())
+        if old.get("elevation_source")==source and len(old.get("points",[]))==len(old.get("elevations",[])):
+            cache={tuple(p):z for p,z in zip(old["points"],old["elevations"]) if isinstance(z,(int,float)) and not isinstance(z,bool) and -100<=z<=5000}
+    except (OSError,ValueError,TypeError):
+        pass
+    missing=[p for p in points if tuple(p) not in cache]
+    for k in range(0,len(missing),100):
+        batch=missing[k:k+100]
+        query=urlencode({"latitude":",".join(str(p[1]) for p in batch),"longitude":",".join(str(p[0]) for p in batch)})
+        try:
+            with urlopen(Request("https://api.open-meteo.com/v1/elevation?"+query,headers=UA),timeout=15) as response:
+                values=json.load(response).get("elevation",[])
+            if len(values)!=len(batch):raise ValueError("Unexpected elevation count")
+            for p,z in zip(batch,values):
+                if isinstance(z,(int,float)) and not isinstance(z,bool) and -100<=z<=5000:cache[tuple(p)]=z
+            time.sleep(.25)
+        except Exception as exc:
+            print("KFS_AROME_ELEVATION_PENDING",str(exc)[:160],flush=True)
+            break
+    return [cache.get(tuple(p)) for p in points],source
+
 def publish_hourly_sky(grid,rows,precip,snow,run,horizon):
     # Reuse the native packet already decoded for daily maps, with no new model download.
     from shapely import contains_xy
@@ -198,13 +227,16 @@ def publish_hourly_sky(grid,rows,precip,snow,run,horizon):
             code=np.where((solid>=.1)&(p-solid>=.1)&(solid<.8*p),100,code)
         code=np.where(np.isfinite(t)&np.isfinite(c)&np.isfinite(p),code,np.nan)
         def clean(a,digits):return [round(float(v),digits) if np.isfinite(v) else None for v in a]
-        data.append(list(zip(clean(t,1),clean(p,2),clean(code,0))))
+        gust=rows["gust",h][0][y,x]
+        gust=np.where((gust>=0)&(gust<=300),gust,np.nan)
+        data.append(list(zip(clean(t,1),clean(p,2),clean(code,0),clean(gust,1))))
         times.append(iso(run+timedelta(hours=h)))
     if len(times)<12 or len(points)<400:raise RuntimeError("Insufficient hourly native sky coverage")
     now=datetime.now(timezone.utc).replace(minute=0,second=0,microsecond=0)
     future=[i for i,t in enumerate(times) if now<datetime.fromisoformat(t.replace("Z","+00:00"))<=now+timedelta(hours=24)]
     if len(future)<6 or not any(sum(v[2] is not None for v in data[i])>=len(points)*.5 for i in future):raise RuntimeError("Insufficient future weather codes")
-    doc={"schema":1,"provider":"Météo-France Open Data","model":"arome","run_utc":run.isoformat(),"fetched_utc":datetime.now(timezone.utc).isoformat(),"grid_degrees":.2,"points":points,"times":times,"rows":[list(r) for r in zip(*data)],"fields":["temperature_2m","precipitation","weather_code"]}
+    elevations,elevation_source=hourly_risk_elevations(points)
+    doc={"schema":1,"provider":"Météo-France Open Data","model":"arome","run_utc":run.isoformat(),"fetched_utc":datetime.now(timezone.utc).isoformat(),"grid_degrees":.2,"points":points,"times":times,"rows":[list(r) for r in zip(*data)],"fields":["temperature_2m","precipitation","weather_code","wind_gusts_10m"],"elevations":elevations,"elevation_source":elevation_source,"wind_gust_interval":"preceding-hour"}
     dest=OUT/"hourly-arome-sky.json"
     tmp=dest.with_suffix(".tmp");tmp.write_text(json.dumps(doc,separators=(",",":"),allow_nan=False));tmp.replace(dest)
     print("KFS_AROME_NATIVE_HOURLY_SKY",len(points),len(times),flush=True)
