@@ -355,7 +355,7 @@ function renderRisk(d,day,date){
   }
   displayByCode.set(row.code,v);
   const title=row.name+" · "+(v?(v.rainPriority?KFS_ALERT_LEVEL_NAMES[v.level]+" · orage ("+KFS_ALERT_LEVEL_NAMES[v.stormLevel]+") / pluie ("+KFS_ALERT_LEVEL_NAMES[v.rainLevel]+")":KFS_ALERT_LEVEL_NAMES[v.level]+" · "+v.type):"Données indisponibles");
-  svg+='<path d="'+path+'" data-kfs-dept="'+esc(row.code)+'" data-kfs-zone-level="\x27+esc(v?.level??5)+\x27" data-kfs-points="'+esc(JSON.stringify(points))+'" fill="rgb('+kfsAlertColor(v?.level).join(",") +')"><title>'+esc(title)+'</title></path>';
+  svg+='<path d="'+path+'" data-kfs-dept="'+esc(row.code)+'" data-kfs-zone-level="'+esc(v?.level??5)+'" data-kfs-points="'+esc(JSON.stringify(points))+'" fill="rgb('+kfsAlertColor(v?.level).join(",") +')"><title>'+esc(title)+'</title></path>';
  }
  svg+='</g><g data-kfs-layer="risk-icons" pointer-events="none" text-anchor="middle" dominant-baseline="middle" font-family="system-ui,sans-serif" font-size="28">';
  const secondary=[];
