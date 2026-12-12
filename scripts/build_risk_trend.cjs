@@ -50,6 +50,7 @@ function ice(hourly,date,threshold){
  }
  return members?{pct:100*pass/members,members}:null;
 }
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function getJson(url){const res=await fetch(url,{signal:AbortSignal.timeout(90000)});if(!res.ok)throw Error('HTTP '+res.status+' '+new URL(url).hostname+' '+(await res.text()).slice(0,500));return res.json()}
 function rings(f){return f.geometry.type==='Polygon'?f.geometry.coordinates:f.geometry.coordinates.flatMap(p=>p)}
 function render(geo,day,date,markers,coverage,total){
@@ -89,9 +90,10 @@ async function main(){
  for(const [name,id] of models){
   for(let offset=0;offset<points.length;offset+=12){
    const batch=points.slice(offset,offset+12);
+   if(offset>0||name!=='ECMWF ENS')await sleep(65000);
    const query=new URLSearchParams({latitude:batch.map(p=>p.lat).join(','),longitude:batch.map(p=>p.lon).join(','),models:id,hourly:fields,start_date:dates[0],end_date:dates.at(-1),timezone:'Europe/Paris',timeformat:'unixtime',temporal_resolution:'hourly_1'});
    let docs;
-   try{const d=await getJson('https://ensemble-api.open-meteo.com/v1/ensemble?'+query);docs=Array.isArray(d)?d:[d];if(docs.length!==batch.length)throw Error('Unexpected point count')}
+   try{let d;for(let attempt=0;attempt<2;attempt++){try{d=await getJson('https://ensemble-api.open-meteo.com/v1/ensemble?'+query);break}catch(e){if(attempt||!e.message.includes('HTTP 429')||!e.message.includes('Minutely'))throw e;await sleep(65000)}}docs=Array.isArray(d)?d:[d];if(docs.length!==batch.length)throw Error('Unexpected point count')}
    catch(e){failures.push(name+' batch '+offset+': '+e.message);break}
    for(let i=0;i<docs.length;i++){
     const doc=docs[i];if(!doc.hourly)continue;
