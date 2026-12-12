@@ -110,6 +110,20 @@ function kfsAlertWindExtent(row){
  const supported=points.some((p,i)=>points.slice(i+1).some(q=>kfsAlertWindDistance(p,q)>=15));
  if(!supported)row.values.vent={...v,level:3,extremeUnconfirmed:true};
 }
+function kfsAlertYellowExtent(row){
+ // Broad, low-intensity hazards only. Never suppress higher levels or
+ // inherently local snow, ice or convective risks on this criterion.
+ for(const type of ['vent','pluie','gel','chaleur']){
+  const v=row.values[type];if(!v||v.level!==1)continue;
+  const pts=[...(row.points?.values()||[])].filter(p=>p.type===type);
+  const yellow=pts.filter(p=>p.level===1),green=pts.filter(p=>p.level===0);
+  if(!yellow.length||!green.length||pts.some(p=>p.level>=2))continue;
+  const supported=yellow.some((p,i)=>yellow.slice(i+1).some(q=>{
+   const km=kfsAlertWindDistance(p,q);return km>=5&&km<=25;
+  }));
+  if(!supported)row.values[type]={...v,level:0,isolatedYellow:true,rawLevel:1};
+ }
+}
 async function kfsAlertShortGusts(rows,date,day,used){
  if(day>2)return false;
  let doc;
@@ -198,7 +212,7 @@ async function kfsAlertFreezingHourly(rows,date,day,used,includeWind=false,windo
    }
   }
   const denseSources=await kfsAddDenseDaily(rows,date,used,times,Object.keys(KFS_ALERT_THRESHOLDS));
-  for(const row of rows){kfsAlertWindExtent(row);row.best=Object.values(row.values).sort((a,b)=>b.level-a.level)[0]||null;}
+  for(const row of rows){kfsAlertWindExtent(row);kfsAlertYellowExtent(row);row.best=Object.values(row.values).sort((a,b)=>b.level-a.level)[0]||null;}
   return {rows,features,date,used:[...used],times:[...times],local:[],windowStartHour:date===kfsProbaDay(0)?hour:null,sourceMode:'hourly-deterministic',denseSources};
  }
 
@@ -283,7 +297,7 @@ let geo=prepared?.geo,data=prepared?.ensemble||{};
  if(types.includes('vent')&&day<=2&&!rollingToday){const fresh=await kfsAlertShortGusts(rows,date,day,used).catch(()=>false);const corsica=rows.filter(r=>['2A','2B'].includes(r.code));const mainland=rows.filter(r=>!['2A','2B'].includes(r.code));if(corsica.length&&!prepared?.publicOnly)await kfsAlertWindLive(corsica,date,day,used,'94').catch(e=>console.warn('KFS_ALERT_WIND_CORSE',String(e).slice(0,200)));if(!fresh&&(!prepared||prepared.manual)&&mainland.length)await kfsAlertWindLive(mainland,date,day,used,zone).catch(e=>console.warn('KFS_ALERT_WIND_LIVE',String(e).slice(0,200)));}
  if(types.includes('verglas'))await kfsAlertFreezingHourly(rows,date,day,used,rollingToday&&types.includes('vent'),hour).catch(()=>{});
  const denseSources=prepared?.publicOnly?await kfsAddDenseDaily(rows,date,used,times,types):[];
- for(const row of rows){if(!prepared||prepared.manual)for(const [t,ms] of Object.entries(row.local||{})){if(row.values[t]&&!(t==='vent'&&day<=2))continue;const ranked=day<=1?['ARÔME','ICON EU']:day===2?['ICON EU','ECMWF IFS']:['ECMWF IFS','GFS'];const model=t==='vent'&&day<=2?ranked.filter(m=>ms[m]).sort((a,b)=>ms[b].value-ms[a].value)[0]:ranked.find(m=>ms[m]);if(model){const v=ms[model];const old=row.values[t];if(!old||v.level>old.level||(t==='vent'&&v.level===old.level&&v.value>old.amount)){row.values[t]={...v,amount:v.value,models:[model],type:t,deterministic:true};used.add(model);}}}kfsAlertWindExtent(row);row.best=Object.values(row.values).sort((a,b)=>b.level-a.level||["orage","vent","neige_chutes","pluie","verglas","gel","chaleur"].indexOf(a.type)-["orage","vent","neige_chutes","pluie","verglas","gel","chaleur"].indexOf(b.type))[0]||null;}
+ for(const row of rows){if(!prepared||prepared.manual)for(const [t,ms] of Object.entries(row.local||{})){if(row.values[t]&&!(t==='vent'&&day<=2))continue;const ranked=day<=1?['ARÔME','ICON EU']:day===2?['ICON EU','ECMWF IFS']:['ECMWF IFS','GFS'];const model=t==='vent'&&day<=2?ranked.filter(m=>ms[m]).sort((a,b)=>ms[b].value-ms[a].value)[0]:ranked.find(m=>ms[m]);if(model){const v=ms[model];const old=row.values[t];if(!old||v.level>old.level||(t==='vent'&&v.level===old.level&&v.value>old.amount)){row.values[t]={...v,amount:v.value,models:[model],type:t,deterministic:true};used.add(model);}}}kfsAlertWindExtent(row);kfsAlertYellowExtent(row);row.best=Object.values(row.values).sort((a,b)=>b.level-a.level||["orage","vent","neige_chutes","pluie","verglas","gel","chaleur"].indexOf(a.type)-["orage","vent","neige_chutes","pluie","verglas","gel","chaleur"].indexOf(b.type))[0]||null;}
  return {rows,features,date,used:[...used],times:[...times],local,windowStartHour:rollingToday?hour:null,denseSources};
 }
 // Prefer the thunderstorm symbol over rain at orange or above, without
