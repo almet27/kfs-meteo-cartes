@@ -10,7 +10,7 @@ const specs=[
  ['gel',-4,'Gel marqué ≤ −4 °C en plaine','−°'],
  ['chaleur',32,'Chaleur ≥ 32 °C en plaine','+°'],
  ['orage',3,'Potentiel orageux modéré ou supérieur','⚡'],
- ['verglas',1,'Précipitations verglaçantes ou brouillard givrant','◇']
+ ['verglas',1,'Pluie verglaçante ≥ 1 mm','◇']
 ];
 const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'});
 function dateAt(day,now=new Date()){const d=fmt.format(now);return new Date(Date.parse(d+'T12:00:00Z')+day*86400000).toISOString().slice(0,10)}
@@ -35,6 +35,18 @@ function heat(hourly,date,threshold){
  for(const key of Object.keys(hourly).filter(k=>/^temperature_2m_member\d+$/.test(k))){
   const v=ids.map(i=>hourly[key][i]);if(!v.every(Number.isFinite))continue;
   members++;if(Math.max(...v)>=threshold)pass++;
+ }
+ return members?{pct:100*pass/members,members}:null;
+}
+function ice(hourly,date,threshold){
+ const ids=hourly.time.flatMap((t,i)=>String(t).slice(0,10)===date?[i]:[]);
+ if(ids.length!==24||new Set(ids.map(i=>String(hourly.time[i]).slice(11,13))).size!==24)return null;
+ let members=0,pass=0;
+ for(const key of Object.keys(hourly).filter(k=>/^weather_code_member\d+$/.test(k))){
+  const suffix=key.slice('weather_code_'.length),rain=hourly['rain_'+suffix];
+  if(!rain||!ids.every(i=>Number.isFinite(hourly[key][i])&&Number.isFinite(rain[i])&&rain[i]>=0))continue;
+  members++;const amount=ids.reduce((sum,i)=>sum+([56,57,66,67].includes(hourly[key][i])?rain[i]:0),0);
+  if(amount>=threshold)pass++;
  }
  return members?{pct:100*pass/members,members}:null;
 }
@@ -86,7 +98,7 @@ async function main(){
     const h=api.kfsProbaNormalizeHourly(doc.hourly);
     for(const date of dates)for(const [type,threshold] of specs){
      if(['vent','gel','chaleur','neige_chutes','verglas'].includes(type)&&(!Number.isFinite(doc.elevation)||doc.elevation>400))continue;
-     const value=type==='chaleur'?heat(h,date,threshold):type==='orage'?api.kfsProbaStormMembers(h,date,threshold):api.kfsProbaMemberProbability(h,date,type,threshold);
+     const value=type==='verglas'?ice(h,date,threshold):type==='chaleur'?heat(h,date,threshold):type==='orage'?api.kfsProbaStormMembers(h,date,threshold):api.kfsProbaMemberProbability(h,date,type,threshold);
      if(value)values.set([id,offset+i,date,type].join('|'),value);
     }
    }
@@ -110,4 +122,4 @@ async function main(){
  console.log(JSON.stringify({today,points:points.length,days:Object.fromEntries(Object.entries(manifest.days).map(([d,v])=>[d,{status:v.status,markers:v.markers.length}])),failures}));
 }
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1});
-module.exports={consensus,pickMarkers,heat,dateAt,render};
+module.exports={consensus,pickMarkers,heat,ice,dateAt,render};
