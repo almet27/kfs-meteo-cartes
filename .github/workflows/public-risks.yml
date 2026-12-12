@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - scripts/build_public_risks.cjs
+      - scripts/kfs_risk_dense.cjs
       - .github/workflows/public-risks.yml
   workflow_run:
     workflows: ["KFS PROBA - ECMWF ENS and GEFS probabilities"]
@@ -37,6 +38,7 @@ jobs:
         if: steps.freshness.outputs.skip != 'true'
         run: |
           node --check scripts/build_public_risks.cjs
+          node --check scripts/kfs_risk_dense.cjs
           for i in 1 2 3; do
             node scripts/build_public_risks.cjs && exit 0
             sleep 10

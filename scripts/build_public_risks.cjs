@@ -2,6 +2,7 @@
 // Node.js 22; no Discord token or Worker bindings required.
 const fs=require('node:fs/promises');
 const path=require('node:path');
+const {denseDaily}=require('./kfs_risk_dense.cjs');
 const nativeFetch=globalThis.fetch;
 const hourlyCache=new Map();
 const deptCache=new Map();
@@ -196,8 +197,25 @@ async function kfsAlertFreezingHourly(rows,date,day,used,includeWind=false,windo
     if(code&&rain&&rain.every(v=>v>=0)&&kfsAlertPlainElevation(elevation)){let mm=0,streak=0,duration=0;for(let i=0;i<code.length;i++){if([56,57,66,67].includes(code[i])){mm+=rain[i];duration=Math.max(duration,++streak)}else streak=0}record('verglas',mm,kfsIceLevel(mm,duration),{duration})}
    }
   }
+  const denseSources=[];
+  // Only extend the deterministic fallback; do not silently change the ensemble policy.
+  // J0 remains strictly an exact remaining-hour calculation.
+  if(date!==kfsProbaDay(0)&&used.size){
+   const baseline=Math.max(...[...times].map(Date.parse).filter(Number.isFinite));
+   for(const source of await denseDaily(date,baseline).catch(e=>{console.warn('Dense evidence unavailable',String(e));return []})){
+    let n=0;for(const p of source.points){
+     const target=deptAt(bounds,p.lat,p.lon);if(!target)continue;
+     const row=target.row,level=kfsAlertIntensity(source.type,p.amount,p.elevation);if(level===null)continue;
+     const v={...p,type:source.type,level,models:[source.name],deterministic:true,partial:false};
+     kfsAlertRecordPoint(row,v);if(source.type==='vent')kfsAlertRecordWind(row,p.amount,p.lat,p.lon,p.elevation);
+     const old=row.values[source.type];if(!old||level>old.level||(level===old.level&&(source.type==='gel'?p.amount<old.amount:p.amount>old.amount)))row.values[source.type]=v;
+     n++;
+    }
+    if(n){used.add(source.name);times.add(source.time);denseSources.push({model:source.name,type:source.type,points:n,spacing_deg:source.spacing,generated_utc:source.time});}
+   }
+  }
   for(const row of rows){kfsAlertWindExtent(row);row.best=Object.values(row.values).sort((a,b)=>b.level-a.level)[0]||null;}
-  return {rows,features,date,used:[...used],times:[...times],local:[],windowStartHour:date===kfsProbaDay(0)?hour:null,sourceMode:'hourly-deterministic'};
+  return {rows,features,date,used:[...used],times:[...times],local:[],windowStartHour:date===kfsProbaDay(0)?hour:null,sourceMode:'hourly-deterministic',denseSources};
  }
 
 async function kfsAlertData(day,zone,types,prepared=null){
@@ -324,9 +342,9 @@ return svg;
   const d=await kfsAlertData(day,'FR',[...Object.keys(KFS_ALERT_RULES),'chaleur','verglas'],{geo,ensemble,publicOnly:true,windowHour:startHour});
   const count=d.rows.filter(r=>r.best).length;if(!d.used.length||!count){console.warn('No valid risks',day);continue}
   const svg=renderRisk(d,day,date),file=today+'-j'+day+'.svg';
-  if(!svg.startsWith('<svg')||!svg.endsWith('</svg>'))throw Error('Invalid SVG');
+  if(!svg.startsWith('<svg')||!svg.endsWith('</svg>')||Buffer.byteLength(svg)>3000000)throw Error('Invalid or oversized SVG');
   await fs.writeFile(path.join(out,file),svg);
-  manifest.days[day]={date,file,models:d.used,coverage:count,ensemble_times:d.times,source_mode:d.sourceMode||'ensemble',...(day===0?{window_start_hour:d.windowStartHour,window_mode:d.windowStartHour===null?'full-day-fallback':'remaining-day'}:{})};
+  manifest.days[day]={date,file,models:d.used,coverage:count,ensemble_times:d.times,source_mode:d.sourceMode||'ensemble',dense_sources:d.denseSources||[],...(day===0?{window_start_hour:d.windowStartHour,window_mode:d.windowStartHour===null?'full-day-fallback':'remaining-day'}:{})};
   console.log(day,date,count,d.used.join(', '),svg.length);
  }
  // Publish exact remaining-day windows in advance; no full-day fallback for J0.

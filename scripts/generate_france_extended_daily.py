@@ -244,7 +244,9 @@ def main():
                     maps[str(day)]={"date":target,"maps":fields}
 
                 for p in OUT.glob("*.webp"):shutil.copy2(p,dest/p.name)
-            all_models[model]={"source":SOURCE[model],"days":maps,
+            # Keep provider elevations for exact sampled coordinates; do not infer mountain status.
+            risk_elevations=[[round(lon,3),round(lat,2),round(r["elevation"],1)] for (lat,lon),r in zip(coords,records) if isinstance(r.get("elevation"),(int,float)) and not isinstance(r.get("elevation"),bool) and math.isfinite(r["elevation"])]
+            all_models[model]={"source":SOURCE[model],"days":maps,"risk_elevations":risk_elevations,
                 "generated_utc":data_window+":00+00:00","rendered_utc":now.isoformat()}
             completed.append(model)
             print("KFS_FRANCE_J5_MODEL_OK",model,len(coords),flush=True)
