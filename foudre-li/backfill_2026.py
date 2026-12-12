@@ -64,7 +64,10 @@ def plan(now, n):
         data = product("partial", d)
         if usable(data):
             partial[d] = data
-    fresh = [d for d in days if not counts[d] and d not in partial]
+    # An empty catalogue or a failed search produces no checkpoint. It must
+    # still move to the retry queue instead of taking up a new-day slot.
+    attempted = {d for d in days if counts[d] or d in partial or str(d) in retries}
+    fresh = [d for d in days if d not in attempted]
     recent = now.astimezone(PARIS).date() - timedelta(days=7)
     latest = next((d for d in reversed(fresh) if d >= recent), None)
     if not latest:
@@ -78,11 +81,10 @@ def plan(now, n):
         recoverable = (p.get("catalogue_coverage_fraction", 0) >= .995
                        and p.get("catalogue_max_gap_seconds", 9999) <= 30)
         state = retries.get(str(d), {})
-        return (state.get("reason") == "catalogue", not recoverable,
-                state.get("after", 0), -counts[d], -d.toordinal())
+        # Oldest due date first so a corrupt product cannot starve the others.
+        return (state.get("after", 0), not recoverable, -counts[d], -d.toordinal())
 
-    resume = sorted((d for d in days if d != latest and (counts[d] or d in partial)),
-                    key=resume_key)
+    resume = sorted(attempted - {latest}, key=resume_key)
     # A full checkpoint can still hide a permanent gap in the satellite catalogue.
     # Never let such days occupy every historical slot.
     new_count = min(len(fresh), max(1, n - 1)) if n else 0

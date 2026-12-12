@@ -48,6 +48,19 @@ class BackfillTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             bf.plan(self.now, 4)
 
+    def test_no_checkpoint_cannot_block_new_dates(self):
+        first = bf.plan(self.now, 3)
+        lost = set(first[-2:])
+        for day in lost:
+            bf.record(day, self.now)
+        second = bf.plan(self.now + timedelta(hours=4), 3)
+        self.assertEqual(len(set(second)), 4)
+        self.assertEqual(len(lost.intersection(second)), 1)
+        self.assertTrue(lost.isdisjoint(second[-2:]))
+        bf.record(second[0], self.now + timedelta(hours=4))
+        third = bf.plan(self.now + timedelta(hours=8), 3)
+        self.assertEqual(lost, {second[0], third[0]})
+
     def test_partial_is_not_complete_and_stays_until_improved(self):
         day = date(2026, 5, 1)
         old = self.put("partial", day, complete=False, coverage_fraction=.994, max_gap_seconds=490)
