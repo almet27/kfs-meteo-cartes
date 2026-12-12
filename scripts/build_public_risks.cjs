@@ -217,7 +217,7 @@ async function kfsAlertFreezingHourly(rows,date,day,used,includeWind=false,windo
     if(code&&rain&&rain.every(v=>v>=0)&&kfsAlertPlainElevation(elevation)){let mm=0,streak=0,duration=0;for(let i=0;i<code.length;i++){if([56,57,66,67].includes(code[i])){mm+=rain[i];duration=Math.max(duration,++streak)}else streak=0}record('verglas',mm,kfsIceLevel(mm,duration),{duration})}
    }
   }
-  const denseSources=await kfsAddDenseDaily(rows,date,used,times,Object.keys(KFS_ALERT_THRESHOLDS));
+  const denseSources=date===kfsProbaDay(0)?await kfsAddRemainingNativeRain(rows,date,hour,used,times,Object.keys(KFS_ALERT_THRESHOLDS)):await kfsAddDenseDaily(rows,date,used,times,Object.keys(KFS_ALERT_THRESHOLDS));
   for(const row of rows){kfsAlertWindExtent(row);kfsAlertSpatialExtent(row);row.best=Object.values(row.values).sort((a,b)=>b.level-a.level)[0]||null;}
   return {rows,features,date,used:[...used],times:[...times],local:[],windowStartHour:date===kfsProbaDay(0)?hour:null,sourceMode:'hourly-deterministic',denseSources};
  }
@@ -225,6 +225,33 @@ async function kfsAlertFreezingHourly(rows,date,day,used,includeWind=false,windo
 // Supplement the ensemble/deterministic risk calculation with independent, recent
 // deterministic samples. Keep existing higher levels; do not lower an ensemble
 // warning or extrapolate daily fields into the remaining-day J0 window.
+// Native ARÔME hourly precipitation, with explicit interval-end timestamps.
+// Only complete remaining-day windows are eligible; no daily totals or invented samples.
+let nativeHourlyRainCache;
+async function kfsAddRemainingNativeRain(rows,date,hour,used,times,types){
+ if(!types.includes('pluie')||!Number.isInteger(hour)||hour<0||hour>23)return [];
+ const d=await (nativeHourlyRainCache??=fs.readFile('forecast-maps/france/shortterm-daily/hourly-arome-sky.json','utf8').then(JSON.parse).catch(()=>null));
+ const now=Date.now(),stamp=Date.parse(d?.fetched_utc),run=Date.parse(d?.run_utc);
+ if(d?.schema!==1||d.model!=='arome'||d.provider!=='Météo-France Open Data'||!Number.isFinite(stamp)||now-stamp< -300000||now-stamp>18*3600000||!Number.isFinite(run)||now-run< -300000||now-run>24*3600000||!Number.isFinite(d.grid_degrees)||d.grid_degrees<=0||d.grid_degrees>.25||!Array.isArray(d.points)||!Array.isArray(d.rows)||d.rows.length!==d.points.length||d.points.length<400||!Array.isArray(d.times)||!Array.isArray(d.fields))return [];
+ const pi=d.fields.indexOf('precipitation');if(pi<0)return [];
+ const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'});
+ const byStart=new Map();
+ for(let i=0;i<d.times.length;i++){const end=Date.parse(d.times[i]),start=end-3600000;if(!Number.isFinite(end)||end<=run||fmt.format(new Date(start))!==date)continue;const h=localHour(start);if(byStart.has(h))return [];byStart.set(h,i);}
+ const expected=Array.from({length:24-hour},(_,i)=>hour+i);if(!expected.every(h=>byStart.has(h)))return [];
+ const ids=expected.map(h=>byStart.get(h));if(ids.some((i,k)=>k>0&&Date.parse(d.times[i])-Date.parse(d.times[ids[k-1]])!==3600000))return [];
+ const bounds=rows.map(row=>({row,b:kfsProbaBBox([row.f])}));let count=0;
+ for(let j=0;j<d.points.length;j++){const p=d.points[j],r=d.rows[j];if(!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)||!Array.isArray(r))continue;
+  const values=ids.map(i=>r[i]?.[pi]);if(!values.every(v=>Number.isFinite(v)&&v>=0&&v<=300))continue;
+  const [lon,lat]=p,target=deptAt(bounds,lat,lon);if(!target)continue;
+  const amount=values.reduce((a,b)=>a+b,0);if(amount>500)continue;
+  const row=target.row,level=kfsAlertIntensity('pluie',amount),v={type:'pluie',amount,level,lat,lon,models:['ARÔME natif horaire'],deterministic:true,partial:true};
+  kfsAlertRecordPoint(row,v);const old=row.values.pluie;if(!old||level>old.level||(level===old.level&&amount>old.amount))row.values.pluie=v;count++;
+ }
+ if(!count)return [];
+ used.add('ARÔME natif horaire');times.add(d.fetched_utc);
+ return [{model:'ARÔME natif horaire',type:'pluie',points:count,spacing_deg:d.grid_degrees,generated_utc:d.fetched_utc,window_start_hour:hour,window_end_hour:24}];
+}
+
 async function kfsAddDenseDaily(rows,date,used,times,types){
  const denseSources=[];
  if(date===kfsProbaDay(0)||!used.size)return denseSources;
@@ -302,7 +329,7 @@ let geo=prepared?.geo,data=prepared?.ensemble||{};
  const [local,regional]=prepared&&!prepared.manual?[[],[]]:await Promise.all([(types.length===1&&types[0]==='vent'&&day<=2?Promise.resolve([]):kfsAlertLocal(rows,date,day,types).catch(()=>[])),zone!=='FR'?kfsAlertRegionalEnsemble(rows,date,day,types).catch(()=>[]):Promise.resolve([])]);for(const m of regional)used.add(m);
  if(types.includes('vent')&&day<=2&&!rollingToday){const fresh=await kfsAlertShortGusts(rows,date,day,used).catch(()=>false);const corsica=rows.filter(r=>['2A','2B'].includes(r.code));const mainland=rows.filter(r=>!['2A','2B'].includes(r.code));if(corsica.length&&!prepared?.publicOnly)await kfsAlertWindLive(corsica,date,day,used,'94').catch(e=>console.warn('KFS_ALERT_WIND_CORSE',String(e).slice(0,200)));if(!fresh&&(!prepared||prepared.manual)&&mainland.length)await kfsAlertWindLive(mainland,date,day,used,zone).catch(e=>console.warn('KFS_ALERT_WIND_LIVE',String(e).slice(0,200)));}
  if(types.includes('verglas'))await kfsAlertFreezingHourly(rows,date,day,used,rollingToday&&types.includes('vent'),hour).catch(()=>{});
- const denseSources=prepared?.publicOnly?await kfsAddDenseDaily(rows,date,used,times,types):[];
+ const denseSources=prepared?.publicOnly?(rollingToday?await kfsAddRemainingNativeRain(rows,date,hour,used,times,types):await kfsAddDenseDaily(rows,date,used,times,types)):[];
  for(const row of rows){if(!prepared||prepared.manual)for(const [t,ms] of Object.entries(row.local||{})){if(row.values[t]&&!(t==='vent'&&day<=2))continue;const ranked=day<=1?['ARÔME','ICON EU']:day===2?['ICON EU','ECMWF IFS']:['ECMWF IFS','GFS'];const model=t==='vent'&&day<=2?ranked.filter(m=>ms[m]).sort((a,b)=>ms[b].value-ms[a].value)[0]:ranked.find(m=>ms[m]);if(model){const v=ms[model];const old=row.values[t];if(!old||v.level>old.level||(t==='vent'&&v.level===old.level&&v.value>old.amount)){row.values[t]={...v,amount:v.value,models:[model],type:t,deterministic:true};used.add(model);}}}kfsAlertWindExtent(row);kfsAlertSpatialExtent(row);row.best=Object.values(row.values).sort((a,b)=>b.level-a.level||["orage","vent","neige_chutes","pluie","verglas","gel","chaleur"].indexOf(a.type)-["orage","vent","neige_chutes","pluie","verglas","gel","chaleur"].indexOf(b.type))[0]||null;}
  return {rows,features,date,used:[...used],times:[...times],local,windowStartHour:rollingToday?hour:null,denseSources};
 }
@@ -425,7 +452,7 @@ return svg;
   const count=d.rows.filter(r=>r.best).length;if(!d.used.length||!count||d.windowStartHour!==hour)continue;
   const file=today+'-j0-h'+String(hour).padStart(2,'0')+'.svg',svg=renderRisk(d,0,today);
   if(!svg.startsWith('<svg')||!svg.endsWith('</svg>'))throw Error('Invalid hourly SVG');
-  await fs.writeFile(path.join(out,file),svg);manifest.remaining_hours[hour]={date:today,file,models:d.used,coverage:count,ensemble_times:d.times,source_mode:d.sourceMode||'ensemble',window_start_hour:hour,window_mode:'remaining-day'};
+  await fs.writeFile(path.join(out,file),svg);manifest.remaining_hours[hour]={date:today,file,models:d.used,coverage:count,ensemble_times:d.times,source_mode:d.sourceMode||'ensemble',dense_sources:d.denseSources||[],window_start_hour:hour,window_mode:'remaining-day'};
   console.log('Remaining J0',hour,count,d.used.join(', '),svg.length);
  }
  if(!manifest.days[0]||!manifest.remaining_hours[startHour])throw Error('No valid remaining-day risk map for current Paris hour');
