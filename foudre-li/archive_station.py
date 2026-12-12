@@ -68,6 +68,32 @@ def archive_results(tasks,workers,deadline):
         pool.join()
         _ARCHIVE_TASKS=[]
 
+def archive_with_retry(tasks, workers, deadline):
+    """Retry only failed products once, inside the original per-day budget."""
+    failed = []
+    for index, points, error in archive_results(tasks, workers, deadline):
+        if error is None:
+            yield index, points, None
+        else:
+            failed.append((index, error))
+    if not failed:
+        return
+    if time.monotonic() + 38 >= deadline:
+        for index, error in failed:
+            yield index, None, error
+        return
+    print("SECONDE TENTATIVE", len(failed), "produits", flush=True)
+    time.sleep(2)
+    pending = dict(failed)
+    retry_tasks = [tasks[index] for index, _ in failed]
+    for offset, points, error in archive_results(retry_tasks, workers, deadline):
+        index = failed[offset][0]
+        pending.pop(index)
+        yield index, points, error
+    for index, error in pending.items():
+        yield index, None, error
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--date",required=True)
@@ -154,7 +180,7 @@ def main():
         return covered/(end-start).total_seconds(),max(gap,(end-cursor).total_seconds())
     catalog_coverage,catalog_gap=coverage_stats(catalogue_intervals)
     print("CATALOGUE",a.date,len(catalog_names),"produits","couverture",round(catalog_coverage,6),"lacune max secondes",catalog_gap,"restants",len(tasks),"workers",a.workers,flush=True)
-    for index,pts,error in archive_results(tasks,a.workers,deadline):
+    for index,pts,error in archive_with_retry(tasks,a.workers,deadline):
         product,name,begin,finish=tasks[index]
         if error is not None:
             failed+=1
