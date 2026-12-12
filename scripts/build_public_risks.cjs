@@ -110,18 +110,24 @@ function kfsAlertWindExtent(row){
  const supported=points.some((p,i)=>points.slice(i+1).some(q=>kfsAlertWindDistance(p,q)>=15));
  if(!supported)row.values.vent={...v,level:3,extremeUnconfirmed:true};
 }
-function kfsAlertYellowExtent(row){
- // Broad, low-intensity hazards only. Never suppress higher levels or
- // inherently local snow, ice or convective risks on this criterion.
+function kfsAlertSpatialExtent(row){
+ // Department colour reflects spatial support; raw local levels remain intact.
+ // Keep local-by-nature hazards (snow, ice, thunderstorms) conservative.
+ const pair=(pts,min=5,max=25)=>pts.some((p,i)=>pts.slice(i+1).some(q=>{const km=kfsAlertWindDistance(p,q);return km>=min&&km<=max;}));
  for(const type of ['vent','pluie','gel','chaleur']){
-  const v=row.values[type];if(!v||v.level!==1)continue;
+  const v=row.values[type];if(!v||v.level<1)continue;
   const pts=[...(row.points?.values()||[])].filter(p=>p.type===type);
-  const yellow=pts.filter(p=>p.level===1),green=pts.filter(p=>p.level===0);
-  if(!yellow.length||!green.length||pts.some(p=>p.level>=2))continue;
-  const supported=yellow.some((p,i)=>yellow.slice(i+1).some(q=>{
-   const km=kfsAlertWindDistance(p,q);return km>=5&&km<=25;
-  }));
-  if(!supported)row.values[type]={...v,level:0,isolatedYellow:true,rawLevel:1};
+  let level=v.level;
+  while(level>=1){
+   const high=pts.filter(p=>p.level>=level),lower=pts.filter(p=>p.level<level);
+   if(!high.length||!lower.length)break;
+   if(pair(high,level===4&&type==='vent'?15:5,25))break;
+   // For severe signals, absence of corroboration is not evidence of absence:
+   // require at least two spatially distinct lower samples near EACH high point.
+   if(level>=2&&!high.every(p=>pair(lower.filter(q=>kfsAlertWindDistance(p,q)<=25))))break;
+   level--;
+  }
+  if(level!==v.level)row.values[type]={...v,level,isolatedRisk:true,rawLevel:v.level};
  }
 }
 async function kfsAlertShortGusts(rows,date,day,used){
@@ -212,7 +218,7 @@ async function kfsAlertFreezingHourly(rows,date,day,used,includeWind=false,windo
    }
   }
   const denseSources=await kfsAddDenseDaily(rows,date,used,times,Object.keys(KFS_ALERT_THRESHOLDS));
-  for(const row of rows){kfsAlertWindExtent(row);kfsAlertYellowExtent(row);row.best=Object.values(row.values).sort((a,b)=>b.level-a.level)[0]||null;}
+  for(const row of rows){kfsAlertWindExtent(row);kfsAlertSpatialExtent(row);row.best=Object.values(row.values).sort((a,b)=>b.level-a.level)[0]||null;}
   return {rows,features,date,used:[...used],times:[...times],local:[],windowStartHour:date===kfsProbaDay(0)?hour:null,sourceMode:'hourly-deterministic',denseSources};
  }
 
@@ -297,7 +303,7 @@ let geo=prepared?.geo,data=prepared?.ensemble||{};
  if(types.includes('vent')&&day<=2&&!rollingToday){const fresh=await kfsAlertShortGusts(rows,date,day,used).catch(()=>false);const corsica=rows.filter(r=>['2A','2B'].includes(r.code));const mainland=rows.filter(r=>!['2A','2B'].includes(r.code));if(corsica.length&&!prepared?.publicOnly)await kfsAlertWindLive(corsica,date,day,used,'94').catch(e=>console.warn('KFS_ALERT_WIND_CORSE',String(e).slice(0,200)));if(!fresh&&(!prepared||prepared.manual)&&mainland.length)await kfsAlertWindLive(mainland,date,day,used,zone).catch(e=>console.warn('KFS_ALERT_WIND_LIVE',String(e).slice(0,200)));}
  if(types.includes('verglas'))await kfsAlertFreezingHourly(rows,date,day,used,rollingToday&&types.includes('vent'),hour).catch(()=>{});
  const denseSources=prepared?.publicOnly?await kfsAddDenseDaily(rows,date,used,times,types):[];
- for(const row of rows){if(!prepared||prepared.manual)for(const [t,ms] of Object.entries(row.local||{})){if(row.values[t]&&!(t==='vent'&&day<=2))continue;const ranked=day<=1?['ARÔME','ICON EU']:day===2?['ICON EU','ECMWF IFS']:['ECMWF IFS','GFS'];const model=t==='vent'&&day<=2?ranked.filter(m=>ms[m]).sort((a,b)=>ms[b].value-ms[a].value)[0]:ranked.find(m=>ms[m]);if(model){const v=ms[model];const old=row.values[t];if(!old||v.level>old.level||(t==='vent'&&v.level===old.level&&v.value>old.amount)){row.values[t]={...v,amount:v.value,models:[model],type:t,deterministic:true};used.add(model);}}}kfsAlertWindExtent(row);kfsAlertYellowExtent(row);row.best=Object.values(row.values).sort((a,b)=>b.level-a.level||["orage","vent","neige_chutes","pluie","verglas","gel","chaleur"].indexOf(a.type)-["orage","vent","neige_chutes","pluie","verglas","gel","chaleur"].indexOf(b.type))[0]||null;}
+ for(const row of rows){if(!prepared||prepared.manual)for(const [t,ms] of Object.entries(row.local||{})){if(row.values[t]&&!(t==='vent'&&day<=2))continue;const ranked=day<=1?['ARÔME','ICON EU']:day===2?['ICON EU','ECMWF IFS']:['ECMWF IFS','GFS'];const model=t==='vent'&&day<=2?ranked.filter(m=>ms[m]).sort((a,b)=>ms[b].value-ms[a].value)[0]:ranked.find(m=>ms[m]);if(model){const v=ms[model];const old=row.values[t];if(!old||v.level>old.level||(t==='vent'&&v.level===old.level&&v.value>old.amount)){row.values[t]={...v,amount:v.value,models:[model],type:t,deterministic:true};used.add(model);}}}kfsAlertWindExtent(row);kfsAlertSpatialExtent(row);row.best=Object.values(row.values).sort((a,b)=>b.level-a.level||["orage","vent","neige_chutes","pluie","verglas","gel","chaleur"].indexOf(a.type)-["orage","vent","neige_chutes","pluie","verglas","gel","chaleur"].indexOf(b.type))[0]||null;}
  return {rows,features,date,used:[...used],times:[...times],local,windowStartHour:rollingToday?hour:null,denseSources};
 }
 // Prefer the thunderstorm symbol over rain at orange or above, without
@@ -345,9 +351,19 @@ function renderRisk(d,day,date){
   const ice=row.values.verglas;if(v.type!=='verglas'&&ice?.level>=2)secondary.push('<g transform="translate('+(Number(x)+29)+' '+(Number(y)+5)+') scale(1.12)"><title>'+esc(row.name+' · verglas')+'</title><path d="M0 -12.5L12 9.5Q12.5 11 10.8 11H-10.8Q-12.5 11 -12 9.5Z" fill="#fff" stroke="#d52b2b" stroke-width="2.5" stroke-linejoin="round"/><g fill="#17212a" transform="rotate(-12 0 0)"><path d="M-4.5 -1L-3 -4.1H2.5L4.4 -1L5.1 .2V3.3H-5.1V.2Z"/><path d="M-2.5 -3.2H1.9L3 -.7H-3.5Z" fill="#fff"/><rect x="-4.6" y="2.5" width="2" height="1.8" rx=".4"/><rect x="2.6" y="2.5" width="2" height="1.8" rx=".4"/></g><path d="M-5 5C-2.5 3.5 -3.5 7.7 -6 8.1M2 5C4.8 3.5 4.1 7.7 1.5 8.2" fill="none" stroke="#17212a" stroke-width="1.15" stroke-linecap="round"/></g>');
  }
  svg+=secondary.join('');
+ // Preserve a visible severe local signal on the national map even when
+ // its extent does not justify the departmental background colour.
+ for(const row of d.rows){
+  const v=kfsAlertDisplay(row);if(!v)continue;
+  const peak=[...(row.points?.values()||[])].filter(p=>p.level>=2&&p.level>v.level).sort((a,b)=>b.level-a.level)[0];
+  if(!peak)continue;
+  svg+='<circle cx="'+X(peak.lon).toFixed(1)+'" cy="'+Y(peak.lat).toFixed(1)+'" r="5.5" fill="rgb('+kfsAlertColor(peak.level).join(',')+')" stroke="#fff" stroke-width="1.7"><title>'+esc(row.name+' · maximum local '+KFS_ALERT_LEVEL_NAMES[peak.level]+' · '+peak.type+' ; niveau départemental '+KFS_ALERT_LEVEL_NAMES[v.level])+'</title></circle>';
+ }
+
  svg+='</g><text x="450" y="22" fill="#fff" font-size="18" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">KFS MÉTÉO · RISQUES J+'+day+' · '+esc(date)+(day===0?(d.windowStartHour===null?' · journée entière':' · dès '+String(d.windowStartHour).padStart(2,'0')+' h'):'')+'</text>';
  const names=["Très faible","Faible","Modéré","Fort","Très fort","Indisponible"];
  for(let i=0;i<6;i++){const x=36+i*140;svg+='<rect x="'+x+'" y="684" width="18" height="18" rx="3" fill="rgb('+KFS_ALERT_COLORS[i].join(",")+')"/><text x="'+(x+24)+'" y="698" fill="#e3eef5" font-size="13" font-family="system-ui,sans-serif">'+names[i]+'</text>'}
+ svg+='<circle cx="255" cy="713" r="4.5" fill="#f2972d" stroke="#fff" stroke-width="1.3"/><text x="266" y="717" fill="#e3eef5" font-size="12" font-family="system-ui,sans-serif">Repère coloré : maximum local supérieur au niveau départemental</text>';
  svg+='<text x="450" y="730" fill="#b3c9da" font-size="12" text-anchor="middle" font-family="system-ui,sans-serif">Sources : '+esc(d.used.join(" · "))+(d.sourceMode==='hourly-deterministic'?' · secours déterministe, orage non évalué':'')+' · risques modélisés, non officiels</text></svg>';
 
 return svg;
