@@ -50,7 +50,7 @@ function ice(hourly,date,threshold){
  }
  return members?{pct:100*pass/members,members}:null;
 }
-async function getJson(url){const res=await fetch(url,{signal:AbortSignal.timeout(90000)});if(!res.ok)throw Error('HTTP '+res.status+' '+new URL(url).hostname);return res.json()}
+async function getJson(url){const res=await fetch(url,{signal:AbortSignal.timeout(90000)});if(!res.ok)throw Error('HTTP '+res.status+' '+new URL(url).hostname+' '+(await res.text()).slice(0,500));return res.json()}
 function rings(f){return f.geometry.type==='Polygon'?f.geometry.coordinates:f.geometry.coordinates.flatMap(p=>p)}
 function render(geo,day,date,markers,coverage,total){
  const X=lon=>450+(lon-2.1)*Math.cos(46.4*Math.PI/180)*59,Y=lat=>340-(lat-46.4)*59;
@@ -117,6 +117,7 @@ async function main(){
   await fs.writeFile(path.join(out,file),render(geo,day,date,markers,coverage,points.length));
   manifest.days[day]={date,file,coverage,markers:markers.map(({lat,lon,type,pct})=>({lat,lon,type,pct:Math.round(pct)})),status:Object.values(coverage).some(n=>n>=Math.ceil(points.length*.5))?'available':'insufficient'};
  }
+ console.log(JSON.stringify({failures,coverage:Object.fromEntries(Object.entries(manifest.days).map(([d,v])=>[d,v.coverage])),points:points.length}));
  if(!Object.values(manifest.days).some(d=>d.status==='available'))throw Error('No adequate two-model coverage; do not publish');
  await fs.writeFile(path.join(out,'manifest.json.tmp'),JSON.stringify(manifest)+'\n');await fs.rename(path.join(out,'manifest.json.tmp'),path.join(out,'manifest.json'));
  console.log(JSON.stringify({today,points:points.length,days:Object.fromEntries(Object.entries(manifest.days).map(([d,v])=>[d,{status:v.status,markers:v.markers.length}])),failures}));
