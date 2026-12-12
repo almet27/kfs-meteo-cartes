@@ -314,22 +314,53 @@ function kfsAlertDisplay(row){
   return {...storm,level:best.level,stormLevel:storm.level,rainLevel:best.level,rainPriority:true};
  return best;
 }
+// Keep this grid and component filter synchronized with the public local renderer.
+function kfsRiskZoneMaximum(d,points,field){
+ const rings=d.split(/Z\s*/).filter(Boolean).map(r=>{const a=r.match(/-?\d+(?:\.\d+)?/g).map(Number);return a.filter((_,i)=>i%2===0).map((x,i)=>[x,a[2*i+1]])}), xy=rings.flat(), x0=Math.min(...xy.map(p=>p[0])),x1=Math.max(...xy.map(p=>p[0])),y0=Math.min(...xy.map(p=>p[1])),y1=Math.max(...xy.map(p=>p[1]));
+ const pad=Math.max(x1-x0,y1-y0,1)*.12,step=.65,halo=12,gx=Math.floor((x0-pad-halo)/step)*step,gy=Math.floor((y0-pad-halo)/step)*step,nx=Math.ceil((x1+pad+halo-gx)/step),ny=Math.ceil((y1+pad+halo-gy)/step);
+ const kmScale=111.195/59.43,rad=80/kmScale,thresholds={vent:[40,80,120,150],pluie:[10,50,90,110],gel:[0,-4,-10,-15],chaleur:[28,32,35,40]};
+ if(!field.some(p=>p[2]>0&&p[0]>=x0-rad&&p[0]<=x1+rad&&p[1]>=y0-rad&&p[1]<=y1+rad))return {max:0,rawMax:0,type:null};
+ const dedup=new Map(),groups=new Map();
+ for(const p of [...field,...points]){if(p[0]<x0-65||p[0]>x1+65||p[1]<y0-65||p[1]>y1+65)continue;const key=p[0]+","+p[1]+","+p[3],old=dedup.get(key);if(!old||p[2]>old[2])dedup.set(key,p);}
+ for(const p of dedup.values()){const a=groups.get(p[3])||[];a.push(p);groups.set(p[3],a);}
+ const grade=(t,v)=>thresholds[t].reduce((n,a)=>n+(t==='gel'?v<=a:v>=a),0);
+ const index=[...groups].map(([type,pts])=>{const bins=new Map();for(const p of pts){const k=Math.floor(p[0]/rad)+","+Math.floor(p[1]/rad),a=bins.get(k)||[];a.push(p);bins.set(k,a)}return {type,bins,physical:!!thresholds[type]}});
+ function estimate(x,y,withType=false){let best=-1,winner=null;const bx=Math.floor(x/rad),by=Math.floor(y/rad);for(const g of index){let sum=0,weights=0,amount=0,dmin=Infinity,close=null,physical=g.physical;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)for(const p of g.bins.get((bx+dx)+","+(by+dy))||[]){const d2=(x-p[0])**2+(y-p[1])**2;if(d2>=rad*rad)continue;const dist=Math.sqrt(d2)*kmScale;if(dist<dmin){dmin=dist;close=p}const w=(1-dist/80)**2/Math.max(dist*dist,.01);weights+=w;sum+=w*p[2];if(physical&&Number.isFinite(p[4])&&grade(g.type,p[4])===p[2])amount+=w*p[4];else physical=false;}if(!close||dmin>45||!weights)continue;const lev=dmin<.02?close[2]:physical?grade(g.type,amount/weights):Math.max(0,Math.min(4,Math.round(sum/weights)));if(lev>best){best=lev;winner=g.type;}}return withType?winner:best<0?5:best}
+ const raw=new Uint8Array(nx*ny);for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)raw[j*nx+i]=estimate(gx+(i+.5)*step,gy+(j+.5)*step);
+ const out=raw.slice(),seen=new Uint8Array(raw.length),queue=new Int32Array(raw.length),km=step*kmScale,limits=[260,500];
+ for(let start=0;start<raw.length;start++){const level=raw[start];if(seen[start]||level>1)continue;let head=0,tail=1,edge=false,protectedRisk=false,boundary=0;queue[0]=start;seen[start]=1;while(head<tail){const at=queue[head++],x=at%nx,y=Math.floor(at/nx);if(x===0||y===0||x===nx-1||y===ny-1)edge=true;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=nx||yy>=ny)continue;const k=yy*nx+xx,v=raw[k];if(v>=2)protectedRisk=true;if(v===1-level)boundary++;if(v===level&&!seen[k]){seen[k]=1;queue[tail++]=k}}}if(edge||protectedRisk||!boundary||tail*km*km>limits[level])continue;const component=new Set(queue.subarray(0,tail));let supported=false;for(const pts of groups.values()){const positions=new Set();for(const p of pts){if(p[2]!==level)continue;const x=Math.floor((p[0]-gx)/step),y=Math.floor((p[1]-gy)/step);if(x>=0&&y>=0&&x<nx&&y<ny&&component.has(y*nx+x)){positions.add(p[0]+","+p[1]);if(positions.size>=4){supported=true;break}}}if(supported)break}if(supported&&!(level===1&&tail*km*km<=150))continue;for(const k of component)out[k]=1-level;}
+ function inside(x,y){let hit=false;for(const ring of rings)for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])hit=!hit;}return hit}
+ let max=-1,rawMax=-1,peak=null;for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const at=j*nx+i;if(!inside(gx+(i+.5)*step,gy+(j+.5)*step))continue;if(out[at]<5&&out[at]>max){max=out[at];peak=[gx+(i+.5)*step,gy+(j+.5)*step]}if(raw[at]<5)rawMax=Math.max(rawMax,raw[at]);}return {max,rawMax,type:peak?estimate(peak[0],peak[1],true):null,peak};
+}
 function renderRisk(d,day,date){
  const esc=v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
  const W=900,H=760,scale=Math.min(836/(15.8*Math.cos(46.4*Math.PI/180)),624/10.5),cos=Math.cos(46.4*Math.PI/180);
  const X=x=>450+(x-2.1)*cos*scale,Y=y=>340-(y-46.4)*scale;
  const symbols={vent:"💨",pluie:"🌧",neige_chutes:"❄",gel:"🌡",orage:"⚡",chaleur:"☀",verglas:"◇"};
  let svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 760" width="900" height="760" role="img"><rect width="900" height="760" fill="#091426"/><g stroke="#d7e5f0" stroke-width=".8" fill-rule="evenodd">';
- for(const row of d.rows){
+ const renderRows=d.rows.map(row=>{
   const path=kfsProbaRings(row.f).map(r=>r.map((p,i)=>(i?"L":"M")+X(p[0]).toFixed(1)+" "+Y(p[1]).toFixed(1)).join(" ")+"Z").join(" ");
-  const v=kfsAlertDisplay(row),title=row.name+" · "+(v?(v.rainPriority?KFS_ALERT_LEVEL_NAMES[v.level]+" · orage ("+KFS_ALERT_LEVEL_NAMES[v.stormLevel]+") / pluie ("+KFS_ALERT_LEVEL_NAMES[v.rainLevel]+")":KFS_ALERT_LEVEL_NAMES[v.level]+" · "+v.type):"Données indisponibles");
   const points=[...(row.points?.values()||[])].map(p=>[Number(X(p.lon).toFixed(1)),Number(Y(p.lat).toFixed(1)),p.level,p.type,Number.isFinite(p.amount)?Number(p.amount.toFixed(2)):null,Number.isFinite(p.elevation)?Math.round(p.elevation):null,p.duration??null,p.probability??null,!!p.deterministic,...(row.scenarios?.has(p.lat.toFixed(4)+','+p.lon.toFixed(4)+','+p.type)?[row.scenarios.get(p.lat.toFixed(4)+','+p.lon.toFixed(4)+','+p.type)]:[])]);
-  svg+='<path d="'+path+'" data-kfs-dept="'+esc(row.code)+'" data-kfs-points="'+esc(JSON.stringify(points))+'" fill="rgb('+kfsAlertColor(v?.level).join(",") +')"><title>'+esc(title)+'</title></path>';
+  return {row,path,points};
+ });
+ const field=renderRows.flatMap(r=>r.points),displayByCode=new Map();
+ for(const {row,path,points} of renderRows){
+  let v=kfsAlertDisplay(row);
+  // Use the same retained areas as the intra-department view for low risk.
+  // Higher published risks and point markers remain protected.
+  if(v&&v.level<=1&&points.length){
+   const zone=kfsRiskZoneMaximum(path,points,field);
+   if(zone.max===0&&v.level===1)v={...v,level:0,zoneFiltered:true};
+   else if(zone.max===1&&v.level===0){const t=zone.type||v.type;v={...(row.values[t]||v),type:t,level:1,zoneSupported:true};}
+  }
+  displayByCode.set(row.code,v);
+  const title=row.name+" · "+(v?(v.rainPriority?KFS_ALERT_LEVEL_NAMES[v.level]+" · orage ("+KFS_ALERT_LEVEL_NAMES[v.stormLevel]+") / pluie ("+KFS_ALERT_LEVEL_NAMES[v.rainLevel]+")":KFS_ALERT_LEVEL_NAMES[v.level]+" · "+v.type):"Données indisponibles");
+  svg+='<path d="'+path+'" data-kfs-dept="'+esc(row.code)+'" data-kfs-zone-level="\x27+esc(v?.level??5)+\x27" data-kfs-points="'+esc(JSON.stringify(points))+'" fill="rgb('+kfsAlertColor(v?.level).join(",") +')"><title>'+esc(title)+'</title></path>';
  }
  svg+='</g><g data-kfs-layer="risk-icons" pointer-events="none" text-anchor="middle" dominant-baseline="middle" font-family="system-ui,sans-serif" font-size="28">';
  const secondary=[];
  for(const row of d.rows){
-  const v=kfsAlertDisplay(row);if(!v||v.level<2||!Number.isFinite(v.lat)||!Number.isFinite(v.lon))continue;
+  const v=displayByCode.get(row.code);if(!v||v.level<2||!Number.isFinite(v.lat)||!Number.isFinite(v.lon))continue;
   const x=X(v.lon).toFixed(1),y=Y(v.lat).toFixed(1);
   let icon="";
   if(v.type==="gel"){
@@ -354,7 +385,7 @@ function renderRisk(d,day,date){
  // Preserve a visible severe local signal on the national map even when
  // its extent does not justify the departmental background colour.
  for(const row of d.rows){
-  const v=kfsAlertDisplay(row);if(!v)continue;
+  const v=displayByCode.get(row.code);if(!v)continue;
   const peak=[...(row.points?.values()||[])].filter(p=>p.level>=2&&p.level>v.level).sort((a,b)=>b.level-a.level)[0];
   if(!peak)continue;
   svg+='<circle cx="'+X(peak.lon).toFixed(1)+'" cy="'+Y(peak.lat).toFixed(1)+'" r="5.5" fill="rgb('+kfsAlertColor(peak.level).join(',')+')" stroke="#fff" stroke-width="1.7"><title>'+esc(row.name+' · maximum local '+KFS_ALERT_LEVEL_NAMES[peak.level]+' · '+peak.type+' ; niveau départemental '+KFS_ALERT_LEVEL_NAMES[v.level])+'</title></circle>';
