@@ -197,26 +197,35 @@ async function kfsAlertFreezingHourly(rows,date,day,used,includeWind=false,windo
     if(code&&rain&&rain.every(v=>v>=0)&&kfsAlertPlainElevation(elevation)){let mm=0,streak=0,duration=0;for(let i=0;i<code.length;i++){if([56,57,66,67].includes(code[i])){mm+=rain[i];duration=Math.max(duration,++streak)}else streak=0}record('verglas',mm,kfsIceLevel(mm,duration),{duration})}
    }
   }
-  const denseSources=[];
-  // Only extend the deterministic fallback; do not silently change the ensemble policy.
-  // J0 remains strictly an exact remaining-hour calculation.
-  if(date!==kfsProbaDay(0)&&used.size){
-   const baseline=Math.max(...[...times].map(Date.parse).filter(Number.isFinite));
-   for(const source of await denseDaily(date,baseline).catch(e=>{console.warn('Dense evidence unavailable',String(e));return []})){
-    let n=0;for(const p of source.points){
-     const target=deptAt(bounds,p.lat,p.lon);if(!target)continue;
-     const row=target.row,level=kfsAlertIntensity(source.type,p.amount,p.elevation);if(level===null)continue;
-     const v={...p,type:source.type,level,models:[source.name],deterministic:true,partial:false};
-     kfsAlertRecordPoint(row,v);if(source.type==='vent')kfsAlertRecordWind(row,p.amount,p.lat,p.lon,p.elevation);
-     const old=row.values[source.type];if(!old||level>old.level||(level===old.level&&(source.type==='gel'?p.amount<old.amount:p.amount>old.amount)))row.values[source.type]=v;
-     n++;
-    }
-    if(n){used.add(source.name);times.add(source.time);denseSources.push({model:source.name,type:source.type,points:n,spacing_deg:source.spacing,generated_utc:source.time});}
-   }
-  }
+  const denseSources=await kfsAddDenseDaily(rows,date,used,times,Object.keys(KFS_ALERT_THRESHOLDS));
   for(const row of rows){kfsAlertWindExtent(row);row.best=Object.values(row.values).sort((a,b)=>b.level-a.level)[0]||null;}
   return {rows,features,date,used:[...used],times:[...times],local:[],windowStartHour:date===kfsProbaDay(0)?hour:null,sourceMode:'hourly-deterministic',denseSources};
  }
+
+// Supplement the ensemble/deterministic risk calculation with independent, recent
+// deterministic samples. Keep existing higher levels; do not lower an ensemble
+// warning or extrapolate daily fields into the remaining-day J0 window.
+async function kfsAddDenseDaily(rows,date,used,times,types){
+ const denseSources=[];
+ if(date===kfsProbaDay(0)||!used.size)return denseSources;
+ const baseline=Math.max(...[...times].map(Date.parse).filter(Number.isFinite));
+ const bounds=rows.map(row=>({row,b:kfsProbaBBox([row.f])}));
+ for(const source of await denseDaily(date,baseline).catch(e=>{console.warn('Dense evidence unavailable',String(e));return []})){
+  if(!types.includes(source.type))continue;
+  let n=0;
+  for(const p of source.points){
+   const target=deptAt(bounds,p.lat,p.lon);if(!target)continue;
+   const row=target.row,level=kfsAlertIntensity(source.type,p.amount,p.elevation);if(level===null)continue;
+   const v={...p,type:source.type,level,models:[source.name],deterministic:true,partial:false};
+   kfsAlertRecordPoint(row,v);if(source.type==='vent')kfsAlertRecordWind(row,p.amount,p.lat,p.lon,p.elevation);
+   const previous=row.values[source.type];
+   if(!previous||level>previous.level||(level===previous.level&&(source.type==='gel'?p.amount<previous.amount:p.amount>previous.amount)))row.values[source.type]=v;
+   n++;
+  }
+  if(n){used.add(source.name);times.add(source.time);denseSources.push({model:source.name,type:source.type,points:n,spacing_deg:source.spacing,generated_utc:source.time});}
+ }
+ return denseSources;
+}
 
 async function kfsAlertData(day,zone,types,prepared=null){
  const date=kfsProbaDay(day),wanted=new Set(zone==='FR'?Object.values(KFS_PROBA_DEPTS).flat():KFS_PROBA_DEPTS[zone]||[]);
@@ -273,8 +282,9 @@ let geo=prepared?.geo,data=prepared?.ensemble||{};
  const [local,regional]=prepared&&!prepared.manual?[[],[]]:await Promise.all([(types.length===1&&types[0]==='vent'&&day<=2?Promise.resolve([]):kfsAlertLocal(rows,date,day,types).catch(()=>[])),zone!=='FR'?kfsAlertRegionalEnsemble(rows,date,day,types).catch(()=>[]):Promise.resolve([])]);for(const m of regional)used.add(m);
  if(types.includes('vent')&&day<=2&&!rollingToday){const fresh=await kfsAlertShortGusts(rows,date,day,used).catch(()=>false);const corsica=rows.filter(r=>['2A','2B'].includes(r.code));const mainland=rows.filter(r=>!['2A','2B'].includes(r.code));if(corsica.length&&!prepared?.publicOnly)await kfsAlertWindLive(corsica,date,day,used,'94').catch(e=>console.warn('KFS_ALERT_WIND_CORSE',String(e).slice(0,200)));if(!fresh&&(!prepared||prepared.manual)&&mainland.length)await kfsAlertWindLive(mainland,date,day,used,zone).catch(e=>console.warn('KFS_ALERT_WIND_LIVE',String(e).slice(0,200)));}
  if(types.includes('verglas'))await kfsAlertFreezingHourly(rows,date,day,used,rollingToday&&types.includes('vent'),hour).catch(()=>{});
+ const denseSources=prepared?.publicOnly?await kfsAddDenseDaily(rows,date,used,times,types):[];
  for(const row of rows){if(!prepared||prepared.manual)for(const [t,ms] of Object.entries(row.local||{})){if(row.values[t]&&!(t==='vent'&&day<=2))continue;const ranked=day<=1?['ARÔME','ICON EU']:day===2?['ICON EU','ECMWF IFS']:['ECMWF IFS','GFS'];const model=t==='vent'&&day<=2?ranked.filter(m=>ms[m]).sort((a,b)=>ms[b].value-ms[a].value)[0]:ranked.find(m=>ms[m]);if(model){const v=ms[model];const old=row.values[t];if(!old||v.level>old.level||(t==='vent'&&v.level===old.level&&v.value>old.amount)){row.values[t]={...v,amount:v.value,models:[model],type:t,deterministic:true};used.add(model);}}}kfsAlertWindExtent(row);row.best=Object.values(row.values).sort((a,b)=>b.level-a.level||["orage","vent","neige_chutes","pluie","verglas","gel","chaleur"].indexOf(a.type)-["orage","vent","neige_chutes","pluie","verglas","gel","chaleur"].indexOf(b.type))[0]||null;}
- return {rows,features,date,used:[...used],times:[...times],local,windowStartHour:rollingToday?hour:null};
+ return {rows,features,date,used:[...used],times:[...times],local,windowStartHour:rollingToday?hour:null,denseSources};
 }
 // Prefer the thunderstorm symbol over rain at orange or above, without
 // changing either hazard's computed severity or its underlying local values.
