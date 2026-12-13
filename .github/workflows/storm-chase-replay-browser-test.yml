@@ -112,6 +112,16 @@ jobs:
           if(!tracks.length||tracks.some(t=>t.lead!==30||![t.x,t.y,t.x2,t.y2].every(Number.isFinite)||Math.hypot(t.x2-t.x,t.y2-t.y)<.01))throw Error('Missing attached tracks');
           const intensityLabels=await page.locator('#chaseEchoes g[data-intensity-delta]').evaluateAll(ns=>ns.map(n=>n.getAttribute('data-intensity-delta')));
           if(!intensityLabels.length||intensityLabels.some(v=>v!=='unknown'&&(!Number.isFinite(Number(v))||Number(v)%10)))throw Error('Invalid intensity labels');
+          const evolutionScores=await page.locator('#chaseEchoes g[data-evolution-score]').evaluateAll(ns=>ns.map(n=>n.getAttribute('data-evolution-score')));
+          if(!evolutionScores.length||evolutionScores.some(v=>v!=='unknown'&&(!Number.isInteger(Number(v))||Math.abs(Number(v))>5)))throw Error('Invalid score');
+          await page.locator('#chaseZones path[role=button]').last().click({force:true});
+          await page.waitForFunction(()=>document.querySelector('#cellDialog').open,{},{timeout:10000});
+          await page.waitForFunction(()=>{const t=document.querySelector('#cellDialogBody').textContent;return t.includes('Réflectivité maximale')&&t.includes('Activité électrique au voisinage')&&t.includes('Contexte énergétique · ICON-D2')&&t.includes('Communes dans le scénario de déplacement')},{},{timeout:25000});
+          const dialogText=await page.locator('#cellDialogBody').innerText();
+          const charts=await page.locator('#cellDialogBody svg').count();
+          if(charts<1||!dialogText.includes('10 min'))throw Error('Missing cell statistics');
+          await page.locator('#cellClose').click();
+          if(await page.locator('#cellDialog').evaluate(n=>n.open))throw Error('Dialog not closed');
           const areas=zones.map(z=>z.area);if(new Set(areas).size<2)throw Error('Uniform areas');
           await page.locator('#chaseZones path').first().evaluate(n=>n.setAttribute('data-test-kept','yes'));
           await page.locator('#zoomIn').click();
@@ -137,7 +147,7 @@ jobs:
           if(!(await page.locator('#approachStatus').innerText()).includes('180° · 30 km/h'))throw Error('Approach not updated');
           await page.locator('#chaseEnabled').uncheck();
           if(await page.locator('#chaseZones path').count())throw Error('Zones not cleared');
-          const result={tracks:tracks.length,intensityLabels,iconCounts,zoneAreas:areas,approach,approachRows,cellDetails,cells,initialCar,movedCar,chaseRewind,localPoints,selectedHorizon,regional,restored,flashGeometry,maxZoom,cities,initial,pinched,rainStations,hourlyStations,radar,lightningPoints:await page.locator('#liPoints circle').count(),giiPoints:await page.locator('#points rect').count(),clock:await page.locator('#clock').innerText(),errors};
+          const result={evolutionScores,charts,dialogText,tracks:tracks.length,intensityLabels,iconCounts,zoneAreas:areas,approach,approachRows,cellDetails,cells,initialCar,movedCar,chaseRewind,localPoints,selectedHorizon,regional,restored,flashGeometry,maxZoom,cities,initial,pinched,rainStations,hourlyStations,radar,lightningPoints:await page.locator('#liPoints circle').count(),giiPoints:await page.locator('#points rect').count(),clock:await page.locator('#clock').innerText(),errors};
           console.log(JSON.stringify(result));if(errors.length)throw Error('Browser errors');
           await page.screenshot({path:'replay-mobile.png',fullPage:true});
           await browser.close();
