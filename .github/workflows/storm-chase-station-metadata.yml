@@ -1,0 +1,38 @@
+name: Storm Chase - station metadata qualification
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-station-metadata.yml]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests pypdf
+      - name: Read official six-minute rainfall descriptor
+        run: |
+          python - <<'PY'
+          import requests,io
+          from pypdf import PdfReader
+          r=requests.get('https://www.data.gouv.fr/api/1/datasets/donnees-climatologiques-de-base-6-minutes/',timeout=30)
+          r.raise_for_status()
+          resources=r.json()['resources']
+          for resource in resources:
+              title=resource.get('title','')
+              if 'descriptif' not in title.lower():continue
+              print('Official descriptor:',title,flush=True)
+              d=requests.get(resource['url'],timeout=30)
+              d.raise_for_status()
+              assert len(d.content)<5_000_000
+              if d.content.startswith(b'%PDF'):
+                  text='\n'.join(p.extract_text() or '' for p in PdfReader(io.BytesIO(d.content)).pages)
+              else:
+                  try:text=d.content.decode('utf-8-sig')
+                  except UnicodeDecodeError:text=d.content.decode('latin-1')
+              print(text[:20000],flush=True)
+          PY
