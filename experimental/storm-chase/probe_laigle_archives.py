@@ -16,20 +16,29 @@ def inspect(product):
     with product.open() as stream: raw=stream.read(LIMIT+1)
     if len(raw)>LIMIT:raise ValueError("oversized sample")
     size=len(raw)
+    def inspect_nc(data):
+        with Dataset("sample.nc",mode="r",memory=data) as ds:
+            fields=[]
+            def walk(g):
+                for name,v in g.variables.items():
+                    fields.append({"name":g.path.rstrip("/")+"/"+name,"shape":list(v.shape),"units":str(getattr(v,"units",getattr(v,"unit","")))[:100]})
+                for child in g.groups.values():walk(child)
+            walk(ds)
+            return {"coverage_start":str(getattr(ds,"time_coverage_start","")),"coverage_end":str(getattr(ds,"time_coverage_end","")),"variables":fields[:100]}
     if zipfile.is_zipfile(io.BytesIO(raw)):
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
-            members=[i for i in z.infolist() if i.filename.lower().endswith(".nc") and not i.is_dir()]
-            if len(members)!=1 or members[0].file_size>LIMIT:raise ValueError("unexpected archive layout")
-            with z.open(members[0]) as f:raw=f.read(LIMIT+1)
-    if len(raw)>LIMIT:raise ValueError("oversized NetCDF")
-    with Dataset("sample.nc",mode="r",memory=raw) as ds:
-        fields=[]
-        def walk(g):
-            for name,v in g.variables.items():
-                fields.append({"name":g.path.rstrip("/")+"/"+name,"shape":list(v.shape),"units":str(getattr(v,"units",getattr(v,"unit","")))[:100]})
-            for child in g.groups.values():walk(child)
-        walk(ds)
-        return {"download_bytes":size,"coverage_start":str(getattr(ds,"time_coverage_start","")),"coverage_end":str(getattr(ds,"time_coverage_end","")),"variables":fields[:100]}
+            members=[i for i in z.infolist() if not i.is_dir()]
+            nc=[i for i in members if i.filename.lower().endswith(".nc")]
+            print("Archive structure:",json.dumps({"member_count":len(members),"netcdf_count":len(nc),"sample_members":[{"name":i.filename,"bytes":i.file_size} for i in members[:12]]}),flush=True)
+            if not nc or len(nc)>60 or sum(i.file_size for i in nc)>LIMIT*4:raise ValueError("unexpected archive layout")
+            samples=[]
+            for member in nc[:3]:
+                if member.file_size>LIMIT:raise ValueError("oversized member")
+                with z.open(member) as f:data=f.read(LIMIT+1)
+                if len(data)>LIMIT:raise ValueError("oversized member")
+                samples.append({"member":member.filename,**inspect_nc(data)})
+            return {"download_bytes":size,"netcdf_count":len(nc),"samples":samples}
+    return {"download_bytes":size,"netcdf_count":1,"samples":[inspect_nc(raw)]}
 def main():
     key=os.environ["EUMETSAT_CONSUMER_KEY"];secret=os.environ["EUMETSAT_CONSUMER_SECRET"]
     store=eumdac.DataStore(eumdac.AccessToken((key,secret)))
