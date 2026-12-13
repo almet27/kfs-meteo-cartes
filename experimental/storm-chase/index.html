@@ -18,6 +18,8 @@ import {environmentMap} from './environment-map.mjs';
 import {aromeCapeMap} from './arome-cape-map.mjs';
 import {giiMap} from './gii-map.mjs';
 import {prepareContext,sampleContext} from './echo-context.mjs';
+import {createGiiHistory} from './gii-history.mjs';
+const giiHistory=createGiiHistory();
 const statusText=(id,text)=>{document.getElementById(id).textContent=text};
 const age=t=>Math.max(0,Math.round((Date.now()-t)/60000));
 const stamp=t=>new Date(t).toLocaleString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' (Paris)';
@@ -167,6 +169,7 @@ async function annotateObservedCards(cards,at,seq){
  if(seq!==echoSequence||!echoEnabled||Date.now()-at>720000)return;
  const now=Date.now(),iso=new Date(at).toISOString();
  const context=prepareContext(cape.status==='fulfilled'?cape.value:null,gii.status==='fulfilled'?gii.value:null,now);
+ if(context.gii)giiHistory.remember(context.gii,now);
  const ld=li.status==='fulfilled'?li.value:null,lt=Date.parse(ld?.observed);
  const electrical=ld?.state==='ready'&&ld.source==='EUMETSAT MTG-LI LFL'&&ld.limited===false&&ld.window_minutes===30&&Number.isFinite(lt)&&lt<=now+120000&&lt>=at-600000&&lt-1800000<=at-900000&&Array.isArray(ld.points)&&ld.points.length<=5000;
  for(const {t,box} of cards){
@@ -177,6 +180,11 @@ async function annotateObservedCards(cards,at,seq){
   const s=local.satellite,v=s.values,fmt=(n,u)=>n===null?'non restitué':n+' '+u;
   add(box,'MTG-GII · fin de balayage '+stamp(Date.parse(s.observedEnd))+' · centre natif à '+s.distanceKm+' km : LI '+fmt(v.lifted_index,'°C')+' · KI '+fmt(v.k_index,'°C')+' · eau précipitable '+fmt(v.prec_water_total,'mm')+'. Ciel dégagé '+(s.cloud===null?'non renseigné':s.cloud+' %')+' ; qualité globale '+(s.quality===null?'non renseignée':s.quality+' %')+'.');
  }else add(box,'MTG-GII : pas de restitution locale suffisamment proche et antérieure à l’écho (12 km / 30 min).');
+ const history=giiHistory.compare(p,at,now);
+ if(history){
+  const fmt=(v,u)=>v===null?'non comparable':(v>0?'+':'')+v+' '+u;
+  add(box,'Évolution MTG-GII au même centre natif sur '+history.minutes+' min · '+stamp(Date.parse(history.start))+' → '+stamp(Date.parse(history.end))+' · à '+history.distanceKm+' km de l’écho : ΔLI '+fmt(history.delta.lifted_index,'°C')+' · ΔKI '+fmt(history.delta.k_index,'°C')+' · Δeau '+fmt(history.delta.prec_water_total,'mm')+'. Ciel dégagé '+history.cloudBefore+' → '+history.cloudAfter+' %. Variation de restitution, pas une tendance prévue.');
+ }else add(box,'Historique MTG-GII : deux restitutions comparables au même centre nécessaires (historique local de cette session).');
  const a=ifs.status==='fulfilled'?sampleEnvironment(ifs.value,p,iso,now):null;
  if(a?.status==='experimental'){
   const e=a.environment,v=e.values;
@@ -325,7 +333,7 @@ async function refreshGii(){
  try{
  const d=await sourceJSON('/storm-chase/mtg-gii.json');
  if(seq!==giiSeq||!giiEnabled)return;
- giiDoc=d;renderGii();
+ giiDoc=d;const context=prepareContext(null,d,Date.now());if(context.gii)giiHistory.remember(context.gii);renderGii();
  }catch{if(seq===giiSeq&&giiEnabled)clearGii('MTG-GII : données indisponibles ou trop anciennes.')}
 }
 function renderGii(){
