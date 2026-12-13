@@ -1,0 +1,66 @@
+name: Storm Chase - ARÔME HD experimental publication
+on:
+  schedule:
+    - cron: '20 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/storm-chase-arome-publication.yml]
+permissions:
+  contents: write
+concurrency:
+  group: storm-chase-arome-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1b07643f1019fcc4d43f2c4ea52e1702ec681054
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy scipy eccodes
+      - run: python experimental/storm-chase/export_arome_indices.py --self-test
+      - run: python experimental/storm-chase/export_arome_indices.py --output /tmp/storm-chase-indices.json
+      - name: Publish only validated data in dedicated branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin refs/heads/storm-chase-arome-data:refs/remotes/origin/storm-chase-arome-data
+          git worktree add --detach /tmp/storm-chase-data refs/remotes/origin/storm-chase-arome-data
+          cd /tmp/storm-chase-data
+          mkdir -p storm-chase-data
+          python - <<'PY'
+          import json, math
+          from datetime import datetime, timezone, timedelta
+          from pathlib import Path
+          new = json.loads(Path('/tmp/storm-chase-indices.json').read_text())
+          now = datetime.now(timezone.utc)
+          parse = datetime.fromisoformat
+          run, valid, generated = (parse(new[k]) for k in ('run_utc','valid_utc','generated_utc'))
+          assert new['schema']==1 and new['source']=='Météo-France ARÔME HD SP2'
+          assert new['width']==320 and new['height']==220 and new['resolution_degrees']==.05
+          assert new['origin_center']==[-5.98,51.98] and new['row_order']=='north_to_south'
+          assert run<=generated<=now+timedelta(minutes=2) and now-run<=timedelta(hours=12)
+          assert now-timedelta(hours=1)<=valid<=now+timedelta(hours=2)
+          field=new['fields']['cape']
+          assert field['metadata']['short_name']=='CAPE_INS'
+          assert field['metadata']['units']=='m**2 s**-2'
+          vals=field['values']
+          assert len(vals)==70400 and all(v is None or (isinstance(v,(float,int)) and math.isfinite(v) and 0<=v<=15000) for v in vals)
+          assert sum(v is not None for v in vals)/len(vals)>=.8
+          path=Path('storm-chase-data/arome-indices.json')
+          if path.exists():
+              old=json.loads(path.read_text())
+              if (parse(old['valid_utc']),parse(old['run_utc']))>=(valid,run):
+                  print('No newer run/valid time; retain previous publication')
+                  raise SystemExit(0)
+          path.write_text(json.dumps(new,separators=(',',':'),allow_nan=False))
+          PY
+          git add -- storm-chase-data/arome-indices.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='KFS Storm Chase' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Update experimental ARÔME CAPE grid'
+          git push origin HEAD:refs/heads/storm-chase-arome-data
