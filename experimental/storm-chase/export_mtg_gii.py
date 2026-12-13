@@ -15,7 +15,8 @@ COLLECTION="EO:EUM:DAT:0683"
 LIMIT=64*1024*1024
 BOUNDS=[-6,41,10,52]
 FIELDS=("lifted_index","k_index","prec_water_total","prec_water_low","prec_water_mid","prec_water_high")
-UNITS={k:("K" if k.endswith("index") else "kg m-2") for k in FIELDS}
+UNITS={k:("deg Celsius" if k.endswith("index") else "kg m-2") for k in FIELDS}
+RANGES={"lifted_index":(-20,40),"k_index":(-30,70),**{k:(0,100) for k in FIELDS if not k.endswith("index")}}
 def finite(a):
     return np.ma.asarray(a,dtype=float).filled(np.nan)
 
@@ -36,7 +37,8 @@ def crop(lat,lon,cloud,fields):
     for k in FIELDS:
         a=finite(fields[k])[mask]
         valid=good&np.isfinite(a)
-        valid&=((a>=-100)&(a<=100)) if k.endswith("index") else ((a>=0)&(a<=150))
+        lo,hi=RANGES[k]
+        valid&=(a>=lo)&(a<=hi)
         output["fields"][k]={"unit":UNITS[k],"values":[round(float(v),2) if ok else None for v,ok in zip(a,valid)],
                              "valid_count":int(valid.sum())}
     return output
@@ -72,6 +74,11 @@ def decode(data,product,now):
             raise ValueError("stale or unexpected observation interval")
         names=("latitude","longitude","percent_cloud_free")+FIELDS
         if any(ds.variables[k].shape!=(1856,1856) for k in names):raise ValueError("unexpected source shape")
+        for k in ("latitude","longitude"):
+            if getattr(ds[k],"unit","")!="degrees":raise ValueError("coordinate units")
+        for k in FIELDS:
+            expected="deg Celsius" if k.endswith("index") else "kg/m2"
+            if getattr(ds[k],"unit","")!=expected:raise ValueError("field units "+k)
         region=crop(ds["latitude"][:],ds["longitude"][:],ds["percent_cloud_free"][:],{k:ds[k][:] for k in FIELDS})
         quality={}
         for k in ("product_quality","product_completeness","product_timeliness"):
