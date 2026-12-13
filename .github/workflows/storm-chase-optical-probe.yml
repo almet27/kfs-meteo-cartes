@@ -1,0 +1,49 @@
+name: Storm Chase - qualify optical flash metrics
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-optical-probe.yml]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: live-reference
+          sparse-checkout: foudre-li
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy netCDF4 eumdac
+      - run: |
+          python - <<'PY'
+          import sys,os,io,zipfile,json
+          from datetime import datetime
+          import eumdac,numpy as np
+          from netCDF4 import Dataset
+          sys.path.insert(0,'live-reference/foudre-li')
+          from collect import COLLECTION,download_one
+          store=eumdac.DataStore(eumdac.AccessToken((os.environ['EUMETSAT_CONSUMER_KEY'],os.environ['EUMETSAT_CONSUMER_SECRET'])))
+          products=list(store.get_collection(COLLECTION).search(dtstart=datetime(2026,6,26,21),dtend=datetime(2026,6,26,21,20)))
+          assert products
+          with zipfile.ZipFile(io.BytesIO(download_one(products[0]))) as z:
+              for n in z.namelist():
+                  if not n.upper().endswith('.NC') or 'BODY' not in n.upper():continue
+                  with Dataset('body',memory=z.read(n)) as ds:
+                      fields={}
+                      for k,v in ds.variables.items():
+                          d={'shape':v.shape,'dimensions':v.dimensions,'units':getattr(v,'units',None),'long_name':getattr(v,'long_name',None),'standard_name':getattr(v,'standard_name',None)}
+                          if len(v.shape)==1 and v.size and v.dtype.kind in 'fiu':
+                              arr=np.ma.asarray(v[:],dtype=float).compressed();arr=arr[np.isfinite(arr)]
+                              if len(arr):d['minmax']=[float(arr.min()),float(arr.max())];d['quantiles']=np.quantile(arr,[.1,.5,.9,.99]).tolist()
+                          fields[k]=d
+                      print('OPTICAL_FIELDS',json.dumps(fields,default=str),flush=True)
+                      break
+          PY
+        env:
+          EUMETSAT_CONSUMER_KEY: ${{ secrets.EUMETSAT_CONSUMER_KEY }}
+          EUMETSAT_CONSUMER_SECRET: ${{ secrets.EUMETSAT_CONSUMER_SECRET }}
