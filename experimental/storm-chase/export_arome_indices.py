@@ -23,6 +23,12 @@ def aggregate(a):
     avg=np.divide(total,n,out=np.full((ny,nx),np.nan),where=n>=20)
     return [round(float(v),1) if np.isfinite(v) else None for v in avg.ravel()]
 
+def energy_units(units):
+    # Equivalent SI dimensions: J/kg = m²/s².
+    u=str(units).lower().replace(" ","").replace("²","2").replace("⁻","-")
+    return u in ("j/kg","jkg**-1","jkg^-1","jkg-1",
+                 "m**2s**-2","m^2s^-2","m2s-2","m2/s2","m^2/s^2","m**2/s**2")
+
 def self_test():
     a=np.full((10,10),400,dtype=np.float32)
     a[:5,:5]=np.nan
@@ -31,7 +37,11 @@ def self_test():
     a[4,5:7]=np.nan
     assert aggregate(a)==[None,None,400.,400.]
     assert aggregate(np.full((5,5),-50))==[-50.]
-    print("Three block-aggregation checks passed")
+    for u in ("J/kg","J kg**-1","m**2 s**-2","m^2/s^2","m²/s²"):
+        assert energy_units(u), u
+    for u in ("unknown","K","m/s","J",""):
+        assert not energy_units(u), u
+    print("Three block-aggregation checks and SI-unit checks passed")
 
 def generate(out):
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"scripts"))
@@ -54,8 +64,8 @@ def generate(out):
         if name not in ("cape","cin"):
             return None
         units=str(native.key(g,"units",""))
-        if units.lower().replace(" ","") not in ("j/kg","jkg**-1","jkg^-1","jkg-1"):
-            raise ValueError("unexpected energy units")
+        if not energy_units(units):
+            raise ValueError(f"unexpected energy units: field={name}, units={units!r}, shortName={native.key(g,\'shortName\',\'\')}")
         metadata[name]={"short_name":str(native.key(g,"shortName","")),
                         "name":str(native.key(g,"name","")),
                         "units":units,
