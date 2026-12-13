@@ -1,6 +1,6 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>KFS Storm Chase — Rejeu historique</title><style>
 :root{color-scheme:dark;font:16px system-ui;background:#101b22;color:#e3edf3}main{max-width:760px;margin:auto;padding:16px}a{color:#91d6ff}h1{font-size:1.55rem;margin:10px 0}p{line-height:1.45}small,.muted{color:#aac0cd}.panel{background:#1b2b35;border:1px solid #42535d;border-radius:12px;padding:12px;margin:12px 0}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}button,select{font:inherit;padding:9px;border:1px solid #526a79;border-radius:8px;background:#243b49;color:inherit}input[type=range]{width:100%;accent-color:#74ccff}output{font-size:1.5rem;font-variant-numeric:tabular-nums;display:block;margin:10px 0}svg{width:100%;max-height:58vh;background:#20313b;border-radius:8px}#legend{font-size:.84rem}#clock{font-weight:700}.tag{color:#ffd27b;font-weight:700;font-size:.8rem}table{width:100%;font-size:.88rem;border-collapse:collapse}td{padding:7px 0;border-bottom:1px solid #3b4d57}td:last-child{text-align:right}button:disabled{opacity:.5}</style></head>
-<body><main><a href="/storm-chase/">← Storm Chase</a><h1>Rejeu historique</h1><p class="tag">SIMULATION · PAS DE DONNÉES LIVE · PAS DE GUIDAGE</p><p class="muted">Horloge française. Les observations et prévisions manquantes ne sont jamais remplacées par les données actuelles.</p>
+<body><main><a href="/storm-chase/">← Storm Chase</a><h1>Rejeu historique</h1><p class="tag">SIMULATION · PAS DE DONNÉES LIVE · PAS DE GUIDAGE</p><p class="muted">Horloge française. La lecture avance minute par minute et ralentit si le chargement des archives l’exige. Les observations et prévisions manquantes ne sont jamais remplacées par les données actuelles.</p>
 <section class="panel"><label>Épisode <select id="case"><option value="laigle">L'Aigle · 14–15 août 2026</option><option value="radar">Test radar · 12 décembre 2026 (UTC)</option></select></label><output id="clock"></output><input id="time" type="range" min="0" max="840" step="5" value="0" aria-label="Heure simulée"><div class="row"><button id="prev">−5 min</button><button id="play">Lecture</button><button id="next">+5 min</button><button id="restart">Début</button><button id="firstData" disabled>Première donnée</button><label>Vitesse <select id="speed"><option value="1">×1</option><option value="10">×10</option><option value="60" selected>×60</option><option value="300">×300</option></select></label></div><p id="coverage" class="muted" aria-live="polite"></p></section>
 <section class="panel"><div class="row"><strong>Carte des archives</strong><label id="fieldLabel">Indice <select id="field"><option value="lifted_index">Lifted Index</option><option value="k_index">K-Index</option><option value="prec_water_total">Eau précipitable</option></select></label></div><svg id="map" viewBox="0 0 730 735" role="img" aria-label="Carte historique"><image href="/api/terrain-france-kfs-atlas-hd-v2.jpg" width="730" height="735" preserveAspectRatio="none"/><image id="radar" width="730" height="735" visibility="hidden"/><g id="points"></g><g id="liPoints" pointer-events="none"></g><g id="reference" pointer-events="none"><circle cx="295.7" cy="184.34" r="3" fill="none" stroke="#fff" stroke-width="1"/><text x="301" y="181" fill="white" font-size="5">L’Aigle</text></g></svg><p id="legend"></p><label id="liToggleLabel"><input id="liToggle" type="checkbox" checked> Foudre optique · 30 dernières minutes</label><div class="row" id="liTools"><button id="liReload">Actualiser les archives</button><button id="liJump" disabled>Premier éclair disponible</button></div><p id="liArchiveStatus" class="muted" aria-live="polite"></p><p id="mapStatus" aria-live="polite"></p></section>
 <section class="panel"><strong>Disponibilité à l’heure simulée</strong><table><tbody><tr><td>Radar historique</td><td id="rStatus">—</td></tr><tr><td>PIAF</td><td>Archive non obtenue</td></tr><tr><td>ARÔME HD</td><td>Archive non obtenue</td></tr><tr><td>MTG-GII</td><td id="gStatus">—</td></tr><tr><td>MTG-LI</td><td id="liStatus">—</td></tr></tbody></table><p class="muted">Pour GII, l’heure de création inscrite au produit sert de borne minimale de disponibilité ; le délai de livraison réel n’est pas connu. Le test radar du 12 décembre utilise des observations archivées à 0,04°, pas les images natives 500 m.</p></section></main>
@@ -10,18 +10,19 @@ import {lightningReplayWindow,lightningReplayPoints} from './replay-lightning.mj
 const $=id=>document.getElementById(id),ns='http://www.w3.org/2000/svg',fmt=t=>new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(t);
 const cases={laigle:{start:Date.parse('2026-08-14T16:00:00Z'),minutes:840,kind:'gii',base:'/storm-chase/replay-data/laigle/'},radar:{start:Date.parse('2026-12-12T00:00:00Z'),minutes:1435,kind:'radar',base:'/storm-chase/replay-data/radar/'}};
 let current=cases.laigle,manifest=null,seq=0,caseSeq=0,timer=null,simulated=0,loaded=null,cache=new Map();
-let liManifest=null,liSeq=0,liRequest=0,liCache=new Map();
+let liManifest=null,liSeq=0,liRequest=0,liCache=new Map(),playActive=false,playSeq=0,archiveBusy=false;
 const svg=(tag,a)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(a))n.setAttribute(k,v);return n};
 const get=async path=>{const r=await fetch(path,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('HTTP '+r.status);return r.json()};
-function pause(){clearInterval(timer);timer=null;$('play').textContent='Lecture'}
+function pause(){clearTimeout(timer);timer=null;playActive=false;playSeq++;$('play').textContent='Lecture'}
 function clear(){ $('radar').setAttribute('visibility','hidden');$('points').replaceChildren();$('rStatus').textContent='Non disponible';$('gStatus').textContent='Non disponible';$('legend').textContent='';}
 async function loadCase(){pause();seq++;liSeq++;liRequest++;liManifest=null;liCache.clear();$('liPoints').replaceChildren();$('liStatus').textContent='Non disponible';cache.clear();loaded=null;manifest=null;$('firstData').disabled=true;current=cases[$('case').value];simulated=0;$('time').max=current.minutes;$('time').value=0;$('fieldLabel').hidden=current.kind!=='gii';$('map').setAttribute('viewBox',current.kind==='gii'?'220 100 161 162.5':'0 0 730 735');$('reference').style.display=current.kind==='gii'?'':'none';clear();const ticket=++caseSeq;showClock();$('liToggleLabel').hidden=current.kind!=='gii';$('liTools').hidden=current.kind!=='gii';$('liJump').disabled=true;$('liArchiveStatus').textContent='';if(current.kind==='gii')loadLiManifest(ticket);$('coverage').textContent='Chargement du catalogue historique…';try{const m=await get(current.base+'manifest.json');if(ticket!==caseSeq)return;if(m.schema!==1||m.mode!=='historical_observed'||!Array.isArray(m.frames)||m.frames.length>288)throw Error('manifest');manifest=m;$('firstData').disabled=!m.frames.length;$('coverage').textContent=m.frames.length+' acquisitions archivées · '+(current.kind==='gii'?'GII : '+(m.frames.length?fmt(Date.parse(m.frames[0].observed_end_utc))+' → '+fmt(Date.parse(m.frames.at(-1).observed_end_utc)):'aucune acquisition')+' · livraison réelle inconnue':'test technique radar, pas le cas orageux de L’Aigle');render()}catch{if(ticket===caseSeq){$('coverage').textContent='Catalogue historique non disponible.';render()}}}
 function showClock(){const at=current.start+simulated*60000;$('clock').textContent=fmt(at)+' · heure simulée';$('time').value=Math.floor(simulated/5)*5;return at}
 function color(k,v){const t=k==='lifted_index'?(v<=-5?0:v<0?1:v<5?2:3):k==='k_index'?(v>=35?0:v>=25?1:v>=15?2:3):(v>=40?0:v>=30?1:v>=20?2:3);return ['#df5f9a','#f7a94b','#e8d56b','#65a7c7'][t]}
-async function render(){const at=showClock(),ticket=++seq,c=current;renderLightning(at);clear();const f=selectReplayFrame(manifest?.frames,at,c.kind);if(!f){$('mapStatus').textContent='Aucune acquisition disponible pour cet instant. Lacune conservée.';return}const file=f.file;
+async function render(){const at=showClock();await Promise.allSettled([renderPrimary(at),renderLightning(at)])}
+async function renderPrimary(at){const ticket=++seq,c=current;clear();const f=selectReplayFrame(manifest?.frames,at,c.kind);if(!f){$('mapStatus').textContent='Aucune acquisition disponible pour cet instant. Lacune conservée.';return}const file=f.file;
 if(c.kind==='radar'){
  if(!/^replay-20261212\d{4}\.png$/.test(file))return;
- const im=new Image();im.onload=()=>{if(ticket!==seq)return;if(im.naturalWidth!==730||im.naturalHeight!==735){$('mapStatus').textContent='Dimensions incorrectes';return}$('radar').setAttribute('href',c.base+file);$('radar').setAttribute('visibility','visible');$('rStatus').textContent='Observation archivée';$('mapStatus').textContent='Radar observé '+fmt(Date.parse(f.at))+' · couverture '+Math.round(f.coverage*100)+' % · disponibilité opérationnelle originale inconnue.';$('legend').textContent='Classes pluie (mm/h équiv.) : 0,1 · 0,3 · 1 · 3 · 8 · 15 · 30 ; gris = manquant.'};im.onerror=()=>{if(ticket===seq)$('mapStatus').textContent='Image historique indisponible'};im.src=c.base+file;return;
+ try{const im=new Image();im.src=c.base+file;await im.decode();if(ticket!==seq)return;if(im.naturalWidth!==730||im.naturalHeight!==735){$('mapStatus').textContent='Dimensions incorrectes';return}$('radar').setAttribute('href',c.base+file);$('radar').setAttribute('visibility','visible');$('rStatus').textContent='Observation archivée';$('mapStatus').textContent='Radar observé '+fmt(Date.parse(f.at))+' · couverture '+Math.round(f.coverage*100)+' % · disponibilité opérationnelle originale inconnue.';$('legend').textContent='Classes pluie (mm/h équiv.) : 0,1 · 0,3 · 1 · 3 · 8 · 15 · 30 ; gris = manquant.'}catch{if(ticket===seq)$('mapStatus').textContent='Image historique indisponible'}return;
 }
 if(!/^gii-2026081[45]\d{4}\.json$/.test(file))return;
 try{let d=cache.get(file);if(!d){d=await get(c.base+file);cache.set(file,d);while(cache.size>12)cache.delete(cache.keys().next().value)}if(ticket!==seq)return;
@@ -33,7 +34,21 @@ $('gStatus').textContent=count+' points restitués';$('mapStatus').textContent='
 function move(v){simulated=Math.max(0,Math.min(current.minutes,v));render();if(simulated>=current.minutes)pause()}
 $('case').onchange=loadCase;$('field').onchange=render;$('time').oninput=()=>{pause();move(Number($('time').value))};$('prev').onclick=()=>{pause();move(simulated-5)};$('next').onclick=()=>{pause();move(simulated+5)};$('restart').onclick=()=>{pause();move(0)};
 $('firstData').onclick=()=>{pause();const f=manifest?.frames?.[0];if(f){const t=Date.parse(current.kind==='gii'?f.availability_utc:f.at);if(Number.isFinite(t))move(Math.ceil((t-current.start)/60000));}};
-$('play').onclick=()=>{if(timer){pause();return}if(simulated>=current.minutes)simulated=0;$('play').textContent='Pause';let last=performance.now();timer=setInterval(()=>{const n=performance.now(),delta=(n-last)*Number($('speed').value)/60000;last=n;const old=Math.floor(simulated);simulated=Math.min(current.minutes,simulated+delta);if(Math.floor(simulated)!==old||simulated>=current.minutes)render();else showClock();if(simulated>=current.minutes)pause()},250)};
+$('play').onclick=async()=>{
+ if(playActive){pause();return}
+ if(simulated>=current.minutes)simulated=0;
+ playActive=true;const token=++playSeq;$('play').textContent='Pause';
+ const step=async()=>{
+  if(!playActive||token!==playSeq)return;
+  const start=performance.now();
+  await render();
+  if(!playActive||token!==playSeq)return;
+  if(simulated>=current.minutes){pause();return}
+  const delay=Math.max(50,60000/Number($('speed').value)-(performance.now()-start));
+  timer=setTimeout(()=>{if(!playActive||token!==playSeq)return;simulated=Math.min(current.minutes,simulated+1);step()},delay);
+ };
+ await step();
+};
 
 const liBase='/storm-chase/replay-data/lightning/';
 function firstFlashRow(m){
@@ -48,13 +63,13 @@ async function loadLiManifest(ticket){
   liManifest=m;$('liJump').disabled=!firstFlashRow(m);
   const count=m.frames.reduce((n,r)=>n+r.count,0);
   $('liArchiveStatus').textContent=m.frames.length+' produits archivés · '+count+' flashes optiques régionaux sur la période.'+(count?' Utilisez « Premier éclair disponible ».':' Aucun flash dans les produits archivés.');
-  renderLightning(current.start+simulated*60000);
+  if(!playActive)renderLightning(current.start+simulated*60000);
  }catch{if(ticket===caseSeq&&request===liRequest){
   $('liArchiveStatus').textContent='Archive pas encore accessible. Nouvelle vérification automatique dans 30 s.';
   if(!liManifest){$('liJump').disabled=true;$('liStatus').textContent='Archive non publiée ou indisponible'}
  }}
 }
-$('liReload').onclick=()=>loadLiManifest(caseSeq);
+$('liReload').onclick=()=>refreshArchives();
 $('liJump').onclick=async()=>{
  pause();const r=firstFlashRow(liManifest);if(!r)return;
  $('liToggle').checked=true;
@@ -64,7 +79,23 @@ $('liJump').onclick=async()=>{
  if(Number.isFinite(t))move(Math.ceil((t-current.start)/60000));
  }catch{if(ticket===caseSeq)$('liArchiveStatus').textContent='Premier produit indisponible. Réessayez après actualisation.'}
 };
-setInterval(()=>{if(current.kind==='gii'&&!liManifest)loadLiManifest(caseSeq)},30000);
+async function refreshArchives(){
+ if(current.kind!=='gii'||archiveBusy)return;
+ archiveBusy=true;const ticket=caseSeq;
+ try{
+  const tasks=[loadLiManifest(ticket),(async()=>{
+   try{const m=await get(current.base+'manifest.json');if(ticket!==caseSeq)return;
+    if(m.schema!==1||m.mode!=='historical_observed'||m.case!=='laigle-20260814-15'||!Array.isArray(m.frames)||m.frames.length>85)throw Error('manifest');
+    if(manifest&&m.frames.length<=manifest.frames.length)return;
+    manifest=m;$('firstData').disabled=!m.frames.length;
+    $('coverage').textContent=m.frames.length+' acquisitions GII archivées · '+(m.frames.length?fmt(Date.parse(m.frames[0].observed_end_utc))+' → '+fmt(Date.parse(m.frames.at(-1).observed_end_utc)):'aucune acquisition')+' · livraison réelle inconnue';
+    if(!playActive)await renderPrimary(current.start+simulated*60000);
+   }catch{}
+  })()];
+  await Promise.allSettled(tasks);
+ }finally{archiveBusy=false}
+}
+setInterval(()=>{if(current.kind==='gii'&&(!liManifest||!manifest||manifest.frames.length<85))refreshArchives()},30000);
 async function renderLightning(at){
  const ticket=++liSeq,group=$('liPoints');
  if(current.kind!=='gii'||!$('liToggle').checked){group.replaceChildren();$('liStatus').textContent='Calque désactivé';return}
