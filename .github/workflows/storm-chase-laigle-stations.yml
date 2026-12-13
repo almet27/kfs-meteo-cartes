@@ -1,0 +1,26 @@
+name: Storm Chase - Laigle historical stations
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-laigle-stations.yml, experimental/storm-chase/probe_laigle_stations.py]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experimental/storm-chase/probe_laigle_stations.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests
+      - run: python experimental/storm-chase/probe_laigle_stations.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: laigle-station-qualification
+          path: laigle-stations-qualification.json
