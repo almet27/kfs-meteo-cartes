@@ -1,0 +1,24 @@
+name: Storm Chase - MTG GII source inspection
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths:
+      - experimental/storm-chase/probe_mtg_gii.py
+      - .github/workflows/storm-chase-mtg-gii-test.yml
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy netCDF4 eumdac
+      - name: Inspect a real MTG GII product
+        env:
+          EUMETSAT_CONSUMER_KEY: ${{ secrets.EUMETSAT_CONSUMER_KEY }}
+          EUMETSAT_CONSUMER_SECRET: ${{ secrets.EUMETSAT_CONSUMER_SECRET }}
+        run: python experimental/storm-chase/probe_mtg_gii.py
