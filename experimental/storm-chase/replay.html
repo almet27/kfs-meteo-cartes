@@ -193,7 +193,7 @@ async function renderLightning(at){
  const w=lightningReplayWindow(liManifest,at);
  if(!w){group.replaceChildren();liShownAt=null;continuity();$('liStatus').textContent='Archive non disponible';return}
  if(!w.rows.length){group.replaceChildren();liShownAt=null;continuity();$('liStatus').textContent='Aucun produit disponible à cette heure';return}
- if(liShownAt===null||at<liShownAt){group.replaceChildren();liShownAt=null}else for(const n of [...group.children]){const ts=Number(n.getAttribute('data-flash-ts'));if(!Number.isFinite(ts)||ts<at-1800000||ts>at)n.remove()}
+ if(liShownAt===null||at<liShownAt){group.replaceChildren();liShownAt=null}else for(const n of [...group.children]){const ts=Number(n.getAttribute('data-flash-ts'));if(!n.hasAttribute('data-flash-ts')||!Number.isFinite(ts)||ts<at-1800000||ts>at)n.remove()}
  continuity();$('liStatus').textContent='Lecture des produits…'+(liShownAt!==null?' · dernière actualisation '+fmt(liShownAt):'');
  const docs=await Promise.all(w.rows.map(async row=>{
   try{let promise=liCache.get(row.file);if(!promise){promise=get(liBase()+row.file);liCache.set(row.file,promise);while(liCache.size>12)liCache.delete(liCache.keys().next().value)}
@@ -206,7 +206,7 @@ async function renderLightning(at){
  const fragment=document.createDocumentFragment(),size=flashSize();
  for(const p of d.points){
   const level=opticalClass(p),factor=level===null?1:[.68,.84,1,1.22,1.48][level];
-  const n=svg('circle',{cx:(p.lon+5.8)*46,cy:(51.6-p.lat)*65,r:size.r*factor,fill:level===null?(at-p.ts*1000<=600000?'#fff477':'#ff9e38'):opticalColors[level],stroke:'#342719','stroke-width':size.stroke,'data-radius-factor':factor,'data-optical-class':level===null?'unknown':level});
+  const n=svg('circle',{cx:(p.lon+5.8)*46,cy:(51.6-p.lat)*65,r:size.r*factor,fill:level===null?(at-p.ts*1000<=600000?'#fff477':'#ff9e38'):opticalColors[level],stroke:'#342719','stroke-width':size.stroke,'data-flash-ts':p.ts*1000,'data-radius-factor':factor,'data-optical-class':level===null?'unknown':level});
   const t=svg('title',{});t.textContent='Flash optique · '+fmt(p.ts*1000)+(level===null?'':' · '+opticalLabels[level]+' · '+p.radiance+' mW/m²/sr');n.append(t);
   if(current.kind==='june'){n.style.pointerEvents='visiblePainted';n.style.cursor='pointer';n.setAttribute('role','button');n.setAttribute('tabindex','0');n.setAttribute('aria-label',t.textContent);n.addEventListener('click',ev=>{if(chasePicking)return;ev.stopPropagation();flashDetails(p,level)});n.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();flashDetails(p,level)}})}
   fragment.append(n);
@@ -545,7 +545,7 @@ async function renderChase(at){
  if(!f||f.coverage<.85){chaseObservedAt=null;chaseScene=[];$('chaseDetails').replaceChildren();refreshApproach();drawChase();continuity();$('chaseCells').textContent='Radar indisponible ou couverture insuffisante pour détecter les noyaux.';return}
  const t=Date.parse(f.at);
  if(chaseObservedAt!==null&&(t<chaseObservedAt||t-chaseObservedAt>300000)){chaseScene=[];chaseObservedAt=null;$('chaseDetails').replaceChildren();refreshApproach();drawChase()}
- if(chaseObservedAt===t){drawChase();refreshApproach();continuity();return}
+ if(chaseObservedAt===t){drawChase();refreshApproach();continuity();if(chaseScene.length&&!$('chaseDetails').childElementCount)await renderChaseDetails(at,ticket);return}
  chasePending=true;continuity();if(chaseObservedAt!==null)$('chaseCells').textContent='Mise à jour des noyaux · radar précédent '+fmt(chaseObservedAt);
  try{
  const rows=opera.frames.filter(r=>Date.parse(r.at)>=t-600000&&Date.parse(r.at)<=t&&Date.parse(r.availability_utc)<=at&&r.coverage>=.85);
