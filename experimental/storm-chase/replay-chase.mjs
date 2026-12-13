@@ -49,4 +49,18 @@ function cellEnvironment(e,d,at){
  const cape=best.p.fields.cape[i];if(!Number.isFinite(cape))return null;
  return {cape,km:best.km,valid:d.valid_utc[i],run:d.run_utc,step:d.sample_step_deg};
 }
-export {distanceKm,driveVirtual,radarEchoes,radarTracks,cellEnvironment};
+function closestVirtualApproach(cell,car,heading,speed,observedAt,at){
+ if(!cell?.motion||![observedAt,at,cell.motion.speed,cell.motion.heading,cell.lat,cell.lon,car.lat,car.lon,heading,speed].every(Number.isFinite)||at<observedAt||at-observedAt>600000||speed<0||speed>90||cell.motion.speed<8||cell.motion.speed>130)return null;
+ const age=(at-observedAt)/60000,horizon=Math.floor(30-age),a=cell.motion.heading*Math.PI/180,rows=[];
+ for(let minute=0;minute<=horizon;minute++){
+  const km=cell.motion.speed*(minute+age)/60;
+  const storm={lat:cell.lat+Math.cos(a)*km/111.195,lon:cell.lon+Math.sin(a)*km/(111.195*Math.cos(cell.lat*Math.PI/180))};
+  const vehicle=driveVirtual(car,heading,speed,minute);
+  if(!vehicle||storm.lat<47.5||storm.lat>50||storm.lon< -1||storm.lon>2.5)break;
+  rows.push({minute,distance:distanceKm(vehicle,storm),storm,vehicle});
+ }
+ if(rows.length<2)return null;
+ const best=rows.reduce((a,b)=>a.distance<=b.distance?a:b);
+ return {best,rows,horizon:rows.at(-1).minute,age,atLimit:best.minute===rows.at(-1).minute};
+}
+export {distanceKm,driveVirtual,radarEchoes,radarTracks,cellEnvironment,closestVirtualApproach};
