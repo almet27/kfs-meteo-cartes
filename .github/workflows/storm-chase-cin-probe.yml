@@ -1,0 +1,29 @@
+name: Storm Chase - qualify historical CIN
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-cin-probe.yml]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests
+      - run: |
+          python - <<'PY'
+          import requests,json
+          base="https://single-runs-api.open-meteo.com/v1/forecast"
+          for model in ["meteofrance_arome_france_hd","meteofrance_arome_france","icon_d2","ecmwf_ifs025","gfs_seamless"]:
+              try:
+                  r=requests.get(base,params={"latitude":48.764,"longitude":.628,"models":model,"run":"2026-08-14T12:00","hourly":"cape,convective_inhibition,lifted_index","timezone":"GMT","cell_selection":"nearest"},timeout=(10,35))
+                  print("CIN_PROBE",model,r.status_code,flush=True)
+                  d=r.json()
+                  if not r.ok: print(str(d)[:300],flush=True);continue
+                  print(json.dumps({"model":model,"units":d.get("hourly_units"),"counts":{k:sum(v is not None for v in x) for k,x in d.get("hourly",{}).items() if k!="time"},"sample":{k:x[:6] for k,x in d.get("hourly",{}).items() if k!="time"}},ensure_ascii=False),flush=True)
+              except Exception as e: print("CIN_PROBE_ERROR",model,str(e)[:200],flush=True)
+          PY
