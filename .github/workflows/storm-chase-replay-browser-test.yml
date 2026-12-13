@@ -1,0 +1,48 @@
+name: Storm Chase - replay browser validation
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-replay-browser-test.yml]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Validate actual replay on mobile viewport
+        run: |
+          cat > test.mjs <<'JS'
+          import {chromium,devices} from 'playwright';
+          const browser=await chromium.launch({headless:true});
+          const page=await browser.newPage({...devices['iPhone 13']});
+          const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+          const base='https://kfs-meteo.fr/storm-chase/';
+          const r=await page.goto(base+'replay.html',{waitUntil:'domcontentloaded'});
+          if(r.status()!==200)throw Error('Replay HTTP '+r.status());
+          await page.waitForFunction(()=>document.querySelector('#coverage').textContent.includes('85 acquisitions'),{},{timeout:20000});
+          const m=await (await page.request.get(base+'replay-data/opera/manifest.json')).json();
+          if(m.frames.length!==169)throw Error('Radar coverage');
+          await page.waitForFunction(()=>document.querySelector('#liArchiveStatus').textContent.includes('85 produits'),{},{timeout:20000});
+          await page.locator('#time').evaluate(el=>{el.value='360';el.dispatchEvent(new Event('input',{bubbles:true}))});
+          await page.waitForFunction(()=>document.querySelector('#operaRadar').getAttribute('visibility')==='visible',{},{timeout:20000});
+          const radar=await page.locator('#operaRadar').getAttribute('href');
+          if(!radar.endsWith('opera-202608142155.png'))throw Error('Unexpected radar '+radar);
+          await page.waitForFunction(()=>document.querySelector('#liStatus').textContent.includes('couverture 30 min'),{},{timeout:20000});
+          await page.locator('#giiToggle').check();
+          await page.waitForFunction(()=>document.querySelector('#points').children.length>0,{},{timeout:20000});
+          const result={radar,lightningPoints:await page.locator('#liPoints circle').count(),giiPoints:await page.locator('#points rect').count(),clock:await page.locator('#clock').innerText(),errors};
+          console.log(JSON.stringify(result));if(errors.length)throw Error('Browser errors');
+          await page.screenshot({path:'replay-mobile.png',fullPage:true});
+          await browser.close();
+          JS
+          node test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: replay-mobile-validation
+          path: replay-mobile.png
