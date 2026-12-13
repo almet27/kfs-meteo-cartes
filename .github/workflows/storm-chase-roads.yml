@@ -2,23 +2,23 @@ name: Storm Chase - historical roads qualification
 on:
   push:
     branches: [experimental/storm-chase]
-    paths: [.github/workflows/storm-chase-roads.yml, experimental/storm-chase/export_laigle_roads.py]
+    paths: [.github/workflows/storm-chase-roads.yml, experimental/storm-chase/export_laigle_geofabrik.py]
 permissions:
   contents: write
 jobs:
   extract:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: experimental/storm-chase/export_laigle_roads.py
+          sparse-checkout: experimental/storm-chase/export_laigle_geofabrik.py
           sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install requests
-      - run: python experimental/storm-chase/export_laigle_roads.py
+      - run: pip install requests osmium
+      - run: python experimental/storm-chase/export_laigle_geofabrik.py
       - name: Publish ODbL extract to isolated branch
         run: |
           set -euo pipefail
@@ -36,5 +36,5 @@ jobs:
           blob="$(git hash-object -w LICENSE.txt)"
           git update-index --add --cacheinfo "100644,$blob,LICENSE.txt"
           tree="$(git write-tree)"
-          commit="$(printf 'Historical OSM virtual road extract, ODbL\n' | git commit-tree "$tree")"
+          commit="$(printf 'Pre-event Geofabrik OSM virtual road extract, ODbL\n' | git commit-tree "$tree")"
           git push --force-with-lease="$ref:$prev" origin "$commit:$ref"
