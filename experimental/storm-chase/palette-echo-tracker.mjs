@@ -18,19 +18,26 @@ function trackPaletteEchoes(frames,now=Date.now()){
     const a=old[i].history.at(-1),b=fresh[j];
     if(distance(a,b)<=14.5){byOld[i].push(j);byNew[j].push(i)}
   }
-  tracks=fresh.map((e,j)=>{const p={...e,at:frames[k].at},m=byNew[j];return m.length===1&&byOld[m[0]].length===1?{history:[...old[m[0]].history,p],state:"matched"}:{history:[p],state:m.length?"ambiguous":"new_detection"}});
+  tracks=fresh.map((e,j)=>{
+   const p={...e,at:frames[k].at},m=byNew[j];
+   if(m.length===1&&byOld[m[0]].length===1)return {history:[...old[m[0]].history,p],state:"matched",association:{predecessors:1,successors:1}};
+   const split=m.some(i=>byOld[i].length>1);
+   const state=!m.length?"new_detection":m.length>1&&split?"ambiguous":m.length>1?"possible_merge":"possible_split";
+   return {history:[p],state,association:{predecessors:m.length,successors:m.length?Math.max(...m.map(i=>byOld[i].length)):0}};
+  });
  }
  return {status:"experimental",tracks:tracks.map(t=>{
-  const h=t.history,a=h[0],b=h.at(-1);let motion=null,areaTrend=null;
+  const h=t.history,a=h[0],b=h.at(-1);let motion=null,areaTrend=null,variability=null;
   if(h.length===3){
    const speeds=[distance(h[0],h[1])*12,distance(h[1],h[2])*12];
    const dirs=[bearing(h[0],h[1]),bearing(h[1],h[2])];
    const delta=Math.abs(((dirs[0]-dirs[1]+540)%360)-180);
    const ratio=b.areaKm2/a.areaKm2;
+   variability={minSpeedKmh:Math.round(Math.min(...speeds)),maxSpeedKmh:Math.round(Math.max(...speeds)),bearingChangeDeg:speeds.every(v=>v>=12)?Math.round(delta):null};
    areaTrend={percent:Math.round((ratio-1)*100),signal:ratio>=1.2?"expanding":ratio<=.8?"shrinking":"uncertain"};
    if(speeds.every(s=>s>=12)&&Math.abs(speeds[0]-speeds[1])<=20&&delta<=30&&distance(a,b)>=2)motion={speedKmh:Math.round(distance(a,b)*6),bearingDeg:Math.round(bearing(a,b))%360,confidence:"consistent_unvalidated",minutes:10};
   }
-  return {...t,latest:b,motion,areaTrend,classification:"precipitation_echo_unconfirmed"};
+  return {...t,latest:b,motion,areaTrend,variability,classification:"precipitation_echo_unconfirmed"};
  })};
 }
 export {trackPaletteEchoes};
