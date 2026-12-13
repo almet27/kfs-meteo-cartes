@@ -1,0 +1,22 @@
+name: Storm Chase - ARÔME indices test
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths:
+      - experimental/storm-chase/export_arome_indices.py
+      - .github/workflows/storm-chase-arome-indices-test.yml
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy scipy eccodes
+      - run: python experimental/storm-chase/export_arome_indices.py --self-test
+      - name: Validate a real public ARÔME SP2 package
+        run: python experimental/storm-chase/export_arome_indices.py --output /tmp/storm-chase-indices.json
