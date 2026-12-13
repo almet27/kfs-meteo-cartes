@@ -53,7 +53,7 @@ body.replay-full #replayDrive{display:none}
 <body><dialog id="cellDialog" aria-labelledby="cellDialogTitle"><div class="row" style="justify-content:space-between"><h2 id="cellDialogTitle">Statistiques de la cellule</h2><button id="cellClose" aria-label="Fermer">× Fermer</button></div><p id="cellDialogTime" class="muted"></p><div id="cellDialogBody"></div></dialog><main><header class="replay-header"><div><a href="/storm-chase/">‹ Storm Chase</a><h1>Rejeu historique</h1></div><span class="replay-badge">SIMULATION</span></header><p class="replay-notice">Archives météo · véhicule virtuel · aucune navigation réelle</p>
 <div id="replayWorkspace"><section id="replayMapPanel" class="panel replay-map-panel">
 <div class="replay-map-head"><div class="replay-map-title"><span class="live-dot"></span><strong>Carte historique</strong></div><div class="row replay-tools"><button type="button" id="replayLayers" aria-expanded="false" aria-controls="replayLayersPanel">Calques</button><button type="button" id="replayDrive" aria-expanded="false" aria-controls="chasePanel">Chasse</button><button type="button" id="replayFull" aria-pressed="false" aria-label="Carte plein écran">⛶</button></div></div>
-<div id="replayMapFrame"><svg id="map" viewBox="0 0 730 735" role="img" aria-label="Carte historique"><image href="/api/terrain-france-kfs-atlas-hd-v2.jpg" width="730" height="735" preserveAspectRatio="none"/><image id="radar" width="730" height="735" visibility="hidden"/><image id="operaRadar" x="220.8" y="104" width="161" height="162.5" preserveAspectRatio="none" visibility="hidden"/><g id="aromeRegionPoints" pointer-events="none"></g><g id="points"></g><g id="liPoints" pointer-events="none"></g><g id="rainPoints"></g><g id="chaseProjection" pointer-events="none"></g><g id="chaseZones" pointer-events="none"></g><g id="chaseEchoes" pointer-events="none"></g><g id="cityLabels" pointer-events="none"></g><g id="chaseVehicle" pointer-events="none"></g><g id="reference" pointer-events="none"><circle cx="295.7" cy="184.34" r="3" fill="none" stroke="#fff" stroke-width="1"/><text x="301" y="181" fill="white" font-size="5">L’Aigle</text></g></svg><div class="row" id="zoomTools"><button id="zoomOut" aria-label="Dézoomer">−</button><button id="zoomIn" aria-label="Zoomer">+</button><button id="zoomReset">Vue initiale</button><span id="zoomLevel" class="muted">×1</span><label id="cityToggleLabel"><input id="cityToggle" type="checkbox" checked> Villes</label></div></div><section class="panel replay-timeline" id="replayTimeline"><label>Épisode <select id="case"><option value="laigle">L'Aigle · 14–15 août 2026</option><option value="radar">Test radar · 12 décembre 2026 (UTC)</option></select></label><output id="clock"></output><input id="time" type="range" min="0" max="840" step="5" value="0" aria-label="Heure simulée"><div class="row"><button id="prev">−5 min</button><button id="play">Lecture</button><button id="next">+5 min</button><button id="restart">Début</button><button id="firstData" disabled>Première donnée</button><label>Vitesse <select id="speed"><option value="1">×1</option><option value="10">×10</option><option value="60" selected>×60</option><option value="300">×300</option></select></label></div><p id="coverage" class="muted" aria-live="polite"></p></section>
+<div id="replayMapFrame"><svg id="map" viewBox="0 0 730 735" role="img" aria-label="Carte historique"><image href="/api/terrain-france-kfs-atlas-hd-v2.jpg" width="730" height="735" preserveAspectRatio="none"/><image id="radar" width="730" height="735" visibility="hidden"/><image id="operaRadar" x="220.8" y="104" width="161" height="162.5" preserveAspectRatio="none" visibility="hidden"/><g id="aromeRegionPoints" pointer-events="none"></g><g id="points"></g><g id="liPoints" pointer-events="none"></g><g id="rainPoints"></g><g id="chaseProjection" pointer-events="none"></g><g id="chaseZones" pointer-events="none"></g><g id="chaseEchoes" pointer-events="none"></g><g id="cityLabels" pointer-events="none"></g><g id="chaseVehicle" pointer-events="none"></g><g id="reference" pointer-events="none"><circle cx="295.7" cy="184.34" r="3" fill="none" stroke="#fff" stroke-width="1"/><text x="301" y="181" fill="white" font-size="5">L’Aigle</text></g></svg><div class="row" id="zoomTools"><button id="zoomOut" aria-label="Dézoomer">−</button><button id="zoomIn" aria-label="Zoomer">+</button><button id="zoomReset">Vue initiale</button><span id="zoomLevel" class="muted">×1</span><label id="cityToggleLabel"><input id="cityToggle" type="checkbox" checked> Villes</label></div></div><section class="panel replay-timeline" id="replayTimeline"><label>Épisode <select id="case"><option value="laigle">L'Aigle · 14–15 août 2026</option><option value="june">Normandie–Perche · 26–27 juin 2026</option><option value="radar">Test radar · 12 décembre 2026 (UTC)</option></select></label><output id="clock"></output><input id="time" type="range" min="0" max="840" step="5" value="0" aria-label="Heure simulée"><div class="row"><button id="prev">−5 min</button><button id="play">Lecture</button><button id="next">+5 min</button><button id="restart">Début</button><button id="firstData" disabled>Première donnée</button><label>Vitesse <select id="speed"><option value="1">×1</option><option value="10">×10</option><option value="60" selected>×60</option><option value="300">×300</option></select></label></div><p id="coverage" class="muted" aria-live="polite"></p></section>
 
 <section id="replayLayersPanel" class="panel" hidden><div class="row"><strong>Calques météo</strong><label id="fieldLabel">Indice <select id="field"><option value="lifted_index">Lifted Index</option><option value="k_index">K-Index</option><option value="prec_water_total">Eau précipitable</option></select></label></div><p id="cityInfo" class="muted">Pincez à deux doigts ou déplacez la carte avec un doigt.</p><div class="row" id="operaTools"><label><input id="operaToggle" type="checkbox" checked> Radar historique</label><label><input id="giiToggle" type="checkbox"> Indices GII</label><label>Opacité radar <input id="operaOpacity" type="range" min="20" max="100" value="85" style="width:100px"></label></div><div id="regionTools" class="panel"><strong>Cartes prévisionnelles ARÔME HD / ICON-D2</strong><div class="row"><label>Paramètre <select id="regionField"><option value="off">Désactivée</option><option value="cape">CAPE ARÔME</option><option value="cin">CIN ICON-D2</option><option value="activation">Potentiel convectif ICON-D2</option><option value="precipitation">Pluie 1 h</option><option value="wind_gusts_10m">Rafales</option><option value="temperature_2m">Température</option></select></label><label>Échéance <select id="regionHour"></select></label></div><p id="regionStatus" class="muted" aria-live="polite"></p><div id="regionLegend" class="row"></div><p class="muted">Prévisions originales du run sélectionné ci-dessous. CIN et potentiel : ICON-D2, CAPE et CIN issus du même modèle ; diagnostic expérimental, pluie prévue ≠ déclenchement prouvé. Grille régionale 0,25° ; détail local 0,05° au zoom ×4 et plus, si le centre de la carte se trouve autour de L’Aigle. Points sans interpolation. Aucun mélange avec les observations.</p></div><p id="operaLegend" class="muted"></p><div id="rainTools" class="row"><label><input id="rainToggle" type="checkbox"> Pluviomètres (mm / 6 min)</label><label><input id="rainHour" type="checkbox"> Cumul 1 h</label></div><p id="rainDetail" class="muted" aria-live="polite"></p><p id="legend"></p><label id="liToggleLabel"><input id="liToggle" type="checkbox" checked> Foudre optique · 30 dernières minutes</label><div class="row" id="liTools"><button id="liReload">Actualiser les archives</button><button id="liJump" disabled>Premier éclair disponible</button></div><p id="liArchiveStatus" class="muted" aria-live="polite"></p><p id="mapStatus" aria-live="polite"></p></section>
 <p class="replay-map-help">Pincez pour zoomer · touchez une cellule pour ses statistiques</p></section>
@@ -70,7 +70,7 @@ import {regionCatalog,regionRun,regionData,regionHours,useLocalDetail} from './r
 import {convectiveClass,cinCatalog,cinData,contextAt} from './replay-convection.mjs';
 import {lightningReplayWindow,lightningReplayPoints,lightningHistory} from './replay-lightning.mjs';
 const $=id=>document.getElementById(id),ns='http://www.w3.org/2000/svg',fmt=t=>new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(t);
-const cases={laigle:{start:Date.parse('2026-08-14T16:00:00Z'),minutes:840,kind:'gii',base:'/storm-chase/replay-data/laigle/'},radar:{start:Date.parse('2026-12-12T00:00:00Z'),minutes:1435,kind:'radar',base:'/storm-chase/replay-data/radar/'}};
+const cases={laigle:{start:Date.parse('2026-08-14T16:00:00Z'),minutes:840,kind:'gii',base:'/storm-chase/replay-data/laigle/'},june:{start:Date.parse('2026-06-26T16:00:00Z'),minutes:840,kind:'june',base:'/storm-chase/replay-data/june26-opera/'},radar:{start:Date.parse('2026-12-12T00:00:00Z'),minutes:1435,kind:'radar',base:'/storm-chase/replay-data/radar/'}};
 let current=cases.laigle,manifest=null,seq=0,caseSeq=0,timer=null,simulated=0,loaded=null,cache=new Map();
 let regionalCatalog=null,regionSeq=0,regionReq=0,regionCache=new Map(),localCatalog=null,localCatalogPromise=null,localRetryAt=0,localCache=new Map(),localWanted=false,regionZoomTimer=null;
 let rainStations=null,rainReq=0,rainSelected=null;
@@ -80,11 +80,11 @@ const svg=(tag,a)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of 
 const get=async path=>{const r=await fetch(path,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('HTTP '+r.status);return r.json()};
 function pause(){clearTimeout(timer);timer=null;playActive=false;playSeq++;$('play').textContent='Lecture'}
 function clear(){ $('radar').setAttribute('visibility','hidden');$('points').replaceChildren();if(current.kind==='radar')$('rStatus').textContent='Non disponible';$('gStatus').textContent='Non disponible';$('legend').textContent='';}
-async function loadCase(){pause();resetChase(true);clearTimeout(regionZoomTimer);localWanted=false;regionSeq++;regionReq++;regionalCatalog=null;regionCache.clear();$('aromeRegionPoints').replaceChildren();rainReq++;rainStations=null;rainSelected=null;$('rainPoints').replaceChildren();$('rainDetail').textContent='';$('rainStatus').textContent='Non disponible';operaSeq++;operaReq++;opera=null;operaImageCache.clear();$('operaRadar').setAttribute('visibility','hidden');$('operaLegend').textContent='';seq++;liSeq++;liRequest++;liManifest=null;liCache.clear();$('liPoints').replaceChildren();$('liStatus').textContent='Non disponible';cache.clear();loaded=null;manifest=null;$('firstData').disabled=true;current=cases[$('case').value];simulated=0;$('time').max=current.minutes;$('time').value=0;$('fieldLabel').hidden=current.kind!=='gii';replayZoom.reset(current.kind==='gii'?localBounds:fullBounds);$('reference').style.display='none';$('cityToggleLabel').hidden=current.kind!=='gii';if(current.kind==='gii')loadCities();clear();const ticket=++caseSeq;showClock();$('activityPanel').hidden=current.kind!=='gii';$('chasePanel').hidden=current.kind!=='gii';$('aromePanel').hidden=current.kind!=='gii';$('regionTools').hidden=current.kind!=='gii';if(current.kind==='gii')loadRegion(ticket);$('aromeRun').value='auto';renderArome(current.start);$('rainTools').hidden=current.kind!=='gii';if(current.kind==='gii')loadRain(ticket);$('operaTools').hidden=current.kind!=='gii';$('fieldLabel').hidden=current.kind!=='gii'||!$('giiToggle').checked;if(current.kind==='gii')loadOpera(ticket);renderActivity(current.start);$('liToggleLabel').hidden=current.kind!=='gii';$('liTools').hidden=current.kind!=='gii';$('liJump').disabled=true;$('liArchiveStatus').textContent='';if(current.kind==='gii')loadLiManifest(ticket);$('coverage').textContent='Chargement du catalogue historique…';try{const m=await get(current.base+'manifest.json');if(ticket!==caseSeq)return;if(m.schema!==1||m.mode!=='historical_observed'||!Array.isArray(m.frames)||m.frames.length>288)throw Error('manifest');manifest=m;$('firstData').disabled=!m.frames.length;$('coverage').textContent=m.frames.length+' acquisitions archivées · '+(current.kind==='gii'?'GII : '+(m.frames.length?fmt(Date.parse(m.frames[0].observed_end_utc))+' → '+fmt(Date.parse(m.frames.at(-1).observed_end_utc)):'aucune acquisition')+' · livraison réelle inconnue':'test technique radar, pas le cas orageux de L’Aigle');render()}catch{if(ticket===caseSeq){$('coverage').textContent='Catalogue historique non disponible.';render()}}}
+async function loadCase(){pause();resetChase(true);clearTimeout(regionZoomTimer);localWanted=false;regionSeq++;regionReq++;regionalCatalog=null;regionCache.clear();$('aromeRegionPoints').replaceChildren();rainReq++;rainStations=null;rainSelected=null;$('rainPoints').replaceChildren();$('rainDetail').textContent='';$('rainStatus').textContent='Non disponible';operaSeq++;operaReq++;opera=null;operaImageCache.clear();$('operaRadar').setAttribute('visibility','hidden');$('operaLegend').textContent='';seq++;liSeq++;liRequest++;liManifest=null;liCache.clear();$('liPoints').replaceChildren();$('liStatus').textContent='Non disponible';cache.clear();loaded=null;manifest=null;$('firstData').disabled=true;current=cases[$('case').value];$('regionField').value='off';simulated=0;$('time').max=current.minutes;$('time').value=0;$('fieldLabel').hidden=current.kind!=='gii';replayZoom.reset(current.kind!=='radar'?localBounds:fullBounds);$('reference').style.display='none';$('cityToggleLabel').hidden=current.kind==='radar';if(current.kind!=='radar')loadCities();clear();const ticket=++caseSeq;showClock();$('activityPanel').hidden=current.kind==='radar';$('chasePanel').hidden=true;$('replayDrive').hidden=current.kind==='radar';$('replayDrive').setAttribute('aria-expanded','false');$('aromePanel').hidden=current.kind!=='gii';$('regionTools').hidden=current.kind!=='gii';if(current.kind==='gii')loadRegion(ticket);$('aromeRun').value='auto';renderArome(current.start);$('rainTools').hidden=current.kind!=='gii';if(current.kind==='gii')loadRain(ticket);$('operaTools').hidden=current.kind==='radar';$('giiToggle').parentElement.hidden=current.kind!=='gii';$('fieldLabel').hidden=current.kind!=='gii'||!$('giiToggle').checked;if(current.kind!=='radar')loadOpera(ticket);renderActivity(current.start);$('liToggleLabel').hidden=current.kind==='radar';$('liTools').hidden=current.kind==='radar';$('liJump').disabled=true;$('liArchiveStatus').textContent='';if(current.kind!=='radar')loadLiManifest(ticket);$('coverage').textContent='Chargement du catalogue historique…';if(current.kind==='june'){$('coverage').textContent='Archives juin : radar et foudre en vérification ; autres données non archivées.';render();return}try{const m=await get(current.base+'manifest.json');if(ticket!==caseSeq)return;if(m.schema!==1||m.mode!=='historical_observed'||!Array.isArray(m.frames)||m.frames.length>288)throw Error('manifest');manifest=m;$('firstData').disabled=!m.frames.length;$('coverage').textContent=m.frames.length+' acquisitions archivées · '+(current.kind==='gii'?'GII : '+(m.frames.length?fmt(Date.parse(m.frames[0].observed_end_utc))+' → '+fmt(Date.parse(m.frames.at(-1).observed_end_utc)):'aucune acquisition')+' · livraison réelle inconnue':'test technique radar, pas le cas orageux de L’Aigle');render()}catch{if(ticket===caseSeq){$('coverage').textContent='Catalogue historique non disponible.';render()}}}
 function showClock(){const at=current.start+simulated*60000;$('clock').textContent=fmt(at)+' · heure simulée';$('time').value=Math.floor(simulated/5)*5;return at}
 function color(k,v){const t=k==='lifted_index'?(v<=-5?0:v<0?1:v<5?2:3):k==='k_index'?(v>=35?0:v>=25?1:v>=15?2:3):(v>=40?0:v>=30?1:v>=20?2:3);return ['#df5f9a','#f7a94b','#e8d56b','#65a7c7'][t]}
 async function render(){const at=showClock();renderActivity(at);renderRain(at);renderArome(at);await Promise.allSettled([renderPrimary(at),renderLightning(at),renderOpera(at),renderRegion(at),renderChase(at)])}
-async function renderPrimary(at){const ticket=++seq,c=current;clear();if(c.kind==='gii'&&(!$('giiToggle').checked||$('regionField').value!=='off')){$('mapStatus').textContent='Calque GII masqué ; activez Indices GII pour le visualiser.';$('gStatus').textContent='Calque masqué';return}const f=selectReplayFrame(manifest?.frames,at,c.kind);if(!f){$('mapStatus').textContent='Aucune acquisition disponible pour cet instant. Lacune conservée.';return}const file=f.file;
+async function renderPrimary(at){const ticket=++seq,c=current;clear();if(c.kind==='june'){$('mapStatus').textContent='Épisode juin : radar et foudre, sans GII ni modèle archivé.';return}if(c.kind==='gii'&&(!$('giiToggle').checked||$('regionField').value!=='off')){$('mapStatus').textContent='Calque GII masqué ; activez Indices GII pour le visualiser.';$('gStatus').textContent='Calque masqué';return}const f=selectReplayFrame(manifest?.frames,at,c.kind);if(!f){$('mapStatus').textContent='Aucune acquisition disponible pour cet instant. Lacune conservée.';return}const file=f.file;
 if(c.kind==='radar'){
  if(!/^replay-20261212\d{4}\.png$/.test(file))return;
  try{const im=new Image();im.src=c.base+file;await im.decode();if(ticket!==seq)return;if(im.naturalWidth!==730||im.naturalHeight!==735){$('mapStatus').textContent='Dimensions incorrectes';return}$('radar').setAttribute('href',c.base+file);$('radar').setAttribute('visibility','visible');$('rStatus').textContent='Observation archivée';$('mapStatus').textContent='Radar observé '+fmt(Date.parse(f.at))+' · couverture '+Math.round(f.coverage*100)+' % · disponibilité opérationnelle originale inconnue.';$('legend').textContent='Classes pluie (mm/h équiv.) : 0,1 · 0,3 · 1 · 3 · 8 · 15 · 30 ; gris = manquant.'}catch{if(ticket===seq)$('mapStatus').textContent='Image historique indisponible'}return;
@@ -98,7 +98,7 @@ $('gStatus').textContent=count+' points restitués';$('mapStatus').textContent='
 }
 function move(v){simulated=Math.max(0,Math.min(current.minutes,v));render();if(simulated>=current.minutes)pause()}
 $('case').onchange=loadCase;$('field').onchange=render;$('time').oninput=()=>{pause();move(Number($('time').value))};$('prev').onclick=()=>{pause();move(simulated-5)};$('next').onclick=()=>{pause();move(simulated+5)};$('restart').onclick=()=>{pause();move(0)};
-$('firstData').onclick=()=>{pause();const f=manifest?.frames?.[0];if(f){const t=Date.parse(current.kind==='gii'?f.availability_utc:f.at);if(Number.isFinite(t))move(Math.ceil((t-current.start)/60000));}};
+$('firstData').onclick=()=>{pause();const f=(current.kind==='june'?opera:manifest)?.frames?.[0];if(f){const t=Date.parse(current.kind!=='radar'?f.availability_utc:f.at);if(Number.isFinite(t))move(Math.ceil((t-current.start)/60000));}};
 $('play').onclick=async()=>{
  if(playActive){pause();return}
  if(simulated>=current.minutes)simulated=0;
@@ -115,7 +115,7 @@ $('play').onclick=async()=>{
  await step();
 };
 
-const liBase='/storm-chase/replay-data/lightning/';
+const liBase=()=>current.kind==='june'?'/storm-chase/replay-data/june26-li/':'/storm-chase/replay-data/lightning/';
 function firstFlashRow(m){
  return m?.frames?.filter(r=>r.count>0&&Date.parse(r.availability_utc)<=current.start+current.minutes*60000&&Date.parse(r.availability_utc)-Date.parse(r.start_utc)<1800000).sort((a,b)=>Date.parse(a.availability_utc)-Date.parse(b.availability_utc))[0]??null;
 }
@@ -123,8 +123,8 @@ async function loadLiManifest(ticket){
  const request=++liRequest;
  $('liArchiveStatus').textContent='Vérification des archives de foudre…';
  try{
-  const m=await get(liBase+'manifest.json');if(ticket!==caseSeq||request!==liRequest)return;
-  if(!lightningReplayWindow(m,current.start))throw Error('manifest');
+  const m=await get(liBase()+'manifest.json');if(ticket!==caseSeq||request!==liRequest)return;
+  if(m.case!==(current.kind==='june'?'normandie-20260626-27':'laigle-20260814-15')||!lightningReplayWindow(m,current.start))throw Error('manifest');
   liManifest=m;$('liJump').disabled=!firstFlashRow(m);
   $('liArchiveStatus').textContent=m.frames.length+' produits archivés. Les nombres de flashes sont révélés à l’heure simulée.';
   renderActivity(current.start+simulated*60000);
@@ -139,13 +139,14 @@ $('liJump').onclick=async()=>{
  pause();const r=firstFlashRow(liManifest);if(!r)return;
  $('liToggle').checked=true;
  const ticket=caseSeq;try{
- const d=await get(liBase+r.file);if(ticket!==caseSeq)return;
+ const d=await get(liBase()+r.file);if(ticket!==caseSeq)return;
  const t=Math.max(Date.parse(r.availability_utc),...d.points.slice(0,1).map(p=>p.ts*1000));
  if(Number.isFinite(t))move(Math.ceil((t-current.start)/60000));
  }catch{if(ticket===caseSeq)$('liArchiveStatus').textContent='Premier produit indisponible. Réessayez après actualisation.'}
 };
 async function refreshArchives(){
- if(current.kind!=='gii'||archiveBusy)return;
+ if(current.kind==='radar'||archiveBusy)return;
+ if(current.kind==='june'){archiveBusy=true;try{await Promise.allSettled([loadLiManifest(caseSeq),loadOpera(caseSeq)])}finally{archiveBusy=false}return}
  archiveBusy=true;const ticket=caseSeq;
  try{
   const tasks=[loadLiManifest(ticket),loadOpera(ticket),loadRain(ticket),loadRegion(ticket),(async()=>{
@@ -160,17 +161,17 @@ async function refreshArchives(){
   await Promise.allSettled(tasks);
  }finally{archiveBusy=false}
 }
-setInterval(()=>{if(current.kind==='gii'&&(!liManifest||!opera||!rainStations||!regionalCatalog||!manifest||manifest.frames.length<85))refreshArchives()},30000);
+setInterval(()=>{if(current.kind==='june'&&(!opera||!liManifest))refreshArchives();else if(current.kind==='gii'&&(!liManifest||!opera||!rainStations||!regionalCatalog||!manifest||manifest.frames.length<85))refreshArchives()},30000);
 async function renderLightning(at){
  const ticket=++liSeq,group=$('liPoints');
- if(current.kind!=='gii'||!$('liToggle').checked||$('regionField').value!=='off'){group.replaceChildren();$('liStatus').textContent='Calque désactivé';return}
+ if(current.kind==='radar'||!$('liToggle').checked||$('regionField').value!=='off'){group.replaceChildren();$('liStatus').textContent='Calque désactivé';return}
  const w=lightningReplayWindow(liManifest,at);
  if(!w){group.replaceChildren();$('liStatus').textContent='Archive non disponible';return}
  if(!w.rows.length){group.replaceChildren();$('liStatus').textContent='Aucun produit disponible à cette heure';return}
  group.replaceChildren();
  $('liStatus').textContent='Lecture des produits…';
  const docs=await Promise.all(w.rows.map(async row=>{
-  try{let promise=liCache.get(row.file);if(!promise){promise=get(liBase+row.file);liCache.set(row.file,promise);while(liCache.size>12)liCache.delete(liCache.keys().next().value)}
+  try{let promise=liCache.get(row.file);if(!promise){promise=get(liBase()+row.file);liCache.set(row.file,promise);while(liCache.size>12)liCache.delete(liCache.keys().next().value)}
    return {row,doc:await promise};
   }catch{liCache.delete(row.file);return {row,doc:null}}
  }));
@@ -189,7 +190,7 @@ $('liToggle').onchange=()=>renderLightning(current.start+simulated*60000);
 
 function renderActivity(at){
  const g=$('activityChart');g.replaceChildren();
- if(current.kind!=='gii')return;
+ if(current.kind==='radar')return;
  const rows=lightningHistory(liManifest,at,current.start),start=current.start,end=start+current.minutes*60000;
  const x=t=>42+Math.max(0,Math.min(1,(t-start)/(end-start)))*582;
  const top=14,bottom=119,peak=Math.max(1,...rows.map(r=>r.count));
@@ -206,20 +207,20 @@ function renderActivity(at){
 }
 
 
-const operaBase='/storm-chase/replay-data/opera/';
+const operaBase=()=>current.kind==='june'?'/storm-chase/replay-data/june26-opera/':'/storm-chase/replay-data/opera/';
 async function loadOpera(ticket){
  const req=++operaReq;
- try{const m=operaManifest(await get(operaBase+'manifest.json'));if(ticket!==caseSeq||req!==operaReq)return;if(!m)throw Error('manifest');
- opera=m;if(!playActive)renderOpera(current.start+simulated*60000);
+ try{const m=operaManifest(await get(operaBase()+'manifest.json'),current.kind==='june'?'normandie-20260626-27':'laigle-20260814-15');if(ticket!==caseSeq||req!==operaReq)return;if(!m)throw Error('manifest');
+ opera=m;if(current.kind==='june'){$('coverage').textContent=m.frames.length+'/169 acquisitions radar archivées · nuit du 26 au 27 juin';$('firstData').disabled=!m.frames.length}if(!playActive){renderOpera(current.start+simulated*60000);if(chaseOn())renderChase(current.start+simulated*60000)}
  }catch{if(ticket===caseSeq&&req===operaReq&&!opera)$('rStatus').textContent='Archive OPERA non disponible'}
 }
 async function renderOpera(at){
  const ticket=++operaSeq,im=$('operaRadar');
- if(current.kind!=='gii'){im.setAttribute('visibility','hidden');$('operaLegend').textContent='';return}
+ if(current.kind==='radar'){im.setAttribute('visibility','hidden');$('operaLegend').textContent='';return}
  if(!$('operaToggle').checked||$('regionField').value!=='off'){im.setAttribute('visibility','hidden');$('rStatus').textContent='Calque masqué';$('operaLegend').textContent='';return}
  const f=operaFrame(opera,at);
  if(!f){im.setAttribute('visibility','hidden');$('rStatus').textContent=opera?'Aucune image disponible à cette heure':'Archive OPERA indisponible';$('operaLegend').textContent='';return}
- const url=operaBase+f.file;
+ const url=operaBase()+f.file;
  if(im.getAttribute('href')!==url||im.getAttribute('visibility')!=='visible'){
   im.setAttribute('visibility','hidden');
   try{let p=operaImageCache.get(url);if(!p){p=(async()=>{const picture=new Image();picture.src=url;await picture.decode();if(picture.naturalWidth!==644||picture.naturalHeight!==650)throw Error('dimensions');return picture})();operaImageCache.set(url,p);while(operaImageCache.size>8)operaImageCache.delete(operaImageCache.keys().next().value)}
@@ -296,7 +297,7 @@ function renderCities(box,z){
  cityZoom=z;$('zoomLevel').textContent='×'+z.toFixed(z===1?0:1);
  $('zoomOut').disabled=z<=1.001;$('zoomIn').disabled=z>=31.999;
  const g=$('cityLabels');g.replaceChildren();
- if(current.kind!=='gii')return;
+ if(current.kind==='radar')return;
  const scale=Math.min($('map').clientWidth/box.w,$('map').clientHeight/box.h);
  if(!Number.isFinite(scale)||scale<=0)return;
  resizeFlashes();drawChase();
@@ -335,7 +336,7 @@ async function loadCities(){
 }
 $('zoomIn').onclick=()=>replayZoom.zoom(1.5);
 $('zoomOut').onclick=()=>replayZoom.zoom(1/1.5);
-$('zoomReset').onclick=()=>replayZoom.reset(current.kind==='gii'?localBounds:fullBounds);
+$('zoomReset').onclick=()=>replayZoom.reset(current.kind!=='radar'?localBounds:fullBounds);
 $('cityToggle').onchange=()=>renderCities(replayZoom.view(),cityZoom);
 window.addEventListener('resize',()=>renderCities(replayZoom.view(),cityZoom));
 
@@ -403,6 +404,7 @@ async function renderRegion(at){
 }
 
 async function loadCin(){
+ if(current.kind!=='gii')return null;
  if(cinManifest)return cinManifest;
  if(cinLoading)return cinLoading;
  if(Date.now()<cinRetry)return null;
@@ -442,7 +444,7 @@ $('regionHour').onchange=()=>renderRegion(current.start+simulated*60000);
 
 const chaseStart={lat:48.764,lon:.628};
 let car={...chaseStart},carOrigin={...chaseStart},carClock=0,carKm=0,chasePicking=false,chaseSeq=0,chaseScene=[],chaseCache=new Map(),chaseObservedAt=null,drawnZones=null;
-const chaseOn=()=>current.kind==='gii'&&$('chaseEnabled').checked;
+const chaseOn=()=>current.kind!=='radar'&&$('chaseEnabled').checked;
 const chaseXY=p=>({x:(p.lon+5.8)*46,y:(51.6-p.lat)*65});
 function chaseControls(){
  const on=chaseOn();
@@ -491,7 +493,7 @@ function drawChase(){
 }
 async function decodeChaseFrame(f){
  if(chaseCache.has(f.file))return chaseCache.get(f.file);
- const task=(async()=>{const im=new Image();im.src=operaBase+f.file;await im.decode();if(im.naturalWidth!==644||im.naturalHeight!==650)throw Error('dimensions');const c=document.createElement('canvas');c.width=644;c.height=650;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0);return {t:Date.parse(f.at),echoes:radarEchoes(ctx.getImageData(0,0,644,650).data,644,650)}})();
+ const task=(async()=>{const im=new Image();im.src=operaBase()+f.file;await im.decode();if(im.naturalWidth!==644||im.naturalHeight!==650)throw Error('dimensions');const c=document.createElement('canvas');c.width=644;c.height=650;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0);return {t:Date.parse(f.at),echoes:radarEchoes(ctx.getImageData(0,0,644,650).data,644,650)}})();
  chaseCache.set(f.file,task);while(chaseCache.size>12)chaseCache.delete(chaseCache.keys().next().value);
  try{return await task}catch(e){chaseCache.delete(f.file);throw e}
 }
@@ -531,7 +533,7 @@ async function renderChaseDetails(at,ticket){
  let regional=null,local=null,icon=null;
  const iconTask=(async()=>{try{const catalog=await loadCin(),run=regionRun(catalog,at,'auto');if(!run)return null;let d=cinCache.get(run.file);if(!d){d=cinData(await get(cinBase+run.file),run);if(d)cinCache.set(run.file,d)}return d}catch{return null}})();
  try{
-  const catalog=regionalCatalog,run=regionRun(catalog,at,'auto');
+  const catalog=current.kind==='gii'?regionalCatalog:null,run=regionRun(catalog,at,'auto');
   if(run){regional=regionCache.get(run.file)||regionData(await get(regionBase+run.file),run);if(regional)regionCache.set(run.file,regional);
    const lc=await getLocalCatalog(),lr=lc?.runs.find(r=>Date.parse(r.run_utc)===Date.parse(run.run_utc)&&Date.parse(r.available_utc)<=at);
    if(lr){local=localCache.get(lr.file)||regionData(await get(localBase+lr.file),lr,true);if(local)localCache.set(lr.file,local)}
@@ -587,7 +589,7 @@ function cellChart(parent,title,rows,key,unit,color){
 }
 async function cellArchiveLightning(at){
  const w=lightningReplayWindow(liManifest,at);if(!w)return {points:[],intervals:[]};
- const docs=await Promise.all(w.rows.map(async row=>{try{let p=liCache.get(row.file);if(!p){p=get(liBase+row.file);liCache.set(row.file,p);while(liCache.size>12)liCache.delete(liCache.keys().next().value)}return {row,doc:await p}}catch{liCache.delete(row.file);return {row,doc:null}}}));
+ const docs=await Promise.all(w.rows.map(async row=>{try{let p=liCache.get(row.file);if(!p){p=get(liBase()+row.file);liCache.set(row.file,p);while(liCache.size>12)liCache.delete(liCache.keys().next().value)}return {row,doc:await p}}catch{liCache.delete(row.file);return {row,doc:null}}}));
  const all=lightningReplayPoints(w,docs),intervals=[];
  for(const d of docs){const single=lightningReplayPoints(w,[d]);if(single?.decoded)intervals.push([Math.max(w.from,Date.parse(d.row.start_utc)),Math.min(w.at,Date.parse(d.row.end_utc))])}
  return {points:all?.points||[],intervals};
