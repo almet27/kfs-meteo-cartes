@@ -5,36 +5,25 @@ function driveVirtual(p,heading,speed,minutes){
  if(lat<47.5||lat>50||lon< -1||lon>2.5)return null;
  return {lat,lon};
 }
-function echoOutline(queue,w,width,height,step){
- const cells=new Set(queue),edges=[],starts=new Map(),stride=w+1;
- function add(x,y,d){
-  const u=y*stride+x,v=u+[1,stride,-1,-stride][d],e={u,v,d,used:false};
-  edges.push(e);if(!starts.has(u))starts.set(u,[]);starts.get(u).push(e);
+function echoZone(queue,w,width,height,step){
+ if(!queue.length)return "";
+ const dx=step/width*161,dy=step/height*162.5;
+ const points=queue.map(k=>[220.8+(k%w*step+2.5)/width*161,104+(Math.floor(k/w)*step+2.5)/height*162.5]);
+ const cx=points.reduce((s,p)=>s+p[0],0)/points.length,cy=points.reduce((s,p)=>s+p[1],0)/points.length;
+ let xx=0,yy=0,xy=0;
+ for(const [x,y] of points){xx+=(x-cx)**2;yy+=(y-cy)**2;xy+=(x-cx)*(y-cy)}
+ const angle=.5*Math.atan2(2*xy,xx-yy),c=Math.cos(angle),s=Math.sin(angle);
+ let u0=Infinity,u1=-Infinity,v0=Infinity,v1=-Infinity;
+ const corners=[];
+ for(const [x,y] of points)for(const ox of [-dx/2,dx/2])for(const oy of [-dy/2,dy/2]){
+  const a=x-cx+ox,b=y-cy+oy,u=a*c+b*s,v=-a*s+b*c;
+  corners.push([u,v]);u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);
  }
- for(const k of cells){
-  const x=k%w,y=Math.floor(k/w);
-  if(!cells.has(k-w))add(x,y,0);
-  if(x===w-1||!cells.has(k+1))add(x+1,y,1);
-  if(!cells.has(k+w))add(x+1,y+1,2);
-  if(x===0||!cells.has(k-1))add(x,y+1,3);
- }
- const coord=v=>[(220.8+(v%stride*step+.5)/width*161).toFixed(3),(104+(Math.floor(v/stride)*step+.5)/height*162.5).toFixed(3)].join(" ");
- const parts=[];
- for(const start of edges){
-  if(start.used)continue;
-  const ring=[start.u];let e=start,closed=false;
-  for(let n=0;n<=edges.length;n++){
-   e.used=true;
-   if(e.v===start.u){closed=true;break}
-   const choices=(starts.get(e.v)||[]).filter(q=>!q.used);
-   const next=[1,0,3,2].map(turn=>choices.find(q=>q.d===(e.d+turn)%4)).find(Boolean);
-   if(!next)break;
-   if(next.d!==e.d)ring.push(e.v);
-   e=next;
-  }
-  if(closed&&ring.length>=3)parts.push("M"+ring.map(coord).join("L")+"Z");
- }
- return parts.join("");
+ const um=(u0+u1)/2,vm=(v0+v1)/2,rx0=Math.max(dx,(u1-u0)/2),ry0=Math.max(dy,(v1-v0)/2);
+ let factor=1;for(const [u,v] of corners)factor=Math.max(factor,Math.hypot((u-um)/rx0,(v-vm)/ry0));
+ const rx=rx0*factor+dx*.6,ry=ry0*factor+dy*.6,x=cx+um*c-vm*s,y=cy+um*s+vm*c;
+ const f=v=>v.toFixed(3),a=f(angle*180/Math.PI),start=f(x+rx*c)+" "+f(y+rx*s),end=f(x-rx*c)+" "+f(y-rx*s);
+ return "M"+start+"A"+f(rx)+" "+f(ry)+" "+a+" 0 1 "+end+"A"+f(rx)+" "+f(ry)+" "+a+" 0 1 "+start+"Z";
 }
 function radarEchoes(rgba,width,height){
  if(width!==644||height!==650||rgba.length!==width*height*4)return [];
@@ -53,7 +42,7 @@ function radarEchoes(rgba,width,height){
   }
   if(queue.length<4)continue;
   const lon=-1+(sx/queue.length*step+2.5)/width*3.5,lat=50-(sy/queue.length*step+2.5)/height*2.5;
-  out.push({lat,lon,peak,outline:echoOutline(queue,w,width,height,step),area:queue.length*3.5/width*step*111.195*Math.cos(lat*Math.PI/180)*2.5/height*step*111.195});
+  out.push({lat,lon,peak,zone:echoZone(queue,w,width,height,step),area:queue.length*3.5/width*step*111.195*Math.cos(lat*Math.PI/180)*2.5/height*step*111.195});
  }
  return out.sort((a,b)=>b.area-a.area).slice(0,40);
 }
@@ -94,4 +83,4 @@ function closestVirtualApproach(cell,car,heading,speed,observedAt,at){
  const best=rows.reduce((a,b)=>a.distance<=b.distance?a:b);
  return {best,rows,horizon:rows.at(-1).minute,age,atLimit:best.minute===rows.at(-1).minute};
 }
-export {echoOutline,distanceKm,driveVirtual,radarEchoes,radarTracks,cellEnvironment,closestVirtualApproach};
+export {echoZone,distanceKm,driveVirtual,radarEchoes,radarTracks,cellEnvironment,closestVirtualApproach};
