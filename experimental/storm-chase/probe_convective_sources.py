@@ -17,7 +17,7 @@ AROME_PI = ("https://public-api.meteofrance.fr/public/aromepi/1.0/wcs/"
             "?service=WCS&version=2.0.1&language=fre")
 FIELDS = re.compile(r"CAPE|CONVECTIVE_AVAILABLE|CONVECTIVE_INHIBITION|LIFTED|K_INDEX|"
                     r"VERTICAL_VELOCITY|UPWARD|HAIL|REFLECTIVITY|TEMPERATURE|HUMIDITY|"
-                    r"DEW_POINT|WIND|GEOPOTENTIAL", re.I)
+                    r"DEW_POINT|WIND|GEOPOTENTIAL|MOCON|CONVERGENCE|DIAG_ICA|CONVECTION|HELICITY|TORNADO|SUPERCELL|REFLECTIV|GRELE|DIAG_EHI|DIAG_STP|DIAG_SCP", re.I)
 
 def parse_capabilities(payload):
     root = ET.fromstring(payload)
@@ -28,14 +28,14 @@ def parse_capabilities(payload):
     if not ids:
         raise ValueError("no coverage identifiers")
     names = sorted({x.split("___", 1)[0] for x in ids if FIELDS.search(x.split("___", 1)[0])})
-    return {"coverage_count": len(ids), "candidate_fields": names,
+    return {"coverage_count": len(ids), "candidate_fields": names, "sample_ids": [max(x for x in ids if x.split("___",1)[0]==n) for n in names][:80],
             "note": "Candidates only: DescribeCoverage and GRIB metadata required before use."}
 
 def probe_arome():
-    token = os.environ.get("MF_AROME_PI_TOKEN")
+    token = os.environ.get("MF_AROME_PI_TOKEN") or os.environ.get("MF_API_KEY")
     if not token:
         return {"status": "credentials_not_configured"}
-    req = urllib.request.Request(AROME_PI, headers={"Authorization": "Bearer " + token,
+    req = urllib.request.Request(AROME_PI, headers={"apikey": token,
                                                     "Accept": "application/xml"})
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
@@ -82,5 +82,10 @@ def self_test():
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--probe", action="store_true", help="explicit read-only network access")
+    p.add_argument("--arome-only", action="store_true")
     a = p.parse_args()
+    if a.arome_only:
+        result=probe_arome()
+        print(json.dumps({"self_test":self_test(),"arome_pi":result},indent=2))
+        raise SystemExit(0 if result["status"]=="catalogue_read" else 1)
     print(json.dumps({"self_test": self_test(), **({"arome_pi": probe_arome(), "mtg_gii": probe_gii()} if a.probe else {})}, indent=2))
