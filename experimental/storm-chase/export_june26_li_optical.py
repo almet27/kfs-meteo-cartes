@@ -42,6 +42,11 @@ def optical_metrics(blob,name):
             body_index+=1
     return out
 
+def display_percentiles(usable):
+    """Fixed episode-wide nearest ranks. Ties stay in the lower class."""
+    values = np.quantile(usable, [.40, .75, .95, .99], method="inverted_cdf")
+    return dict(zip(("p40", "p75", "p95", "p99"), values.tolist()))
+
 def main():
     table=Parallax(LUT)
     store=eumdac.DataStore(eumdac.AccessToken((os.environ["EUMETSAT_CONSUMER_KEY"],os.environ["EUMETSAT_CONSUMER_SECRET"])))
@@ -88,7 +93,7 @@ def main():
     assert len(usable)>0 and len(usable)>=.95*len(all_points)
     q=np.quantile(usable,[.2,.4,.6,.8]).tolist()
     print("OPTICAL_SUMMARY",json.dumps({"points":len(all_points),"radiance_valid":len(usable),"duration_valid":sum(p.get("duration_ms") is not None for p in all_points),"quintiles":q,"min":min(usable),"max":max(usable)}),flush=True)
-    d["optical_metrics"]={"radiance_unit":"mW.m-2.sr-1","duration_unit":"ms","classification":"regional_event_quintiles","thresholds":q,"valid_count":len(usable)}
+    d["optical_metrics"]={"radiance_unit":"mW.m-2.sr-1","duration_unit":"ms","classification":"regional_event_quintiles","thresholds":q,"valid_count":len(usable),"display_percentiles":display_percentiles(usable)}
     (out/"manifest.json").write_text(json.dumps(d,indent=2))
     print("Validated products",len(rows),"regional optical flashes",sum(r["count"] for r in rows),"coverage",d["coverage_fraction"],"max gap",gap,flush=True)
 if __name__=="__main__":main()

@@ -133,12 +133,31 @@ $('play').onclick=async()=>{
 let juneOptical=false;
 const liBase=()=>current.kind==='june'?(juneOptical?'/storm-chase/replay-data/june26-optical/':'/storm-chase/replay-data/june26-li/'):'/storm-chase/replay-data/lightning/';
 const opticalColors=['#fff3a0','#f9d43d','#f69b35','#ef5545','#c66ce3'],opticalLabels=['Faible','Modérée','Forte','Très forte','Exceptionnelle'];
-function validOptical(m){const q=m?.optical_metrics;return q?.radiance_unit==='mW.m-2.sr-1'&&q.duration_unit==='ms'&&q.classification==='regional_event_quintiles'&&Array.isArray(q.thresholds)&&q.thresholds.length===4&&q.thresholds.every((v,i)=>Number.isFinite(v)&&v>=0&&(!i||v>=q.thresholds[i-1]))&&Number.isInteger(q.valid_count)&&q.valid_count>0}
-function opticalClass(p){if(current.kind!=='june'||!juneOptical||!validOptical(liManifest)||!Number.isFinite(p.radiance)||p.radiance<0)return null;return liManifest.optical_metrics.thresholds.filter(t=>p.radiance>t).length}
+// Seuils fixes sur tout l'épisode. Une égalité reste dans la classe inférieure.
+function opticalThresholds(m){
+ const q=m?.optical_metrics;
+ if(q?.radiance_unit!=='mW.m-2.sr-1'||q.duration_unit!=='ms'||!Number.isInteger(q.valid_count)||q.valid_count<1)return null;
+ const p=q.display_percentiles;
+ if(p){
+  const cuts=[p.p40,p.p75,p.p95,p.p99];
+  return cuts.every((v,i)=>Number.isFinite(v)&&v>=0&&(!i||v>=cuts[i-1]))?cuts:null;
+ }
+ // Archive initiale de juin, publiée avec les seuls quintiles. P40, P75, P95
+ // et P99 calculés par rang supérieur sur ses 7 242 radiances, sans modifier les observations.
+ if(m.case==='normandie-20260626-27'&&q.classification==='regional_event_quintiles'&&q.valid_count===7242&&
+    Array.isArray(q.thresholds)&&q.thresholds.join('/')==='17/44/115/342')return [44,253,1394,4509];
+ return null;
+}
+function opticalClass(p,cuts){
+ if(!cuts||!Number.isFinite(p.radiance)||p.radiance<0)return null;
+ const index=cuts.findIndex(t=>p.radiance<=t);
+ return index<0?cuts.length:index;
+}
 function flashDetails(p,level){
  if(chasePicking)return;pause();const dialog=$('flashDialog'),body=$('flashDialogBody');body.replaceChildren();
  cellText(body,'p',fmt(p.ts*1000)+' · flash optique MTG-LI');
  cellText(body,'p','Classe optique : '+(level===null?'non disponible':opticalLabels[level]));
+ if(level===4)cellText(body,'p','Ce flash figure parmi les 1 % les plus lumineux de cet épisode.',true);
  cellText(body,'p','Radiance : '+(Number.isFinite(p.radiance)&&p.radiance>=0?p.radiance.toLocaleString('fr-FR')+' mW/m²/sr':'non disponible'));
  cellText(body,'p','Durée : '+(Number.isFinite(p.duration_ms)&&p.duration_ms>=0?p.duration_ms+' ms':'non disponible'));
  cellText(body,'p','Événements : '+(Number.isInteger(p.events)&&p.events>=0?p.events:'—')+' · groupes : '+(Number.isInteger(p.groups)&&p.groups>=0?p.groups:'—'));
@@ -150,8 +169,8 @@ function opticalLegend(){
  const p=$('liOpticalLegend');
  p.hidden=!liManifest||current.kind==='radar'||!$('liToggle').checked||$('regionField').value!=='off';
  if(p.hidden)return;
- const levels=current.kind==='june'&&juneOptical&&validOptical(liManifest);
- const key=levels?liManifest.optical_metrics.thresholds.join('/'):'age';
+ const levels=current.kind==='june'&&juneOptical?opticalThresholds(liManifest):null;
+ const key=levels?levels.join('/'):'age';
  if(p.dataset.key===key)return;
  p.dataset.key=key;p.replaceChildren();
  const heading=document.createElement('strong');
@@ -163,9 +182,9 @@ function opticalLegend(){
   const chip=document.createElement('span'),dot=document.createElement('i');
   const size=levels?7+2*i:10;
   dot.style.width=dot.style.height=size+'px';dot.style.backgroundColor=color;dot.setAttribute('aria-hidden','true');
-  chip.append(dot,document.createTextNode(labels[i]));
+  chip.append(dot,document.createTextNode(labels[i]+(levels&&i===4?' (1 %)':'')));
   if(levels){
-   const q=liManifest.optical_metrics.thresholds;
+   const q=levels;
    const band=i===0?'≤ '+q[0]:i===4?'> '+q[3]:'> '+q[i-1]+' et ≤ '+q[i];
    chip.title='Radiance '+band+' mW/m²/sr · classe relative à cet épisode';
   }
@@ -182,12 +201,12 @@ async function loadLiManifest(ticket){
  $('liArchiveStatus').textContent='Vérification des archives de foudre…';
  try{
   let m=null,enhanced=false;
-  if(current.kind==='june'){try{const candidate=await get('/storm-chase/replay-data/june26-optical/manifest.json');if(candidate.case==='normandie-20260626-27'&&candidate.frames?.length===85&&candidate.coverage_fraction===1&&validOptical(candidate)&&lightningReplayWindow(candidate,current.start)){m=candidate;enhanced=true}}catch{}}
+  if(current.kind==='june'){try{const candidate=await get('/storm-chase/replay-data/june26-optical/manifest.json');if(candidate.case==='normandie-20260626-27'&&candidate.frames?.length===85&&candidate.coverage_fraction===1&&opticalThresholds(candidate)&&lightningReplayWindow(candidate,current.start)){m=candidate;enhanced=true}}catch{}}
   if(!m)m=await get(current.kind==='june'?'/storm-chase/replay-data/june26-li/manifest.json':'/storm-chase/replay-data/lightning/manifest.json');
   if(ticket!==caseSeq||request!==liRequest)return;
   if(m.case!==(current.kind==='june'?'normandie-20260626-27':'laigle-20260814-15')||!lightningReplayWindow(m,current.start))throw Error('manifest');
   if(juneOptical!==enhanced){liCache.clear();liSeq++}juneOptical=enhanced;liManifest=m;opticalLegend();$('liJump').disabled=!firstFlashRow(m);
-  $('liArchiveStatus').textContent=m.frames.length+' produits archivés. '+(juneOptical?'Les couleurs indiquent la radiance relative des flashes de cet épisode. La radiance ne mesure ni le courant électrique ni la polarité. ':'')+'Les flashes sont révélés à l’heure simulée.';
+  $('liArchiveStatus').textContent=m.frames.length+' produits archivés. '+(juneOptical?'Le violet est réservé au 1 % des flashes les plus lumineux de cet épisode. La radiance ne mesure ni le courant électrique ni la polarité. ':'')+'Les flashes sont révélés à l’heure simulée.';
   renderActivity(current.start+simulated*60000);
   if(!playActive){renderLightning(current.start+simulated*60000);if(chaseOn())renderChase(current.start+simulated*60000)}
  }catch{if(ticket===caseSeq&&request===liRequest){
@@ -241,8 +260,9 @@ async function renderLightning(at){
  const d=lightningReplayPoints(w,docs);
  if(!d||!d.decoded){group.replaceChildren();liShownAt=null;continuity();$('liStatus').textContent='Aucun fichier validé';return}
  const fragment=document.createDocumentFragment(),size=flashSize();
+ const cuts=current.kind==='june'&&juneOptical?opticalThresholds(liManifest):null;
  for(const p of d.points){
-  const level=opticalClass(p),factor=level===null?1:[.68,.84,1,1.22,1.48][level];
+  const level=opticalClass(p,cuts),factor=level===null?1:[.68,.84,1,1.22,1.48][level];
   const n=svg('circle',{cx:(p.lon+5.8)*46,cy:(51.6-p.lat)*65,r:size.r*factor,fill:level===null?(flashAgeColors[at-p.ts*1000<=flashRecentMs?0:1]):opticalColors[level],stroke:'#342719','stroke-width':size.stroke,'data-flash-ts':p.ts*1000,'data-radius-factor':factor,'data-optical-class':level===null?'unknown':level});
   const t=svg('title',{});t.textContent='Flash optique · '+fmt(p.ts*1000)+(level===null?' · il y a '+Math.floor((at-p.ts*1000)/60000)+' min':' · '+opticalLabels[level]+' · '+p.radiance+' mW/m²/sr');n.append(t);
   if(current.kind==='june'){n.style.pointerEvents='visiblePainted';n.style.cursor='pointer';n.setAttribute('role','button');n.setAttribute('tabindex','0');n.setAttribute('aria-label',t.textContent);n.addEventListener('click',ev=>{if(chasePicking)return;ev.stopPropagation();flashDetails(p,level)});n.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();flashDetails(p,level)}})}
