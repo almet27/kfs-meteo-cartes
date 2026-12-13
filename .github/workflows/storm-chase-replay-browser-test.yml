@@ -44,6 +44,8 @@ jobs:
           await page.waitForFunction(()=>document.querySelector('#cityInfo').textContent.includes('Communes chargées'),{},{timeout:25000});
           const cities=await page.locator('#cityLabels text').count();
           if(cities<2)throw Error('Missing city labels');
+          const flashGeometry=await page.locator('#liPoints circle').first().evaluate(n=>({radius:n.r.baseVal.value,computed:getComputedStyle(n).r,width:n.getBoundingClientRect().width,height:n.getBoundingClientRect().height}));
+          if(flashGeometry.width<8||flashGeometry.height<8)throw Error('Invisible lightning '+JSON.stringify(flashGeometry));
           const initial=await page.locator('#map').getAttribute('viewBox');
           await page.locator('#map').scrollIntoViewIfNeeded();
           const b=await page.locator('#map').boundingBox();
@@ -62,7 +64,7 @@ jobs:
           const maxZoom=await page.locator('#zoomLevel').innerText();
           if(maxZoom!=='×32.0')throw Error('Maximum zoom '+maxZoom);
           await page.locator('#zoomReset').click();
-          const result={maxZoom,cities,initial,pinched,rainStations,hourlyStations,radar,lightningPoints:await page.locator('#liPoints circle').count(),giiPoints:await page.locator('#points rect').count(),clock:await page.locator('#clock').innerText(),errors};
+          const result={flashGeometry,maxZoom,cities,initial,pinched,rainStations,hourlyStations,radar,lightningPoints:await page.locator('#liPoints circle').count(),giiPoints:await page.locator('#points rect').count(),clock:await page.locator('#clock').innerText(),errors};
           console.log(JSON.stringify(result));if(errors.length)throw Error('Browser errors');
           await page.screenshot({path:'replay-mobile.png',fullPage:true});
           await browser.close();
