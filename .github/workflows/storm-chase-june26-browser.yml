@@ -1,0 +1,49 @@
+name: Storm Chase - June episode browser validation
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-june26-browser.yml]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: |
+          cat > test.mjs <<'JS'
+          import {chromium,devices} from 'playwright';
+          const browser=await chromium.launch();
+          const page=await browser.newPage({...devices['iPhone 13']});
+          const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+          const base='https://kfs-meteo.fr/storm-chase/';
+          const r=await page.goto(base+'replay.html?v=51',{waitUntil:'domcontentloaded'});
+          if(r.status()!==200)throw Error('HTTP '+r.status());
+          await page.locator('#case').selectOption('june');
+          await page.waitForFunction(()=>document.querySelector('#coverage').textContent.includes('167/169'),{},{timeout:20000});
+          const m=await (await page.request.get(base+'replay-data/june26-opera/manifest.json')).json();
+          if(m.case!=='normandie-20260626-27'||m.frames.length!==167)throw Error('Manifest');
+          await page.locator('#time').evaluate(el=>{el.value='360';el.dispatchEvent(new Event('input',{bubbles:true}))});
+          await page.waitForFunction(()=>document.querySelector('#operaRadar').getAttribute('visibility')==='visible'&&document.querySelector('#operaRadar').getAttribute('href').includes('june26-opera/opera-202606'),{},{timeout:20000});
+          await page.locator('#replayDrive').click();
+          await page.locator('#chaseEnabled').check();
+          await page.waitForFunction(()=>document.querySelector('#chaseCells').textContent.includes('noyau(x)'),{},{timeout:20000});
+          const juneCells=await page.locator('#chaseCells').innerText();
+          if(await page.locator('#regionTools').isVisible())throw Error('August model in June');
+          const radar=await page.locator('#operaRadar').getAttribute('href');
+          await page.locator('#replayFull').click();
+          if(!await page.locator('body').evaluate(n=>n.classList.contains('replay-full')))throw Error('Fullscreen');
+          await page.locator('#replayFull').click();
+          await page.locator('#case').selectOption('laigle');
+          await page.waitForFunction(()=>document.querySelector('#coverage').textContent.includes('85 acquisitions'),{},{timeout:20000});
+          await page.locator('#time').evaluate(el=>{el.value='360';el.dispatchEvent(new Event('input',{bubbles:true}))});
+          await page.waitForFunction(()=>document.querySelector('#operaRadar').getAttribute('visibility')==='visible'&&document.querySelector('#operaRadar').getAttribute('href').includes('/opera/opera-202608'),{},{timeout:20000});
+          if(errors.length)throw Error(errors.join(';'));
+          console.log(JSON.stringify({juneCells,radar,august:await page.locator('#operaRadar').getAttribute('href'),errors}));
+          await browser.close();
+          JS
+          node test.mjs
