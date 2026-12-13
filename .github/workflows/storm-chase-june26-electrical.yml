@@ -1,0 +1,103 @@
+name: Storm Chase - June 26 electrical extension diagnostic
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-june26-electrical.yml]
+permissions:
+  contents: read
+concurrency:
+  group: storm-chase-june26-electrical
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: storm-chase-replay-june26-opera
+          path: radar
+      - uses: actions/checkout@v4
+        with:
+          ref: storm-chase-replay-june26-li
+          path: lightning
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy scipy pillow
+      - name: Compare flash locations with contemporaneous radar footprints
+        run: |
+          python - <<'PY'
+          import json, math
+          from pathlib import Path
+          from datetime import datetime,timezone,timedelta
+          import numpy as np
+          from scipy.spatial import cKDTree
+          from PIL import Image
+          rad=Path('radar');li=Path('lightning')
+          rm=json.loads((rad/'manifest.json').read_text());lm=json.loads((li/'manifest.json').read_text())
+          assert rm['case']==lm['case']=='normandie-20260626-27'
+          assert rm['bounds_wsen']==lm['bounds_wsen']==[-1,47.5,2.5,50]
+          def ts(t):return datetime.fromisoformat(t).timestamp()
+          rr=sorted([(ts(r['at']),ts(r['availability_utc']),r) for r in rm['frames']])
+          def coords(lon,lat):
+              return np.column_stack((111.195*np.asarray(lon)*math.cos(math.radians(48.75)),111.195*np.asarray(lat)))
+          # Approximate regional distances, not a physical flash path.
+          cache={}
+          def trees(r):
+              key=r['file']
+              if key in cache:return cache[key]
+              rgb=np.asarray(Image.open(rad/key).convert('RGBA'))
+              assert rgb.shape[:2]==(650,644)
+              w,s,e,n=rm['bounds_wsen'];h,ww=rgb.shape[:2]
+              def tree(colors):
+                  mask=np.zeros((h,ww),dtype=bool)
+                  for c in colors:mask |= np.all(rgb[:,:,:3]==c,axis=2)
+                  y,x=np.nonzero(mask)
+                  if not len(x):return None
+                  return cKDTree(coords(w+(x+.5)*(e-w)/ww,n-(y+.5)*(n-s)/h))
+              weak=[(110,155,201),(33,151,204),(28,173,110),(246,211,45),(246,126,37),(215,43,47),(177,55,203)]
+              core=weak[3:]
+              # Nodata or outside cropped domain prevents a reliable distance.
+              unknown=np.all(rgb[:,:,:3]==(125,145,160),axis=2)
+              y,x=np.nonzero(unknown)
+              ut=cKDTree(coords(w+(x+.5)*(e-w)/ww,n-(y+.5)*(n-s)/h)) if len(x) else None
+              cache[key]=(tree(weak),tree(core),ut)
+              return cache[key]
+          # Synthetic geometry test: an offset of 10 km must return 10 km.
+          assert abs(cKDTree([[0,0]]).query([10,0])[0]-10)<1e-9
+          rows=[];seen=set()
+          w,s,e,n=rm['bounds_wsen']
+          for f in lm['frames']:
+              doc=json.loads((li/f['file']).read_text())
+              assert doc['case']==lm['case'] and doc['kind']=='optical_lightning_flash_not_ground_impact'
+              for p in doc['points']:
+                  if p['id'] in seen:continue
+                  seen.add(p['id'])
+                  t=float(p['ts']);lat=float(p['lat']);lon=float(p['lon'])
+                  row={'id':p['id'],'ts':t,'available_utc':doc['availability_utc'],'lat':lat,'lon':lon,'rain_distance_km':None,'core_distance_km':None,'status':'unavailable'}
+                  candidates=[r for rt,at,r in rr if at<=t and 0<=t-rt<=900 and r['coverage']>=.95]
+                  if candidates and w<=lon<=e and s<=lat<=n:
+                      r=candidates[-1]; weak,core,unknown=trees(r); q=coords([lon],[lat])[0]
+                      edge=min((lon-w)*73.3,(e-lon)*73.3,(lat-s)*111.195,(n-lat)*111.195)
+                      boundary=min(edge,float(unknown.query(q)[0]) if unknown else float('inf'))
+                      for k,tree in [('rain_distance_km',weak),('core_distance_km',core)]:
+                          if tree is not None:
+                              dist=float(tree.query(q)[0])
+                              if dist+2<boundary:row[k]=round(dist,1)
+                      row['radar_observed_utc']=r['at'];row['radar_available_utc']=r['availability_utc']
+                      if row['rain_distance_km'] is not None:
+                          row['status']='optical_location_relative_to_radar'
+                  rows.append(row)
+          valid=[r for r in rows if r['rain_distance_km'] is not None]
+          assert rows and valid
+          summary={'case':lm['case'],'mode':'historical_observed_diagnostic','flashes':len(rows),'valid_distance':len(valid),'outside_rain_5km':sum(r['rain_distance_km']>=5 for r in valid),'outside_rain_10km':sum(r['rain_distance_km']>=10 for r in valid),'outside_core_10km':sum(r['core_distance_km'] is not None and r['core_distance_km']>=10 for r in rows),'warning':'Optical centroid only; not ground strikes, not channel geometry, not polarity, not probability, not a safety perimeter. Radar availability is estimated.'}
+          out=Path('electrical-evidence');out.mkdir()
+          (out/'summary.json').write_text(json.dumps(summary,indent=2))
+          (out/'flashes.json').write_text(json.dumps(rows,separators=(',',':'),allow_nan=False))
+          print(json.dumps(summary),flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: june26-electrical-evidence
+          path: electrical-evidence
