@@ -24,3 +24,15 @@ function lightningReplayPoints(window,docs){
  return {points:[...points.values()],coverage:covered/1800000,decoded:intervals.length};
 }
 export {lightningReplayWindow,lightningReplayPoints};
+
+function lightningHistory(m,at,start){
+ if(!m||!Array.isArray(m.frames)||!Number.isFinite(at)||!Number.isFinite(start)||at<start)return [];
+ const rows=[];
+ for(const r of m.frames){
+  const a=Date.parse(r.start_utc),b=Date.parse(r.end_utc),c=Date.parse(r.availability_utc);
+  if(![a,b,c].every(Number.isFinite)||b<=a||c<b||!Number.isInteger(r.count)||r.count<0||b<=start||c>at)continue;
+  rows.push({a,b,c,count:r.count});
+ }
+ return rows.sort((a,b)=>a.b-b.b);
+}
+export {lightningHistory};
