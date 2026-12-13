@@ -4,7 +4,7 @@
 Lit des produits officiels (ZIP contenant un ou plusieurs BODY NetCDF).
 Ne crée jamais de points fictifs. Ne publie rien si le téléchargement
 ou le décodage échoue. Chaque produit LFL du Data Store couvre ~10 min.
-Source: EO:EUM:DAT:0691 (NoConditions). Pas d'intensité ni d'impact CG.
+Source: EO:EUM:DAT:0691 (NoConditions). Radiance optique, sans courant ni polarité.
 """
 from __future__ import annotations
 
@@ -30,6 +30,28 @@ MAX_POINTS = 20000
 MAX_PRODUCTS = 50
 MAX_PRODUCT_BYTES = 80000000
 PRODUCT_TIME = re.compile(r"_OPE_(\d{14})_(\d{14})_")
+# Les clés sont facultatives pour les fichiers incomplets et les relevés antérieurs.
+OPTICAL_FIELDS = {
+    "radiance": ("radiance", "mW.m-2.sr-1"),
+    "duration_ms": ("flash_duration", "ms"),
+    "events": ("number_of_events", None),
+    "groups": ("number_of_groups", None),
+    "footprint_px": ("flash_footprint", None),
+}
+
+
+def optical_values(item: dict) -> dict:
+    """Keep unknown values absent, including fractional counts or invalid units."""
+    out = {}
+    for key in OPTICAL_FIELDS:
+        value = item.get(key)
+        if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+            continue
+        if key == "radiance":
+            out[key] = value
+        elif float(value).is_integer():
+            out[key] = int(value)
+    return out
 
 
 def iso(value: datetime) -> str:
@@ -74,6 +96,19 @@ def decode_body(content: bytes, product_name: str, body_index: int = 0) -> list[
         units = getattr(time_var, "units", "seconds since 2000-01-01 00:00:00")
         calendar = getattr(time_var, "calendar", "standard")
         times = num2date(measured_times, units=units, calendar=calendar)
+        # netCDF4 applique le facteur d'échelle et masque les valeurs de remplissage.
+        metrics = {}
+        for key, (field, unit) in OPTICAL_FIELDS.items():
+            v = ds.variables.get(field)
+            if v is None or v.dimensions != ("flashes",) or v.shape != latitudes.shape:
+                continue
+            if unit is not None and getattr(v, "units", None) != unit:
+                continue
+            if np.issubdtype(v.dtype, np.number):
+                try:
+                    metrics[key] = v[:]
+                except (OSError, RuntimeError, ValueError):
+                    print("Mesure optique illisible :", field, file=sys.stderr)
         digest = hashlib.sha256(product_name.encode("utf-8")).hexdigest()[:16]
         for i in range(len(latitudes)):
             if any(np.ma.is_masked(v) for v in
@@ -90,6 +125,8 @@ def decode_body(content: bytes, product_name: str, body_index: int = 0) -> list[
                 "id": digest + ":" + str(body_index) + ":" + str(i),
                 "lat": round(lat, 5), "lon": round(lon, 5),
                 "ts": int(measured.timestamp()),
+                **optical_values({key: float(values[i]) for key, values in metrics.items()
+                                  if not np.ma.is_masked(values[i])}),
             })
     return result
 
@@ -132,8 +169,8 @@ def combine(previous: dict, decoded: list[dict], names: list[str],
             ident = str(item["id"])
             if (cutoff <= ts <= latest + 20 and inside_france_view(lon, lat)
                     and 0 < len(ident) < 120):
-                by_id[ident] = {"id": ident, "lat": round(lat, 5),
-                                "lon": round(lon, 5), "ts": ts}
+                by_id[ident] = {**by_id.get(ident, {}), "id": ident, "lat": round(lat, 5),
+                                "lon": round(lon, 5), "ts": ts, **optical_values(item)}
         except (KeyError, ValueError, TypeError):
             continue
     points = sorted(by_id.values(), key=lambda x: (x["ts"], x["id"]))

@@ -40,7 +40,7 @@ class CollectTests(unittest.TestCase):
         self.blob = self.sample_zip()
 
     @staticmethod
-    def sample_zip():
+    def sample_zip(optical=False, unit="mW.m-2.sr-1"):
         from netCDF4 import Dataset
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "BODY.nc"
@@ -54,6 +54,15 @@ class CollectTests(unittest.TestCase):
                 lat[:] = [49.20, 49.25, 59.00]
                 lon[:] = [-0.35, -0.30, 0.10]
                 times[:] = [60, 180, 120]
+                if optical:
+                    r = ds.createVariable("radiance", "f4", ("flashes",), fill_value=-999.)
+                    r.units = unit
+                    r[:] = [4510., -999., 101.]
+                    duration = ds.createVariable("flash_duration", "i4", ("flashes",))
+                    duration.units = "ms"
+                    duration[:] = [99, 0, 27]
+                    for var in ("number_of_groups", "number_of_events", "flash_footprint"):
+                        ds.createVariable(var, "i4", ("flashes",))[:] = [11, 1, 21]
             bio = io.BytesIO()
             with zipfile.ZipFile(bio, "w") as pkg:
                 pkg.write(path, arcname="BODY-test.nc")
@@ -71,6 +80,28 @@ class CollectTests(unittest.TestCase):
     def test_invalid_zip_is_error_not_zero(self):
         with self.assertRaisesRegex(ValueError, "ZIP"):
             li.decode_product(b"not a zip", self.name)
+
+    def test_optical_measurements_survive_refresh_and_missing_radiance(self):
+        blob = self.sample_zip(optical=True)
+        points = li.decode_product(blob, self.name)
+        self.assertEqual(len(points), 2)
+        self.assertEqual(li.optical_values(points[0]), {
+            "radiance": 4510., "duration_ms": 99, "groups": 11,
+            "events": 11, "footprint_px": 11})
+        self.assertNotIn("radiance", points[1])
+        self.assertEqual(points[1]["duration_ms"], 0)
+        feed = li.apply_parallax(li.combine({}, points, [self.name], self.now))
+        after = li.combine(feed, li.decode_product(self.blob, self.name), [], self.now)
+        self.assertEqual(after["flashes"], points)
+
+    def test_no_invented_radiance_or_current(self):
+        points = li.decode_product(self.sample_zip(True, "wrong-unit"), self.name)
+        self.assertEqual(len(points), 2)
+        self.assertNotIn("radiance", points[0])
+        self.assertEqual(points[0]["duration_ms"], 99)
+        self.assertEqual(li.optical_values({"radiance": float("nan"), "duration_ms": -1,
+                                           "events": 2.5, "groups": True, "ka": 30}), {})
+        self.assertEqual(li.optical_values({"radiance": 0.}), {"radiance": 0.})
 
     def test_run_real_points_and_repeated_run_keeps_previous(self):
         product = FakeProduct(self.name, self.blob)
