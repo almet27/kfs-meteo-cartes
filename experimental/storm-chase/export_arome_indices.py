@@ -65,7 +65,7 @@ def generate(out):
             return None
         units=str(native.key(g,"units",""))
         if not energy_units(units):
-            raise ValueError(f"unexpected energy units: field={name}, units={units!r}, shortName={native.key(g,\'shortName\',\'\')}")
+            raise ValueError(f"unexpected energy units: field={name}, units={units!r}")
         metadata[name]={"short_name":str(native.key(g,"shortName","")),
                         "name":str(native.key(g,"name","")),
                         "units":units,
