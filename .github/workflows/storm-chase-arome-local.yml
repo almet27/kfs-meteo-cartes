@@ -1,0 +1,57 @@
+name: Storm Chase - AROME local historical detail
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-arome-local.yml, experimental/storm-chase/export_laigle_arome_local.py]
+permissions:
+  contents: write
+concurrency:
+  group: storm-chase-arome-local
+  cancel-in-progress: false
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experimental/storm-chase/export_laigle_arome_local.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests
+      - name: Recover original runs, noncommercial experimental replay
+        run: python experimental/storm-chase/export_laigle_arome_local.py
+      - name: Publish isolated local sample
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,re
+          from pathlib import Path
+          from datetime import datetime
+          p=Path('laigle-arome-local');m=json.loads((p/'manifest.json').read_text())
+          assert m['case']=='laigle-20260814-15' and len(m['runs'])==5
+          assert len({r['run_utc'] for r in m['runs']})==5
+          for r in m['runs']:
+              assert re.fullmatch(r'arome-2026081[45]\d{2}\.json',r['file'])
+              d=json.loads((p/r['file']).read_text())
+              assert d['case']==m['case'] and d['run_utc']==r['run_utc'] and d['available_utc']==r['available_utc'] and d['interpolated'] is False
+              assert len(d['points'])==r['points']==143
+              assert (datetime.fromisoformat(r['available_utc'])-datetime.fromisoformat(r['run_utc'])).total_seconds()==7200
+          PY
+          ref=refs/heads/storm-chase-replay-laigle-arome-local
+          prev="$(git ls-remote origin "$ref" | cut -f1)"
+          export GIT_INDEX_FILE="$(mktemp)"
+          rm -f "$GIT_INDEX_FILE"
+          trap 'rm -f "$GIT_INDEX_FILE"' EXIT
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git read-tree --empty
+          for file in laigle-arome-local/*.json; do
+            blob="$(git hash-object -w "$file")"
+            git update-index --add --cacheinfo "100644,$blob,$(basename "$file")"
+          done
+          tree="$(git write-tree)"
+          commit="$(printf 'Laigle historical local AROME detail\n' | git commit-tree "$tree")"
+          git push --force-with-lease="$ref:$prev" origin "$commit:$ref"
