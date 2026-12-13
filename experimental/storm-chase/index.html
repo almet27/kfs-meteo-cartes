@@ -17,6 +17,7 @@ import {initiationMap} from './initiation-map.mjs';
 import {environmentMap} from './environment-map.mjs';
 import {aromeCapeMap} from './arome-cape-map.mjs';
 import {giiMap} from './gii-map.mjs';
+import {prepareContext,sampleContext} from './echo-context.mjs';
 const statusText=(id,text)=>{document.getElementById(id).textContent=text};
 const age=t=>Math.max(0,Math.round((Date.now()-t)/60000));
 const stamp=t=>new Date(t).toLocaleString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' (Paris)';
@@ -138,12 +139,12 @@ async function showObservedTracks(f,latest,seq){
  if(result.status!=='experimental'){clearTrack('Suivi non disponible : couverture insuffisante ou images incohérentes.');return}
  const list=$('real-track-list'),g=$('real-echoes');list.replaceChildren();
  const matched=result.tracks.filter(t=>t.motion!==null),cards=[];
- statusText('real-track-status',matched.length+' déplacements historiques cohérents sur 10 min · '+result.tracks.length+' échos actuels. Aucune trajectoire future. Associations expérimentales.');
- for(const [i,t] of matched.slice(0,100).entries()){
+ statusText('real-track-status',matched.length+' déplacements historiques cohérents sur 10 min · '+result.tracks.length+' échos actuels · '+Math.min(100,result.tracks.length)+' fiches affichées. Aucune trajectoire future. Associations expérimentales.');
+ for(const [i,t] of result.tracks.slice(0,100).entries()){
   const a=t.history[0],b=t.latest;
-  g.append(svg('path',{d:'M'+a.x+' '+a.y+' L'+b.x+' '+b.y,stroke:'#e2f5ff','stroke-width':1.5,'stroke-dasharray':'3 2','vector-effect':'non-scaling-stroke',fill:'none'}));
+  if(t.motion)g.append(svg('path',{d:'M'+a.x+' '+a.y+' L'+b.x+' '+b.y,stroke:'#e2f5ff','stroke-width':1.5,'stroke-dasharray':'3 2','vector-effect':'non-scaling-stroke',fill:'none'}));
   const box=document.createElement('article');box.className='cell';
-  const lines=['Écho suivi '+(i+1),'Déplacement historique : '+t.motion.speedKmh+' km/h · cap '+t.motion.bearingDeg+'°','Surface ≥ 15 mm/h : '+(t.areaTrend.percent>0?'+':'')+t.areaTrend.percent+' % en 10 min','Classe maximale : ≥ '+b.peakLowerBoundMmH+' mm/h.'];
+  const lines=['Écho radar '+(i+1)+(t.state==='new_detection'?' · nouvelle détection (origine non établie)':t.state==='ambiguous'?' · association ambiguë':''),t.motion?'Déplacement historique : '+t.motion.speedKmh+' km/h · cap '+t.motion.bearingDeg+'°':'Déplacement non estimable de façon cohérente.',t.areaTrend?'Surface ≥ 15 mm/h : '+(t.areaTrend.percent>0?'+':'')+t.areaTrend.percent+' % en 10 min':'Historique insuffisant pour mesurer une évolution.', 'Classe maximale : ≥ '+b.peakLowerBoundMmH+' mm/h · surface '+Math.round(b.areaKm2)+' km².'];
   for(const [j,l] of lines.entries()){const el=document.createElement(j===0?'strong':'p');el.textContent=l;box.append(el)}list.append(box);cards.push({t,box});
  }
  if(cards.length)await annotateObservedCards(cards,f.at,seq);
@@ -160,13 +161,20 @@ async function getAromeForTime(at){
 }
 async function annotateObservedCards(cards,at,seq){
  const add=(box,text)=>{const p=document.createElement('p');p.className='muted';p.textContent=text;box.append(p)};
- const [ifs,arome,li]=await Promise.allSettled([sourceJSON('/storm-chase/ifs-environment.json'),getAromeForTime(at),sourceJSON('/api/obs-lightning-points')]);
+ const [ifs,arome,li,cape,gii]=await Promise.allSettled([sourceJSON('/storm-chase/ifs-environment.json'),getAromeForTime(at),sourceJSON('/api/obs-lightning-points'),sourceJSON('/storm-chase/arome-indices.json'),sourceJSON('/storm-chase/mtg-gii.json')]);
  if(seq!==echoSequence||!echoEnabled||Date.now()-at>720000)return;
  const now=Date.now(),iso=new Date(at).toISOString();
+ const context=prepareContext(cape.status==='fulfilled'?cape.value:null,gii.status==='fulfilled'?gii.value:null,now);
  const ld=li.status==='fulfilled'?li.value:null,lt=Date.parse(ld?.observed);
  const electrical=ld?.state==='ready'&&ld.source==='EUMETSAT MTG-LI LFL'&&ld.limited===false&&ld.window_minutes===30&&Number.isFinite(lt)&&lt<=now+120000&&lt>=at-600000&&lt-1800000<=at-900000&&Array.isArray(ld.points)&&ld.points.length<=5000;
  for(const {t,box} of cards){
  const p={lat:51.6-t.latest.y/65,lon:t.latest.x/46-5.8};
+ const local=sampleContext(context.cape,context.gii,p,at,now);
+ if(local.cape){const c=local.cape;add(box,'CAPE instantané ARÔME prévu : '+c.value+' J/kg · validité '+stamp(Date.parse(c.validAt))+' · écart radar '+(c.offsetMinutes>=0?'+':'')+c.offsetMinutes+' min · moyenne 0,05°, type de parcelle non confirmé.')}else add(box,'CAPE ARÔME : valeur locale ou échéance non disponible.');
+ if(local.satellite){
+  const s=local.satellite,v=s.values,fmt=(n,u)=>n===null?'non restitué':n+' '+u;
+  add(box,'MTG-GII · fin de balayage '+stamp(Date.parse(s.observedEnd))+' · centre natif à '+s.distanceKm+' km : LI '+fmt(v.lifted_index,'°C')+' · KI '+fmt(v.k_index,'°C')+' · eau précipitable '+fmt(v.prec_water_total,'mm')+'. Ciel dégagé '+(s.cloud===null?'non renseigné':s.cloud+' %')+' ; qualité globale '+(s.quality===null?'non renseignée':s.quality+' %')+'.');
+ }else add(box,'MTG-GII : pas de restitution locale suffisamment proche et antérieure à l’écho (12 km / 30 min).');
  const a=ifs.status==='fulfilled'?sampleEnvironment(ifs.value,p,iso,now):null;
  if(a?.status==='experimental'){
   const e=a.environment,v=e.values;
