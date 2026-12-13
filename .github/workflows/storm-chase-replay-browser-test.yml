@@ -45,6 +45,7 @@ jobs:
           const cities=await page.locator('#cityLabels text').count();
           if(cities<2)throw Error('Missing city labels');
           const initial=await page.locator('#map').getAttribute('viewBox');
+          await page.locator('#map').scrollIntoViewIfNeeded();
           const b=await page.locator('#map').boundingBox();
           const cdp=await page.context().newCDPSession(page);
           const cx=b.x+b.width/2,cy=b.y+b.height/2;
@@ -57,7 +58,11 @@ jobs:
           if(await page.locator('#map').getAttribute('viewBox')!==pinched)throw Error('Zoom reset during timeline');
           await page.locator('#zoomReset').click();
           if(await page.locator('#map').getAttribute('viewBox')!==initial)throw Error('Reset failed');
-          const result={cities,initial,pinched,rainStations,hourlyStations,radar,lightningPoints:await page.locator('#liPoints circle').count(),giiPoints:await page.locator('#points rect').count(),clock:await page.locator('#clock').innerText(),errors};
+          for(let i=0;i<12;i++){if(await page.locator('#zoomIn').isDisabled())break;await page.locator('#zoomIn').click();}
+          const maxZoom=await page.locator('#zoomLevel').innerText();
+          if(maxZoom!=='×32.0')throw Error('Maximum zoom '+maxZoom);
+          await page.locator('#zoomReset').click();
+          const result={maxZoom,cities,initial,pinched,rainStations,hourlyStations,radar,lightningPoints:await page.locator('#liPoints circle').count(),giiPoints:await page.locator('#points rect').count(),clock:await page.locator('#clock').innerText(),errors};
           console.log(JSON.stringify(result));if(errors.length)throw Error('Browser errors');
           await page.screenshot({path:'replay-mobile.png',fullPage:true});
           await browser.close();
