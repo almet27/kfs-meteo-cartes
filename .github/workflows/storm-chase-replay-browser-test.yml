@@ -35,7 +35,13 @@ jobs:
           await page.waitForFunction(()=>document.querySelector('#liStatus').textContent.includes('couverture 30 min'),{},{timeout:20000});
           await page.locator('#giiToggle').check();
           await page.waitForFunction(()=>document.querySelector('#points').children.length>0,{},{timeout:20000});
-          const result={radar,lightningPoints:await page.locator('#liPoints circle').count(),giiPoints:await page.locator('#points rect').count(),clock:await page.locator('#clock').innerText(),errors};
+          await page.locator('#rainToggle').check();
+          await page.waitForFunction(()=>document.querySelector('#rainPoints').children.length>0,{},{timeout:20000});
+          const rainStations=await page.locator('#rainPoints > g').count();
+          await page.locator('#rainHour').check();
+          await page.waitForFunction(()=>document.querySelector('#rainPoints').children.length>0,{},{timeout:20000});
+          const hourlyStations=await page.locator('#rainPoints > g').count();
+          const result={rainStations,hourlyStations,radar,lightningPoints:await page.locator('#liPoints circle').count(),giiPoints:await page.locator('#points rect').count(),clock:await page.locator('#clock').innerText(),errors};
           console.log(JSON.stringify(result));if(errors.length)throw Error('Browser errors');
           await page.screenshot({path:'replay-mobile.png',fullPage:true});
           await browser.close();
