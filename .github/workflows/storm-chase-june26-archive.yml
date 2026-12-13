@@ -1,0 +1,42 @@
+name: Storm Chase - June 26-27 radar archive
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-june26-archive.yml]
+permissions:
+  contents: write
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experimental/storm-chase/export_june26_opera_night.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests h5py numpy pyproj pillow
+      - run: python experimental/storm-chase/export_june26_opera_night.py
+      - name: Validate date and publish isolated data branch
+        run: |
+          python - <<'PY'
+          import json,re,pathlib
+          p=pathlib.Path('june26-opera-night')
+          m=json.loads((p/'manifest.json').read_text())
+          assert m['case']=='normandie-20260626-27' and m['frames']
+          for r in m['frames']:
+              assert re.fullmatch(r'opera-202606(26|27)\d{4}\.png',r['file']) and (p/r['file']).exists()
+          print('Validated June radar archive',len(m['frames']),'/169')
+          PY
+          dest=$(mktemp -d)
+          cp june26-opera-night/* "$dest/"
+          git -C "$dest" init -b storm-chase-replay-june26-opera
+          git -C "$dest" config user.name "github-actions[bot]"
+          git -C "$dest" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$dest" add .
+          git -C "$dest" commit -m "Archive OPERA June 26-27 2026"
+          git -C "$dest" push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/storm-chase-replay-june26-opera
+        env:
+          GH_TOKEN: ${{ github.token }}
