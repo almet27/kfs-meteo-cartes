@@ -1,0 +1,129 @@
+name: Storm Chase - June 26 initiation evidence qualification
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-june26-initiation.yml]
+permissions:
+  contents: read
+concurrency:
+  group: storm-chase-june26-initiation
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experimental/storm-chase
+      - uses: actions/checkout@v4
+        with:
+          ref: storm-chase-replay-june26-opera
+          path: june-radar
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy netCDF4 eumdac requests pillow
+      - name: Qualify satellite and model inputs before midnight; no publication
+        env:
+          EUMETSAT_CONSUMER_KEY: ${{ secrets.EUMETSAT_CONSUMER_KEY }}
+          EUMETSAT_CONSUMER_SECRET: ${{ secrets.EUMETSAT_CONSUMER_SECRET }}
+        run: |
+          python - <<'PY'
+          import os, json, io, zipfile, re, sys
+          from datetime import datetime, timezone, timedelta
+          from pathlib import Path
+          from itertools import islice
+          import eumdac, requests, numpy as np
+          from netCDF4 import Dataset
+          from PIL import Image
+          sys.path.insert(0, 'experimental/storm-chase')
+          import export_mtg_gii as gii
+          start=datetime(2026,6,26,19,30,tzinfo=timezone.utc)
+          end=datetime(2026,6,26,22,tzinfo=timezone.utc)
+          out=Path('initiation-evidence');out.mkdir()
+          report={'case':'normandie-20260626-27','mode':'historical_qualification_only','window_utc':[start.isoformat(),end.isoformat()],'satellite':{},'model':{},'radar':[]}
+          store=eumdac.DataStore(eumdac.AccessToken((os.environ['EUMETSAT_CONSUMER_KEY'],os.environ['EUMETSAT_CONSUMER_SECRET'])))
+          gii.BOUNDS=[-1,47.5,2.5,50]
+          for name,collection in [('CTTH','EO:EUM:DAT:0681'),('GII','EO:EUM:DAT:0683')]:
+              entry={'collection':collection,'products':[],'samples':[]}
+              report['satellite'][name]=entry
+              try:
+                  products=list(islice(store.get_collection(collection).search(dtstart=start.replace(tzinfo=None),dtend=end.replace(tzinfo=None)),30))
+                  products=sorted(products,key=str)
+                  entry['products']=[str(p) for p in products]
+                  # Validate representative products; don't claim an entire archive from samples.
+                  for p in products[:1]+products[-1:] if len(products)>1 else products:
+                      try:
+                          pid=str(p)
+                          m=re.search(r'_L2PF_OPE_(\d{14})_(\d{14})_',pid)
+                          c=re.search(r'_C_EUMT_(\d{14})_',pid)
+                          if not m or not c: raise ValueError('unrecognized product time')
+                          observed=gii.utc(m.group(2));available=gii.utc(c.group(1))
+                          if not start<=observed<=end or not observed<=available<=end:
+                              continue
+                          with p.open() as stream: raw=stream.read(128*1024*1024+1)
+                          if len(raw)>128*1024*1024: raise ValueError('oversized sample')
+                          sample={'product':pid,'observed_end_utc':observed.isoformat(),'availability_utc':available.isoformat(),'availability_basis':'product creation time; original delivery latency unknown'}
+                          if name=='GII':
+                              doc=gii.decode(raw,pid,observed)
+                              sample['valid_counts']={k:v['valid_count'] for k,v in doc['fields'].items()}
+                              (out/('gii-'+observed.strftime('%Y%m%d%H%M')+'.json')).write_text(json.dumps(doc,allow_nan=False))
+                          else:
+                              if zipfile.is_zipfile(io.BytesIO(raw)):
+                                  with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                                      members=[i for i in z.infolist() if i.filename.lower().endswith('.nc') and not i.is_dir()]
+                                      if len(members)!=1 or members[0].file_size>128*1024*1024: raise ValueError('unexpected archive')
+                                      raw=z.read(members[0])
+                              with Dataset('sample.nc',mode='r',memory=raw) as ds:
+                                  sample['variables']={k:{'shape':list(v.shape),'units':str(getattr(v,'units',getattr(v,'unit',''))),'long_name':str(getattr(v,'long_name',''))} for k,v in ds.variables.items()}
+                          entry['samples'].append(sample)
+                      except Exception as exc:
+                          entry.setdefault('sample_errors',[]).append(type(exc).__name__)
+              except Exception as exc:
+                  entry['error']=type(exc).__name__
+              print(name,'catalogue products',len(entry['products']),'validated samples',len(entry['samples']),flush=True)
+          # Probe original model runs, never retrospective analyses. Delivery time not verified.
+          for model in ['arome_france_hd','icon_d2']:
+              try:
+                  fields=['cape','convective_inhibition','precipitation','wind_u_component_850hPa','wind_v_component_850hPa','vertical_velocity_700hPa']
+                  # Probe independently so one unsupported field doesn't hide other inputs.
+                  result={}
+                  for field in fields:
+                      q={'latitude':'48.6','longitude':'0.1','models':model,'run':'2026-06-26T15:00','hourly':field,'timezone':'GMT'}
+                      r=requests.get('https://single-runs-api.open-meteo.com/v1/forecast',params=q,timeout=25)
+                      item={'http_status':r.status_code}
+                      if r.ok:
+                          d=r.json(); h=d.get('hourly',{})
+                          item['unit']=d.get('hourly_units',{}).get(field)
+                          item['values']=[{'valid_utc':t+'Z','value':v} for t,v in zip(h.get('time',[]),h.get(field,[])) if '2026-06-26T20:00'<=t<='2026-06-26T23:00' and v is not None]
+                      result[field]=item
+                  report['model'][model]=result
+              except Exception as exc: report['model'][model]={'error':type(exc).__name__}
+          # Radar evidence across a fixed broad corridor, NOT storm-object validation.
+          m=json.loads(Path('june-radar/manifest.json').read_text())
+          assert m['case']==report['case'] and m['bounds_wsen']==[-1,47.5,2.5,50]
+          w,s,e,n=m['bounds_wsen']
+          colors=[(110,155,201),(33,151,204),(28,173,110),(246,211,45),(246,126,37),(215,43,47),(177,55,203)]
+          for row in m['frames']:
+              t=datetime.fromisoformat(row['at']); a=datetime.fromisoformat(row['availability_utc'])
+              if not start<=t<=end+timedelta(minutes=30): continue
+              p=Path('june-radar')/row['file']
+              im=np.asarray(Image.open(p).convert('RGBA'))
+              h,ww=im.shape[:2]
+              lon=w+(np.arange(ww)+.5)*(e-w)/ww
+              lat=n-(np.arange(h)+.5)*(n-s)/h
+              region=im[np.ix_((lat>=48.35)&(lat<=48.9),(lon>=-.35)&(lon<=.55))]
+              counts=[int(np.all(region[:,:,:3]==c,axis=2).sum()) for c in colors]
+              report['radar'].append({'observed_utc':t.isoformat(),'available_utc':a.isoformat(),'class_pixel_counts':dict(zip([5,15,25,35,45,55,65],counts))})
+          report['radar_note']='Fixed corridor 48.35–48.9 N, -0.35–0.55 E; palette pixel counts are resampled, not cell counts or areas. Observations after simulated time only for verification.'
+          (out/'report.json').write_text(json.dumps(report,indent=2,allow_nan=False))
+          print('Radar time slots',len(report['radar']),flush=True)
+          print('No probability or public overlay generated; source qualification only.')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: june26-initiation-evidence
+          path: initiation-evidence
+          if-no-files-found: error
