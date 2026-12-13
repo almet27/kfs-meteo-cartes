@@ -34,22 +34,31 @@ function radarEchoes(rgba,width,height){
   for(const [r,g,b,a,v] of palette)if(Math.abs(rgba[i]-r)<=3&&Math.abs(rgba[i+1]-g)<=3&&Math.abs(rgba[i+2]-b)<=3&&Math.abs(rgba[i+3]-a)<=2){mask[y*w+x]=v;break}
  }
  const out=[];
- for(let i=0;i<mask.length;i++){
-  if(used[i]||!mask[i])continue;const queue=[i];used[i]=1;let sx=0,sy=0,peak=0;
-  for(let j=0;j<queue.length;j++){
-   const k=queue[j],x=k%w,y=Math.floor(k/w);sx+=x;sy+=y;peak=Math.max(peak,mask[k]);
-   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx<0||xx>=w||yy<0||yy>=h)continue;const n=yy*w+xx;if(mask[n]&&!used[n]){used[n]=1;queue.push(n)}}
+ function components(threshold){
+  used.fill(0);const results=[];
+  for(let i=0;i<mask.length;i++){
+   if(used[i]||mask[i]<threshold)continue;
+   const queue=[i];used[i]=1;let sx=0,sy=0,peak=0;
+   for(let j=0;j<queue.length;j++){
+    const k=queue[j],x=k%w,y=Math.floor(k/w);sx+=x;sy+=y;peak=Math.max(peak,mask[k]);
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx<0||xx>=w||yy<0||yy>=h)continue;const n=yy*w+xx;if(mask[n]>=threshold&&!used[n]){used[n]=1;queue.push(n)}}
+   }
+   if(queue.length>=4)results.push({queue,sx,sy,peak,threshold})
   }
-  if(queue.length<4)continue;
+  return results;
+ }
+ const strong=components(45),accepted=new Set(strong.flatMap(c=>c.queue));
+ const moderate=components(35).filter(c=>!c.queue.some(k=>accepted.has(k)));
+ for(const {queue,sx,sy,peak,threshold} of [...strong,...moderate]){
   const lon=-1+(sx/queue.length*step+2.5)/width*3.5,lat=50-(sy/queue.length*step+2.5)/height*2.5;
-  out.push({lat,lon,peak,zone:echoZone(queue,w,width,height,step),area:queue.length*3.5/width*step*111.195*Math.cos(lat*Math.PI/180)*2.5/height*step*111.195});
+  out.push({lat,lon,peak,threshold,zone:echoZone(queue,w,width,height,step),area:queue.length*3.5/width*step*111.195*Math.cos(lat*Math.PI/180)*2.5/height*step*111.195});
  }
  return out.sort((a,b)=>b.area-a.area).slice(0,40);
 }
 function radarTracks(frames){
  if(frames.length!==3||frames.some((f,i)=>!Array.isArray(f.echoes)||i>0&&f.t-frames[i-1].t!==300000))return [];
  const [old,mid,now]=frames.map(f=>f.echoes);
- function unique(p,arr){const near=arr.map(q=>({q,d:distanceKm(p,q)})).filter(x=>x.d<=14).sort((a,b)=>a.d-b.d);return near.length&&(!near[1]||near[1].d-near[0].d>3)?near[0].q:null}
+ function unique(p,arr){const near=arr.filter(q=>q.threshold===p.threshold).map(q=>({q,d:distanceKm(p,q)})).filter(x=>x.d<=14).sort((a,b)=>a.d-b.d);return near.length&&(!near[1]||near[1].d-near[0].d>3)?near[0].q:null}
  return now.map(p=>{
   const b=unique(p,mid);if(!b||unique(b,now)!==p)return {...p,motion:null,trend:mid.some(q=>distanceKm(p,q)<=14)?'indéterminée':'nouveau noyau détecté'};
   const a=unique(b,old);if(!a||unique(a,mid)!==b)return {...p,motion:null,trend:'indéterminée'};
