@@ -16,8 +16,8 @@ on:
   workflow_dispatch:
     inputs:
       backlog_days:
-        description: 'Nombre de jours historiques supplémentaires (0 à 3)'
-        default: '1'
+        description: 'Nombre de jours historiques supplémentaires (0 à 93)'
+        default: '31'
         required: true
 permissions:
   contents: write
@@ -28,7 +28,10 @@ jobs:
   collect:
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
-    timeout-minutes: 85
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    timeout-minutes: 175
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,7 +58,7 @@ jobs:
       - name: Vérifier la file de rattrapage et choisir les dates
         if: steps.lut.outputs.ready == 'true'
         env:
-          BACKLOG: ${{ inputs.backlog_days || '3' }}
+          BACKLOG: ${{ inputs.backlog_days || '93' }}
         run: |
           python -m py_compile foudre-li/archive_station.py
           python -m unittest discover -s foudre-li -p test_backfill_2026.py
@@ -83,8 +86,23 @@ jobs:
             done
             return 1
           }
+          # No new day in the last 25 minutes. Leave room for retries and push.
+          completed=()
+          failures=0
           for day in "${dates[@]}"; do
+            if (( SECONDS >= 9000 )); then break; fi
             python foudre-li/backfill_2026.py collect "$day"
             publish_day "$day"
+            completed+=("$day")
+            # Pause on repeated connection failures, not on normal catalogue gaps.
+            if test -s "data/eumetsat-li/daily/$day.json" || test -s "data/eumetsat-li/progress/$day.json"; then
+              failures=0
+            else
+              failures=$((failures+1))
+              if (( failures >= 3 )); then
+                echo "::error::Trois dates consécutives sans aucun produit. Reprise au prochain cycle."
+                exit 1
+              fi
+            fi
           done
-          python foudre-li/backfill_2026.py summary "${dates[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          python foudre-li/backfill_2026.py summary "${completed[@]}" | tee -a "$GITHUB_STEP_SUMMARY"

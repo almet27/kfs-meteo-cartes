@@ -33,20 +33,39 @@ class BackfillTest(unittest.TestCase):
         path.write_text(json.dumps(data))
         return path
 
-    def test_queue_cannot_be_blocked_by_exhausted_days(self):
-        for i in range(1, 16):
-            self.put("progress", date(2026, 2, i), products=list(range(144)))
-        repair = date(2026, 12, 8)
-        self.put("partial", repair, complete=False, coverage_fraction=.993,
-                 max_gap_seconds=600, catalogue_coverage_fraction=1, catalogue_max_gap_seconds=0)
-        chosen = bf.plan(self.now, 3)
-        self.assertEqual(len(set(chosen)), 4)
-        self.assertEqual(chosen[0], repair)
-        self.assertIn(date(2026, 12, 11), chosen)
-        self.assertEqual(sum(4 <= d.month <= 9 for d in chosen), 2)
-        self.assertEqual(len(bf.plan(self.now, 0)), 1)
+    def mark(self, day):
+        self.put("daily", day, complete=True, coverage_fraction=1, max_gap_seconds=0)
+
+    def test_closest_month_first_including_its_repair(self):
+        for i in range(23, 31):
+            if i != 27:
+                self.mark(date(2026, 11, i))
+        self.put("partial", date(2026, 11, 27), complete=False, coverage_fraction=.993,
+                 max_gap_seconds=600)
+        for i in range(1, 6):
+            self.mark(date(2026, 6, i))
+        chosen = bf.plan(self.now, 93)
+        self.assertEqual(len(set(chosen)), 94)
+        self.assertEqual(chosen[:2], [date(2026, 11, 27), date(2026, 12, 11)])
+        self.assertEqual(chosen[2:24], [date(2026, 11, i) for i in range(1, 23)])
+        self.assertEqual(chosen[24:49], [date(2026, 6, i) for i in range(6, 31)])
+        self.assertEqual(bf.plan(self.now, 0), [date(2026, 12, 11)])
         with self.assertRaises(ValueError):
-            bf.plan(self.now, 4)
+            bf.plan(self.now, 94)
+
+    def test_full_month_and_deferred_days_are_skipped(self):
+        for i in range(1, 31):
+            self.mark(date(2026, 11, i))
+        for i in range(1, 28):
+            self.mark(date(2026, 2, i))
+        stuck = date(2026, 2, 28)
+        self.put("daily", stuck, complete=False, coverage_fraction=.98, max_gap_seconds=1200,
+                 products=143, catalogue_products=143)
+        bf.record(stuck, self.now)
+        planned = bf.plan(self.now, 93)
+        self.assertNotIn(stuck, planned)
+        self.assertFalse(any(d.month == 11 for d in planned))
+        self.assertIn(stuck, bf.plan(self.now + timedelta(days=8), 93))
 
     def test_no_checkpoint_cannot_block_new_dates(self):
         first = bf.plan(self.now, 3)
@@ -55,11 +74,15 @@ class BackfillTest(unittest.TestCase):
             bf.record(day, self.now)
         second = bf.plan(self.now + timedelta(hours=4), 3)
         self.assertEqual(len(set(second)), 4)
-        self.assertEqual(len(lost.intersection(second)), 1)
-        self.assertTrue(lost.isdisjoint(second[-2:]))
-        bf.record(second[0], self.now + timedelta(hours=4))
-        third = bf.plan(self.now + timedelta(hours=8), 3)
-        self.assertEqual(lost, {second[0], third[0]})
+        self.assertTrue(lost.isdisjoint(second))
+        self.assertTrue(lost.issubset(bf.plan(self.now + timedelta(hours=4), 31)))
+
+    def test_change_of_year_and_calendar_lengths(self):
+        later = datetime(2027, 1, 10, tzinfo=timezone.utc)
+        self.assertEqual(bf.plan(later, 28), [date(2026, 2, d) for d in range(1, 29)])
+        for i in range(1, 31):
+            self.mark(date(2026, 12, i))
+        self.assertEqual(bf.plan(later, 1), [date(2026, 12, 31)])
 
     def test_partial_is_not_complete_and_stays_until_improved(self):
         day = date(2026, 5, 1)
@@ -103,6 +126,15 @@ class BackfillTest(unittest.TestCase):
             got = list(station.archive_with_retry(["a", "b", "c"], 2, float("inf")))
         self.assertEqual(results.call_args.args[0], ["c", "a"])
         self.assertEqual(sorted(got), [(i, [i], None) for i in range(3)])
+
+    def test_last_attempt_is_serial_and_yields_each_file_once(self):
+        attempts = [[(0, [], None), (1, None, "timeout")],
+                    [(0, None, "timeout")], [(0, [1], None)]]
+        with patch.object(station, "archive_results", side_effect=attempts) as results, \
+                patch.object(station.time, "sleep"):
+            got = list(station.archive_with_retry(["a", "b"], 6, float("inf")))
+        self.assertEqual(got, [(0, [], None), (1, [1], None)])
+        self.assertEqual([x.args[1] for x in results.call_args_list], [6, 2, 1])
 
     def test_no_retry_after_deadline(self):
         with patch.object(station, "archive_results", return_value=[(0, None, "timeout")]) as results:

@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import sys
+from calendar import monthrange
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -53,43 +54,56 @@ def missing(now):
 
 
 def plan(now, n):
-    if not 0 <= n <= 3:
+    """Keep the daily feed, then finish the closest closed months in order."""
+    if not 0 <= n <= 93:
         raise ValueError("backlog_days hors limites")
+    due = missing(now)
     retries = read(RETRIES)
-    days = [d for d in missing(now) if retries.get(str(d), {}).get("after", 0) <= now.timestamp()]
-    partial, counts = {}, {}
-    for d in days:
+    ready = [d for d in due if retries.get(str(d), {}).get("after", 0) <= now.timestamp()]
+    partial, counts = set(), {}
+    for d in ready:
         saved = product("progress", d).get("products", [])
         counts[d] = len(set(saved)) if isinstance(saved, list) and len(saved) <= 170 else 0
-        data = product("partial", d)
-        if usable(data):
-            partial[d] = data
-    # An empty catalogue or a failed search produces no checkpoint. It must
-    # still move to the retry queue instead of taking up a new-day slot.
-    attempted = {d for d in days if counts[d] or d in partial or str(d) in retries}
-    fresh = [d for d in days if d not in attempted]
-    recent = now.astimezone(PARIS).date() - timedelta(days=7)
-    latest = next((d for d in reversed(fresh) if d >= recent), None)
+        if usable(product("partial", d)):
+            partial.add(d)
+    today = now.astimezone(PARIS).date()
+    recent = today - timedelta(days=7)
+    latest = next((d for d in reversed(ready)
+                   if d >= recent and not counts[d] and d not in partial and str(d) not in retries), None)
     if not latest:
-        latest = next((d for d in reversed(days) if d >= recent and d not in partial), None)
-    # Spread the first passes across months, with storm season first each round.
-    fresh = sorted((d for d in fresh if d != latest),
-                   key=lambda d: (d.day, not 4 <= d.month <= 9, d.month))
+        latest = next((d for d in reversed(ready) if d >= recent and d not in partial), None)
+    if not n:
+        return [latest] if latest else []
 
-    def resume_key(d):
-        p = partial.get(d, {})
-        recoverable = (p.get("catalogue_coverage_fraction", 0) >= .995
-                       and p.get("catalogue_max_gap_seconds", 9999) <= 30)
+    # Include deferred dates in the denominator, but never schedule a date on
+    # cooldown. A month with no work left cannot prevent another from starting.
+    def month_key(m):
+        end = date(2026, m, monthrange(2026, m)[1])
+        closed = datetime.combine(end + timedelta(days=1), datetime.min.time(), PARIS)
+        released = closed.astimezone(timezone.utc) + timedelta(hours=2) <= now
+        left = sum(d.month == m for d in due)
+        on_map = sum(d.month == m for d in partial)
+        # Fewest unvalidated days first. For ties prefer storm season.
+        return (not released, left, -on_map, not 4 <= m <= 9, m)
+
+    def within_month(d):
+        # Try existing snapshots first. Once retried they go behind new days,
+        # even if a failed catalogue request left no snapshot at all.
         state = retries.get(str(d), {})
-        # Oldest due date first so a corrupt product cannot starve the others.
-        return (state.get("after", 0), not recoverable, -counts[d], -d.toordinal())
+        return (str(d) in retries, d not in partial, not counts[d],
+                state.get("after", 0), -counts[d], d.day)
 
-    resume = sorted(attempted - {latest}, key=resume_key)
-    # A full checkpoint can still hide a permanent gap in the satellite catalogue.
-    # Never let such days occupy every historical slot.
-    new_count = min(len(fresh), max(1, n - 1)) if n else 0
-    repairs = resume[:n - new_count]
-    return repairs + ([latest] if latest else []) + fresh[:n - len(repairs)]
+    groups = {}
+    for d in ready:
+        if d != latest:
+            groups.setdefault(d.month, []).append(d)
+    history = [d for m in sorted(groups, key=month_key)
+               for d in sorted(groups[m], key=within_month)][:n]
+    # Let the first quick repair publish before the longer daily download.
+    pos = 1 if history and (counts[history[0]] or history[0] in partial) else 0
+    if latest:
+        history.insert(pos, latest)
+    return history
 
 
 def record(day, now):
@@ -116,6 +130,9 @@ def record(day, now):
         hours = 168 if exhausted else 3
         retries[str(day)] = {"after": int(now.timestamp()) + 3600 * hours,
                              "reason": "catalogue" if exhausted else "download"}
+        if exhausted:
+            retries[str(day)].update(coverage=d.get("coverage_fraction"),
+                                     max_gap_seconds=d.get("max_gap_seconds"))
         print(f"::warning::{day} incomplète. Nouvelle tentative au plus tôt dans {hours} h.")
     if retries or RETRIES.exists():
         RETRIES.parent.mkdir(parents=True, exist_ok=True)
@@ -128,7 +145,7 @@ def collect(day):
     print("COLLECTE", day, flush=True)
     try:
         subprocess.run([sys.executable, "foudre-li/archive_station.py", "--date", str(day),
-                        "--workers", "2", "--budget-seconds", "900"], timeout=1080, check=True)
+                        "--workers", "6", "--budget-seconds", "900"], timeout=1080, check=True)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
         print("Traitement interrompu ou couverture insuffisante", day, flush=True)
     record(day, datetime.now(timezone.utc))

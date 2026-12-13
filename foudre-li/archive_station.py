@@ -50,7 +50,7 @@ def archive_results(tasks,workers,deadline):
             if time.monotonic()>=deadline:break
             yield archive_worker(i)
         return
-    # Linux GitHub runner. Limit concurrent downloads to two, including retries.
+    # Linux GitHub runner. One shared pool of up to six downloads, also for retries.
     ctx=mp.get_context("fork")
     pool=ctx.Pool(processes=min(workers,len(tasks)))
     try:
@@ -69,27 +69,29 @@ def archive_results(tasks,workers,deadline):
         _ARCHIVE_TASKS=[]
 
 def archive_with_retry(tasks, workers, deadline):
-    """Retry only failed products once, inside the original per-day budget."""
-    failed = []
+    """Retry failed products at decreasing concurrency. Never replay a success."""
+    pending = {}
     for index, points, error in archive_results(tasks, workers, deadline):
         if error is None:
             yield index, points, None
         else:
-            failed.append((index, error))
-    if not failed:
-        return
-    if time.monotonic() + 38 >= deadline:
-        for index, error in failed:
-            yield index, None, error
-        return
-    print("SECONDE TENTATIVE", len(failed), "produits", flush=True)
-    time.sleep(2)
-    pending = dict(failed)
-    retry_tasks = [tasks[index] for index, _ in failed]
-    for offset, points, error in archive_results(retry_tasks, workers, deadline):
-        index = failed[offset][0]
-        pending.pop(index)
-        yield index, points, error
+            pending[index] = error
+    for attempt, delay, cap in [(2, 2, 2), (3, 5, 1)]:
+        if not pending or time.monotonic() + 36 + delay >= deadline:
+            break
+        if attempt == 3 and len(pending) > 10:
+            break
+        print("REPRISE PRODUITS", attempt, len(pending), flush=True)
+        time.sleep(delay)
+        indices = list(pending)
+        batch = [tasks[i] for i in indices]
+        for offset, points, error in archive_results(batch, min(workers, cap), deadline):
+            index = indices[offset]
+            if error is None:
+                del pending[index]
+                yield index, points, None
+            else:
+                pending[index] = error
     for index, error in pending.items():
         yield index, None, error
 
@@ -98,7 +100,7 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--date",required=True)
     p.add_argument("--pilot",action="store_true")
-    p.add_argument("--workers",type=int,choices=(1,2),default=1)
+    p.add_argument("--workers",type=int,choices=(1,2,3,4,5,6),default=1)
     p.add_argument("--budget-seconds",type=int,default=540)
     a=p.parse_args()
     if not 60<=a.budget_seconds<=900:p.error("--budget-seconds must be 60..900")
