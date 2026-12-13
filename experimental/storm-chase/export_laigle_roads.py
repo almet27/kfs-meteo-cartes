@@ -4,7 +4,7 @@ import json,requests
 from pathlib import Path
 bbox="48.5,0.35,49.0,0.95"
 query='[out:json][timeout:60][date:"2026-08-14T16:00:00Z"];way["highway"~"^(primary|secondary|tertiary|unclassified|residential|primary_link|secondary_link|tertiary_link)$"]('+bbox+');out geom;'
-r=requests.post("https://overpass-api.de/api/interpreter",data={"data":query},headers={"User-Agent":"KFS-Meteo-Experimental-Replay/1.0 (https://kfs-meteo.fr/storm-chase/)"},timeout=(15,100))
+r=requests.get("https://overpass.private.coffee/api/interpreter",params={"data":query},headers={"User-Agent":"KFS-Meteo-Experimental-Replay/1.0 (https://kfs-meteo.fr/storm-chase/)"},timeout=(15,100))
 print("OSM historical extract HTTP",r.status_code,flush=True)
 r.raise_for_status()
 d=r.json()
