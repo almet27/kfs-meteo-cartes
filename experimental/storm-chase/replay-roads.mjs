@@ -7,7 +7,7 @@ function roadGraph(d){
   if(w.geometry.some((p,i)=>!Array.isArray(p)||p.length!==2||!Number.isFinite(p[0])||!Number.isFinite(p[1])||!Number.isSafeInteger(w.nodes[i])))return null;
   for(let i=0;i<w.nodes.length;i++){const id=w.nodes[i],p=w.geometry[i],q=nodes.get(id);if(q&&(Math.abs(q.lon-p[0])>.000002||Math.abs(q.lat-p[1])>.000002))return null;nodes.set(id,{lon:p[0],lat:p[1]})}
   const forward=w.oneway!=="-1",reverse=w.oneway==="-1"||!["yes","1","true"].includes(w.oneway)&&w.junction!=="roundabout";
-  for(let i=1;i<w.nodes.length;i++){const a=w.nodes[i-1],b=w.nodes[i];if(forward)add(a,b,w);if(reverse)add(b,a,w)}
+  for(let i=1;i<w.nodes.length;i++){const a=w.nodes[i-1],b=w.nodes[i];if([nodes.get(a),nodes.get(b)].some(p=>p.lon<.35||p.lon>.95||p.lat<48.5||p.lat>49))continue;if(forward)add(a,b,w);if(reverse)add(b,a,w)}
  }
  return {nodes,edges};
 }
@@ -27,4 +27,15 @@ function virtualRoadStep(graph,state,minutes,speed){
  if(s.to!=null){const b=graph.nodes.get(s.to),e=graph.edges.get(s.at).find(e=>e.to===s.to),f=s.progress/e.km;position={lat:a.lat+(b.lat-a.lat)*f,lon:a.lon+(b.lon-a.lon)*f}}
  return {state:s,position,distance:dist,remaining,waiting:s.to==null&&roadChoices(graph,s.at,s.previous).length!==1};
 }
-export {roadGraph,roadChoices,virtualRoadStep};
+function nearestRoadNode(graph,p,maxKm=1.5){
+ if(!graph||!Number.isFinite(p?.lat)||!Number.isFinite(p?.lon))return null;
+ let best=null,dist=maxKm;
+ for(const [id,q] of graph.nodes){if(!graph.edges.get(id)?.length)continue;const km=Math.hypot((q.lon-p.lon)*111.195*Math.cos((q.lat+p.lat)*Math.PI/360),(q.lat-p.lat)*111.195);if(km<=dist){dist=km;best={id,position:{...q},km}}}
+ return best;
+}
+function roadHeading(graph,state){
+ if(state?.to==null)return null;
+ const a=graph?.nodes.get(state.at),b=graph?.nodes.get(state.to);if(!a||!b)return null;
+ return (Math.atan2((b.lon-a.lon)*Math.cos(a.lat*Math.PI/180),b.lat-a.lat)*180/Math.PI+360)%360;
+}
+export {roadGraph,roadChoices,virtualRoadStep,nearestRoadNode,roadHeading};
