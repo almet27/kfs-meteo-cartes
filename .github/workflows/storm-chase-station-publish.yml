@@ -1,0 +1,57 @@
+name: Storm Chase - publish qualified rainfall archive
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-station-publish.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          gh run download 49092609653 --name laigle-station-qualification --dir rainfall
+          python - <<'PY'
+          import json,math
+          from pathlib import Path
+          from datetime import datetime,timedelta
+          p=Path('rainfall/laigle-stations-qualification.json')
+          d=json.loads(p.read_text())
+          assert d['case']=='laigle-20260814-15' and len(d['rows'])==5781 and len(d['stations'])==41
+          seen=set()
+          for r in d['rows']:
+              assert r['station'] in d['stations'] and r['quality_code'] in ('0','1','9')
+              t=datetime.fromisoformat(r['at'])
+              assert t.minute%6==0 and t.second==0
+              assert math.isfinite(r['rr_mm']) and 0<=r['rr_mm']<=200
+              key=(r['station'],r['at']);assert key not in seen;seen.add(key)
+              r['availability_utc']=(t+timedelta(minutes=6)).isoformat()
+          for s in d['stations'].values():
+              assert -1<=s['lon']<=2.5 and 47.5<=s['lat']<=50
+          d['mode']='historical_observed'
+          d['status']='filtered_not_final'
+          d['availability_basis']='conservative simulated offset +6 minutes; actual delivery time unknown'
+          d['quality_codes']={'9':'filtered preliminary controls','0':'protected','1':'validated'}
+          d['unit']='mm per 6 minutes'
+          p=Path('rainfall/stations.json');p.write_text(json.dumps(d,separators=(',',':'),allow_nan=False))
+          print('Published',len(d['rows']),'measurements',len(d['stations']),'stations',flush=True)
+          PY
+          ref=refs/heads/storm-chase-replay-laigle-stations
+          prev="$(git ls-remote origin "$ref" | cut -f1)"
+          export GIT_INDEX_FILE="$(mktemp)"
+          rm -f "$GIT_INDEX_FILE"
+          trap 'rm -f "$GIT_INDEX_FILE"' EXIT
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git read-tree --empty
+          blob="$(git hash-object -w rainfall/stations.json)"
+          git update-index --add --cacheinfo "100644,$blob,stations.json"
+          tree="$(git write-tree)"
+          commit="$(printf 'Laigle historical filtered station measurements\n' | git commit-tree "$tree")"
+          git push --force-with-lease="$ref:$prev" origin "$commit:$ref"
