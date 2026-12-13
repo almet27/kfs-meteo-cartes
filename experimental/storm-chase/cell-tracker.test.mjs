@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {matchCells} from './cell-tracker.mjs';
+const now=Date.parse('2026-01-01T12:00:00Z');
+const old={at:'2026-01-01T11:55:00Z',cells:[{lat:48.82,lon:.74,areaKm2:40,maxDbz:38}]};
+const a={lat:48.85,lon:.78,areaKm2:52,maxDbz:43};
+const frame=cells=>({at:'2026-01-01T12:00:00Z',cells});
+test('intensification et nouvelle détection distinctes',()=>{const r=matchCells(old,frame([a,{lat:49.22,lon:1.28,areaKm2:20,maxDbz:35}]),now);assert.equal(r.tracks[0].trend.signal,'strengthening');assert.equal(r.tracks[0].motion.confidence,'low');assert.equal(r.tracks[1].state,'new_detection');assert.equal(r.tracks[1].motion,null)});
+test('division ambiguë : pas de trajectoire',()=>{const r=matchCells(old,frame([a,{...a,lat:48.86,lon:.8}]),now);assert.ok(r.tracks.every(c=>c.state==='ambiguous'&&c.motion===null))});
+test('données périmées : aucun suivi',()=>{const r=matchCells(old,frame([a]),now+30*60000);assert.equal(r.status,'stale_or_gap');assert.deepEqual(r.tracks,[])});
+test('entrée invalide',()=>assert.equal(matchCells(null,frame([a]),now).status,'invalid'));
