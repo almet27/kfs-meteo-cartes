@@ -1,0 +1,42 @@
+function distanceKm(a,b){return Math.hypot((b.lon-a.lon)*111.195*Math.cos((a.lat+b.lat)*Math.PI/360),(b.lat-a.lat)*111.195)}
+function driveVirtual(p,heading,speed,minutes){
+ if(![p.lat,p.lon,heading,speed,minutes].every(Number.isFinite)||speed<0||speed>90||minutes<0)return null;
+ const a=heading*Math.PI/180,km=speed*minutes/60,lat=p.lat+Math.cos(a)*km/111.195,lon=p.lon+Math.sin(a)*km/(111.195*Math.cos(p.lat*Math.PI/180));
+ if(lat<47.5||lat>50||lon< -1||lon>2.5)return null;
+ return {lat,lon};
+}
+function radarEchoes(rgba,width,height){
+ if(width!==644||height!==650||rgba.length!==width*height*4)return [];
+ const step=4,w=161,h=162,mask=new Uint8Array(w*h),used=new Uint8Array(w*h);
+ const palette=[[246,126,37,240,45],[215,43,47,250,55],[177,55,203,255,65]];
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=((y*step+2)*width+x*step+2)*4;
+  for(const [r,g,b,a,v] of palette)if(Math.abs(rgba[i]-r)<=3&&Math.abs(rgba[i+1]-g)<=3&&Math.abs(rgba[i+2]-b)<=3&&Math.abs(rgba[i+3]-a)<=2){mask[y*w+x]=v;break}
+ }
+ const out=[];
+ for(let i=0;i<mask.length;i++){
+  if(used[i]||!mask[i])continue;const queue=[i];used[i]=1;let sx=0,sy=0,peak=0;
+  for(let j=0;j<queue.length;j++){
+   const k=queue[j],x=k%w,y=Math.floor(k/w);sx+=x;sy+=y;peak=Math.max(peak,mask[k]);
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx<0||xx>=w||yy<0||yy>=h)continue;const n=yy*w+xx;if(mask[n]&&!used[n]){used[n]=1;queue.push(n)}}
+  }
+  if(queue.length<4)continue;
+  const lon=-1+(sx/queue.length*step+2.5)/width*3.5,lat=50-(sy/queue.length*step+2.5)/height*2.5;
+  out.push({lat,lon,peak,area:queue.length*3.5/width*step*111.195*Math.cos(lat*Math.PI/180)*2.5/height*step*111.195});
+ }
+ return out.sort((a,b)=>b.area-a.area).slice(0,40);
+}
+function radarTracks(frames){
+ if(frames.length!==3||frames.some((f,i)=>!Array.isArray(f.echoes)||i>0&&f.t-frames[i-1].t!==300000))return [];
+ const [old,mid,now]=frames.map(f=>f.echoes);
+ function unique(p,arr){const near=arr.map(q=>({q,d:distanceKm(p,q)})).filter(x=>x.d<=14).sort((a,b)=>a.d-b.d);return near.length&&(!near[1]||near[1].d-near[0].d>3)?near[0].q:null}
+ return now.map(p=>{
+  const b=unique(p,mid);if(!b||unique(b,now)!==p)return {...p,motion:null};
+  const a=unique(b,old);if(!a||unique(a,mid)!==b)return {...p,motion:null};
+  const east=(p.lon-a.lon)*111.195*Math.cos(p.lat*Math.PI/180)*6,north=(p.lat-a.lat)*111.195*6,speed=Math.hypot(east,north);
+  const e1=(b.lon-a.lon)*111.195*Math.cos(p.lat*Math.PI/180)*12,n1=(b.lat-a.lat)*111.195*12,e2=(p.lon-b.lon)*111.195*Math.cos(p.lat*Math.PI/180)*12,n2=(p.lat-b.lat)*111.195*12;
+  if(speed<8||speed>130||Math.hypot(e1-e2,n1-n2)>35)return {...p,motion:null};
+  return {...p,motion:{speed,heading:(Math.atan2(east,north)*180/Math.PI+360)%360,lat:p.lat+north*.5/111.195,lon:p.lon+east*.5/(111.195*Math.cos(p.lat*Math.PI/180))}};
+ });
+}
+export {distanceKm,driveVirtual,radarEchoes,radarTracks};
