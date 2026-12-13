@@ -87,6 +87,13 @@ jobs:
           await page.waitForFunction(()=>document.querySelector('#regionStatus').textContent.includes('RÉGIONAL 0,25°'),{},{timeout:20000});
           if(await page.locator('#aromeRegionPoints rect').count()!==165)throw Error('Regional restore');
           if(await page.locator('#regionHour').inputValue()!==selectedHorizon)throw Error('Regional horizon changed');
+          const iconCounts={};
+          for(const field of ['cin','activation']){
+            await page.locator('#regionField').selectOption(field);
+            await page.waitForFunction(()=>document.querySelector('#regionStatus').textContent.includes('ICON-D2 · run'),{},{timeout:20000});
+            iconCounts[field]=await page.locator('#aromeRegionPoints rect').count();
+            if(iconCounts[field]<100)throw Error('Missing ICON points '+field);
+          }
           await page.locator('#regionField').selectOption('off');
           await page.waitForFunction(()=>document.querySelector('#operaRadar').getAttribute('visibility')==='visible'&&document.querySelectorAll('#liPoints circle').length>0,{},{timeout:20000});
           const restored=await page.locator('#liPoints circle').count();
@@ -97,7 +104,14 @@ jobs:
           if(!/^([1-9][0-9]*) noyau/.test(cells))throw Error('No radar echo detected '+cells);
           await page.waitForFunction(()=>document.querySelector('#chaseDetails').textContent.includes('CAPE prévue'),{},{timeout:20000});
           const cellDetails=await page.locator('#chaseDetails p').allTextContents();
-          if(!cellDetails.length||cellDetails.length>8||!cellDetails.some(t=>t.includes('CAPE prévue')))throw Error('Missing cell environment');
+          if(!cellDetails.length||cellDetails.length>16||!cellDetails.some(t=>t.includes('CAPE prévue'))||!cellDetails.some(t=>t.includes('ICON-D2 ·')&&t.includes('CIN')))throw Error('Missing cell environment');
+          const zones=await page.locator('#chaseZones path').evaluateAll(ns=>ns.map(n=>({area:Number(n.getAttribute('data-area-km2')),d:n.getAttribute('d')})));
+          if(zones.length!==Number(cells.match(/^\d+/)[0])||zones.some(z=>z.area<=0||!z.d.endsWith('Z')))throw Error('Invalid zone geometry');
+          const areas=zones.map(z=>z.area);if(new Set(areas).size<2)throw Error('Uniform areas');
+          await page.locator('#chaseZones path').first().evaluate(n=>n.setAttribute('data-test-kept','yes'));
+          await page.locator('#zoomIn').click();
+          if(await page.locator('#chaseZones path').first().getAttribute('data-test-kept')!=='yes')throw Error('Zone rebuilt during zoom');
+          await page.locator('#zoomReset').click();
           const initialCar=await page.locator('#chaseVehicle > g').getAttribute('transform');
           await page.locator('#chaseHeading').selectOption('90');
           await page.locator('#chaseSpeed').selectOption('50');
@@ -117,7 +131,8 @@ jobs:
           await page.locator('#chaseSpeed').selectOption('30');
           if(!(await page.locator('#approachStatus').innerText()).includes('180° · 30 km/h'))throw Error('Approach not updated');
           await page.locator('#chaseEnabled').uncheck();
-          const result={approach,approachRows,cellDetails,cells,initialCar,movedCar,chaseRewind,localPoints,selectedHorizon,regional,restored,flashGeometry,maxZoom,cities,initial,pinched,rainStations,hourlyStations,radar,lightningPoints:await page.locator('#liPoints circle').count(),giiPoints:await page.locator('#points rect').count(),clock:await page.locator('#clock').innerText(),errors};
+          if(await page.locator('#chaseZones path').count())throw Error('Zones not cleared');
+          const result={iconCounts,zoneAreas:areas,approach,approachRows,cellDetails,cells,initialCar,movedCar,chaseRewind,localPoints,selectedHorizon,regional,restored,flashGeometry,maxZoom,cities,initial,pinched,rainStations,hourlyStations,radar,lightningPoints:await page.locator('#liPoints circle').count(),giiPoints:await page.locator('#points rect').count(),clock:await page.locator('#clock').innerText(),errors};
           console.log(JSON.stringify(result));if(errors.length)throw Error('Browser errors');
           await page.screenshot({path:'replay-mobile.png',fullPage:true});
           await browser.close();
