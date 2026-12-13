@@ -1,0 +1,83 @@
+name: Storm Chase - MTG GII experimental publication
+on:
+  schedule:
+    - cron: '4,14,24,34,44,54 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/storm-chase-gii-publication.yml]
+permissions:
+  contents: write
+concurrency:
+  group: storm-chase-gii-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 66445b27ed3b9d97dc9c5c7381811c0e1a45c10a
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy netCDF4 eumdac
+      - run: python experimental/storm-chase/export_mtg_gii.py --self-test
+      - name: Extract regional MTG GII
+        env:
+          EUMETSAT_CONSUMER_KEY: ${{ secrets.EUMETSAT_CONSUMER_KEY }}
+          EUMETSAT_CONSUMER_SECRET: ${{ secrets.EUMETSAT_CONSUMER_SECRET }}
+        run: python experimental/storm-chase/export_mtg_gii.py --output /tmp/storm-chase-gii.json
+      - name: Publish validated experimental native centres
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json, math, os, base64, urllib.request, urllib.error
+          from pathlib import Path
+          from datetime import datetime, timedelta, timezone
+          new=json.loads(Path('/tmp/storm-chase-gii.json').read_text())
+          parse=datetime.fromisoformat
+          now=datetime.now(timezone.utc)
+          start,end,generated=(parse(new[k]) for k in ('observed_start_utc','observed_end_utc','generated_utc'))
+          assert new['schema']==1 and new['experimental'] is True and new['collection']=='EO:EUM:DAT:0683'
+          assert new['source']=='EUMETSAT MTG FCI GII' and new['native_centres'] is True and new['interpolated'] is False
+          assert new['bounds_wsen']==[-6,41,10,52] and new['cloud_free_min_percent']==50
+          assert end-start==timedelta(minutes=10) and now-timedelta(minutes=40)<=end<=generated<=now+timedelta(minutes=2)
+          assert new['quality']['product_completeness']['value']==100 and new['quality']['product_timeliness']['value']==100
+          n=len(new['lat'])
+          assert 0<n<=20000 and len(new['lon'])==len(new['percent_cloud_free'])==n
+          assert all(math.isfinite(a) and 41<=a<=52 and math.isfinite(b) and -6<=b<=10 for a,b in zip(new['lat'],new['lon']))
+          expected={'lifted_index':(-20,40,'deg Celsius'),'k_index':(-30,70,'deg Celsius'),**{k:(0,100,'kg m-2') for k in ('prec_water_total','prec_water_low','prec_water_mid','prec_water_high')}}
+          assert set(new['fields'])==set(expected)
+          cloud=new['percent_cloud_free']
+          assert all(v is None or (math.isfinite(v) and 0<=v<=100) for v in cloud)
+          for k,(lo,hi,unit) in expected.items():
+              f=new['fields'][k]
+              assert f['unit']==unit and len(f['values'])==n
+              assert all(v is None or (math.isfinite(v) and lo<=v<=hi and c is not None and c>=50) for v,c in zip(f['values'],cloud))
+              assert sum(v is not None for v in f['values'])==f['valid_count']
+          root='https://api.github.com/repos/almet27/kfs-meteo-cartes'
+          branch='storm-chase-gii-data'
+          endpoint='/contents/storm-chase-data/mtg-gii.json'
+          headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'KFS-Storm-Chase','Content-Type':'application/json'}
+          def api(path,method='GET',body=None):
+              req=urllib.request.Request(root+path,method=method,headers=headers,data=json.dumps(body).encode() if body is not None else None)
+              with urllib.request.urlopen(req,timeout=25) as resp:return json.loads(resp.read(4000000))
+          api('/branches/'+branch)
+          payload={'branch':branch,'message':'Update experimental MTG GII regional indices','content':base64.b64encode(json.dumps(new,separators=(',',':'),allow_nan=False).encode()).decode()}
+          try:old=api(endpoint+'?ref='+branch)
+          except urllib.error.HTTPError as e:
+              if e.code!=404:raise
+          else:
+              assert old['encoding']=='base64'
+              prior=json.loads(base64.b64decode(old['content']))
+              if parse(prior['observed_end_utc'])>=end:
+                  print('No newer observation; retain previous file')
+                  raise SystemExit(0)
+              payload['sha']=old['sha']
+          result=api(endpoint,'PUT',payload)
+          print('Publication:',result['commit']['sha'],'Observed end:',new['observed_end_utc'],'Centres:',n)
+          PY
