@@ -1,0 +1,46 @@
+name: Storm Chase - continuity browser validation
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-continuity.yml]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: |
+          cat > test.mjs <<'JS'
+          import {chromium,devices} from 'playwright';
+          const browser=await chromium.launch();
+          const page=await browser.newPage({...devices['iPhone 13']});
+          const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+          await page.goto('https://kfs-meteo.fr/storm-chase/replay.html?v=53');
+          await page.locator('#case').selectOption('june');
+          await page.waitForFunction(()=>document.querySelector('#coverage').textContent.includes('167/169'));
+          await page.waitForFunction(()=>document.querySelector('#liArchiveStatus').textContent.includes('85 produits'));
+          const move=m=>page.locator('#time').evaluate((el,m)=>{el.value=String(m);el.dispatchEvent(new Event('input',{bubbles:true}))},m);
+          const radar=page.locator('#operaRadar');
+          await move(175);
+          await page.waitForFunction(()=>document.querySelector('#operaRadar').getAttribute('href')?.includes('202606261850')&&document.querySelector('#operaRadar').getAttribute('visibility')==='visible');
+          await move(180);
+          await page.waitForFunction(()=>document.querySelector('#replayContinuity').textContent.includes('archive manquante'));
+          if(await radar.getAttribute('visibility')!=='visible'||!(await radar.getAttribute('href')).includes('202606261850'))throw Error('Missing frame continuity failed');
+          await move(185);
+          await page.waitForFunction(()=>document.querySelector('#operaRadar').getAttribute('href')?.includes('202606261900')&&document.querySelector('#operaRadar').getAttribute('visibility')==='visible');
+          await move(360);
+          await page.waitForFunction(()=>document.querySelectorAll('#liPoints circle[data-flash-ts]').length>0);
+          const stamps=await page.locator('#liPoints circle').evaluateAll(ns=>ns.map(n=>Number(n.getAttribute('data-flash-ts'))));
+          if(stamps.some(t=>!Number.isFinite(t)||t>Date.parse('2026-06-26T22:00:00Z')))throw Error('Flash timestamps');
+          await move(0);
+          await page.waitForFunction(()=>document.querySelector('#operaRadar').getAttribute('visibility')==='hidden'&&document.querySelectorAll('#liPoints circle').length===0);
+          if(errors.length)throw Error(errors.join(';'));
+          console.log(JSON.stringify({gapRetained:true,resumed:true,flashes:stamps.length,rewindCleared:true}));
+          await browser.close();
+          JS
+          node test.mjs
