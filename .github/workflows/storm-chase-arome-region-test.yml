@@ -1,0 +1,21 @@
+name: Storm Chase - qualify regional historical AROME HD
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-arome-region-test.yml, experimental/storm-chase/probe_laigle_arome_region.py]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experimental/storm-chase/probe_laigle_arome_region.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests
+      - run: python experimental/storm-chase/probe_laigle_arome_region.py
