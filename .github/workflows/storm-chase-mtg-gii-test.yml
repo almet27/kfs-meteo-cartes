@@ -4,6 +4,7 @@ on:
     branches: [experimental/storm-chase]
     paths:
       - experimental/storm-chase/probe_mtg_gii.py
+      - experimental/storm-chase/export_mtg_gii.py
       - .github/workflows/storm-chase-mtg-gii-test.yml
 permissions:
   contents: read
@@ -17,8 +18,9 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install numpy netCDF4 eumdac
-      - name: Inspect a real MTG GII product
+      - run: python experimental/storm-chase/export_mtg_gii.py --self-test
+      - name: Validate regional extraction from a real MTG GII product
         env:
           EUMETSAT_CONSUMER_KEY: ${{ secrets.EUMETSAT_CONSUMER_KEY }}
           EUMETSAT_CONSUMER_SECRET: ${{ secrets.EUMETSAT_CONSUMER_SECRET }}
-        run: python experimental/storm-chase/probe_mtg_gii.py
+        run: python experimental/storm-chase/export_mtg_gii.py --output /tmp/storm-chase-gii.json
