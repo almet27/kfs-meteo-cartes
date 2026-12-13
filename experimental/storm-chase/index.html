@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KFS Storm Chase — laboratoire</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#0d1822;color:#edf6fb;font:15px system-ui}main{max-width:820px;margin:auto;padding:16px}header{display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:23px;margin:0;color:#9be2f5}h2{font-size:17px}small,.muted{color:#a7bdcb}.tag{border:1px solid #d5aa62;color:#f7d598;border-radius:8px;padding:5px 8px;font-size:12px}section{border:1px solid #335064;border-radius:14px;background:#142534;padding:13px;margin:12px 0}button,select{background:#203c50;color:#eef8ff;border:1px solid #56758a;padding:11px 14px;border-radius:9px;font:inherit}button:disabled{opacity:.5}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.map{width:100%;height:auto;display:block;background:#25403c;border-radius:9px}.note{border-left:3px solid #e8b866;padding-left:10px;color:#f2d8af}.cells{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}.cell{border:1px solid #476579;border-radius:10px;padding:10px}.cell p{margin:5px 0}.gps{font-variant-numeric:tabular-nums}svg text{font:12px system-ui;fill:#fff;paint-order:stroke;stroke:#182b30;stroke-width:3px;stroke-linejoin:round}output{display:block;margin-top:8px}a{color:#a6e9ff}</style></head>
 <body><main><header><h1>⚡ KFS Storm Chase</h1><span class="tag">LABORATOIRE</span></header><p class="note">Suivi des cellules en simulation uniquement. Aucune cellule réelle, aucune route ni position d'observation recommandée. Ne pas utiliser en conduite ou pour décider de sa sécurité.</p>
-<section id="live-map-section"><h2>Carte radar réelle</h2><p class="muted" id="real-map-status" aria-live="polite">Chargement du radar…</p><div class="row"><button id="real-zoom-in" type="button">Zoom +</button><button id="real-zoom-out" type="button">Zoom −</button><button id="real-center" type="button">Centrer GPS</button><button id="real-reset" type="button">France</button><button id="real-gestures" type="button" aria-pressed="false">Gestes carte</button><button id="real-echo-toggle" type="button" aria-pressed="false">Échos intenses : non</button><button id="real-li-toggle" type="button" aria-pressed="true">Éclairs : oui</button></div><svg id="real-map" class="map" style="margin-top:10px;touch-action:pan-y" viewBox="0 0 730 735" role="img" aria-label="Radar réel KFS et position GPS locale"><image href="/api/terrain-france-kfs-atlas-hd-v2.jpg" width="730" height="735" preserveAspectRatio="none"/><image id="real-radar" width="730" height="735" preserveAspectRatio="none" visibility="hidden"/><g id="real-echoes" pointer-events="none"></g><g id="real-lightning" pointer-events="none"></g><g id="real-gps" style="display:none"><circle id="real-halo" fill="#279fff" fill-opacity=".16" stroke="#55b8ff" stroke-width="1"/><circle id="real-dot" r="7" fill="#168bff" stroke="white" stroke-width="2"/><path id="real-arrow" d="M0 -19 L9 8 L0 4 L-9 8 Z" fill="#168bff" stroke="white" stroke-width="2" visibility="hidden"/></g></svg><p class="muted">Activez « Gestes carte » pour déplacer et zoomer la carte avec deux doigts. Désactivez-le pour retrouver le défilement de la page.</p><p id="real-echo-status" class="muted" aria-live="polite">Détection expérimentale : en attente.</p><p id="real-li-status" class="muted" aria-live="polite">Foudre : en attente.</p><p class="muted">Radar Météo-France ACRR · Atlas HD KFS : NOAA ETOPO, Natural Earth, NASA GIBS. Aucune trajectoire ou consigne de conduite. GPS local uniquement.</p></section><section id="live-source-status"><h2>Observations réelles — disponibilité</h2><p class="muted">État des flux nationaux KFS, distinct des simulations ci-dessous. Aucune localisation GPS envoyée.</p><div class="row"><button id="live-refresh">Actualiser les flux</button></div><div class="cells" style="margin-top:10px"><article class="cell"><strong>Radar Météo-France HD</strong><p id="live-radar">Non interrogé.</p></article><article class="cell"><strong>Foudre optique MTG-LI</strong><p id="live-lightning">Non interrogé.</p></article></div><p class="muted" id="live-checked"></p></section><section><h2>Carte de suivi — scénario fictif</h2><div class="row"><label for="scenario">Scénario</label><select id="scenario"><option value="growth">Intensification</option><option value="split">Division ambiguë</option><option value="stale">Radar périmé</option></select><button id="refresh">Rejouer</button></div><p id="frame" class="muted"></p><svg class="map" id="map" viewBox="0 0 360 360" role="img" aria-label="Carte schématique de cellules fictives"><defs><radialGradient id="echo"><stop offset="0" stop-color="#f8ab52"/><stop offset=".45" stop-color="#d8d85c"/><stop offset=".76" stop-color="#76a85e"/><stop offset="1" stop-color="#76a85e" stop-opacity="0"/></radialGradient></defs><g id="grid"></g><g id="echoes"></g></svg><p class="muted">Grille schématique, sans fond routier. Les flèches représentent exclusivement un déplacement observé entre deux images simulées, pas une prévision.</p><div id="cells" class="cells" aria-live="polite"></div></section>
+<section id="live-map-section"><h2>Carte radar réelle</h2><p class="muted" id="real-map-status" aria-live="polite">Chargement du radar…</p><div class="row"><button id="real-zoom-in" type="button">Zoom +</button><button id="real-zoom-out" type="button">Zoom −</button><button id="real-center" type="button">Centrer GPS</button><button id="real-reset" type="button">France</button><button id="real-gestures" type="button" aria-pressed="false">Gestes carte</button><button id="real-echo-toggle" type="button" aria-pressed="false">Échos intenses : non</button><button id="real-li-toggle" type="button" aria-pressed="true">Éclairs : oui</button></div><svg id="real-map" class="map" style="margin-top:10px;touch-action:pan-y" viewBox="0 0 730 735" role="img" aria-label="Radar réel KFS et position GPS locale"><image href="/api/terrain-france-kfs-atlas-hd-v2.jpg" width="730" height="735" preserveAspectRatio="none"/><image id="real-radar" width="730" height="735" preserveAspectRatio="none" visibility="hidden"/><g id="real-echoes" pointer-events="none"></g><g id="real-lightning" pointer-events="none"></g><g id="real-gps" style="display:none"><circle id="real-halo" fill="#279fff" fill-opacity=".16" stroke="#55b8ff" stroke-width="1"/><circle id="real-dot" r="7" fill="#168bff" stroke="white" stroke-width="2"/><path id="real-arrow" d="M0 -19 L9 8 L0 4 L-9 8 Z" fill="#168bff" stroke="white" stroke-width="2" visibility="hidden"/></g></svg><p class="muted">Activez « Gestes carte » pour déplacer et zoomer la carte avec deux doigts. Désactivez-le pour retrouver le défilement de la page.</p><p id="real-track-status" class="muted" aria-live="polite">Suivi historique : en attente.</p><div id="real-track-list" class="cells"></div><p id="real-echo-status" class="muted" aria-live="polite">Détection expérimentale : en attente.</p><p id="real-li-status" class="muted" aria-live="polite">Foudre : en attente.</p><p class="muted">Radar Météo-France ACRR · Atlas HD KFS : NOAA ETOPO, Natural Earth, NASA GIBS. Aucune trajectoire ou consigne de conduite. GPS local uniquement.</p></section><section id="live-source-status"><h2>Observations réelles — disponibilité</h2><p class="muted">État des flux nationaux KFS, distinct des simulations ci-dessous. Aucune localisation GPS envoyée.</p><div class="row"><button id="live-refresh">Actualiser les flux</button></div><div class="cells" style="margin-top:10px"><article class="cell"><strong>Radar Météo-France HD</strong><p id="live-radar">Non interrogé.</p></article><article class="cell"><strong>Foudre optique MTG-LI</strong><p id="live-lightning">Non interrogé.</p></article></div><p class="muted" id="live-checked"></p></section><section><h2>Carte de suivi — scénario fictif</h2><div class="row"><label for="scenario">Scénario</label><select id="scenario"><option value="growth">Intensification</option><option value="split">Division ambiguë</option><option value="stale">Radar périmé</option></select><button id="refresh">Rejouer</button></div><p id="frame" class="muted"></p><svg class="map" id="map" viewBox="0 0 360 360" role="img" aria-label="Carte schématique de cellules fictives"><defs><radialGradient id="echo"><stop offset="0" stop-color="#f8ab52"/><stop offset=".45" stop-color="#d8d85c"/><stop offset=".76" stop-color="#76a85e"/><stop offset="1" stop-color="#76a85e" stop-opacity="0"/></radialGradient></defs><g id="grid"></g><g id="echoes"></g></svg><p class="muted">Grille schématique, sans fond routier. Les flèches représentent exclusivement un déplacement observé entre deux images simulées, pas une prévision.</p><div id="cells" class="cells" aria-live="polite"></div></section>
 <section><h2>GPS et orientation — test capteurs</h2><p class="muted">Les coordonnées restent dans cet onglet. Elles ne sont jamais associées aux cellules fictives.</p><div class="row"><button id="gps">Activer GPS</button><button id="compass">Activer boussole</button><button id="stop">Arrêter</button></div><svg viewBox="0 0 120 120" width="100" height="100" aria-label="Boussole"><circle cx="60" cy="60" r="44" fill="#203c50" stroke="#7995a6"/><text x="60" y="12" text-anchor="middle">N</text><g id="needle" visibility="hidden"><path d="M60 23L72 72L60 65L48 72Z" fill="#76dcff" stroke="white"/></g></svg><output id="position" class="gps">GPS désactivé.</output><output id="heading">Cap indisponible.</output></section>
 <section><h2>Analyse multicritère — simulation V0.8</h2><p class="muted">Scénarios fictifs. L'environnement prévu et l'activité électrique proche ne prouvent pas qu'un écho particulier soit un orage.</p><div class="row"><label for="evidence-mode">Situation</label><select id="evidence-mode"><option value="growth">Écho en croissance</option><option value="electric">Activité électrique proche</option><option value="missing">Données manquantes</option></select></div><div id="evidence-result" class="cell" aria-live="polite"></div></section><section><h2>Prochaines briques (non actives)</h2><p>Segmentation radar HD, suivi multi-images, diagnostics d'initiation, enveloppes d'incertitude et contrôle de l'âge des données. Analyse routière et critères de repli uniquement après validation météo et sécurité.</p></section></main>
 <script type="module">
@@ -10,6 +10,7 @@ import {matchCells} from './cell-tracker.mjs';
 import {trackRainEchoes} from './rain-tracker.mjs';
 import {summarizeEvidence} from './evidence-fusion.mjs';
 import {detectRadarEchoes} from './radar-palette-echoes.mjs';
+import {trackPaletteEchoes} from './palette-echo-tracker.mjs';
 const statusText=(id,text)=>{document.getElementById(id).textContent=text};
 const age=t=>Math.max(0,Math.round((Date.now()-t)/60000));
 const stamp=t=>new Date(t).toLocaleString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' (Paris)';
@@ -67,7 +68,7 @@ function renderRealRadar(d,t){
  clearEchoes('Nouvelle observation en cours de chargement.');const seq=++radarSequence;radarAt=null;realRadar.setAttribute('visibility','hidden');
  statusText('real-map-status','Chargement de l’image du '+stamp(t)+'…');
  const url='/api/mf-radar-hd/'+file,probe=new Image();
- probe.onload=()=>{if(seq!==radarSequence)return;if(Date.now()-t>720000){clearRealRadar('Radar ancien : image masquée.');return}if(probe.naturalWidth!==2920||probe.naturalHeight!==2940){clearRealRadar('Dimensions radar inattendues.');return}realRadar.setAttribute('href',url);realRadar.setAttribute('visibility','visible');radarAt=t;echoFrame={file:f.mobile_file,palette:f.palette,at:t};if(echoEnabled)loadEchoes();statusText('real-map-status','Observation du '+stamp(t)+' · radar HD · '+age(t)+' min')};
+ probe.onload=()=>{if(seq!==radarSequence)return;if(Date.now()-t>720000){clearRealRadar('Radar ancien : image masquée.');return}if(probe.naturalWidth!==2920||probe.naturalHeight!==2940){clearRealRadar('Dimensions radar inattendues.');return}realRadar.setAttribute('href',url);realRadar.setAttribute('visibility','visible');radarAt=t;echoFrame={file:f.mobile_file,palette:f.palette,at:t,history:d.web_frames.filter(x=>[t-600000,t-300000,t].includes(Date.parse(x.observation_utc))).sort((a,b)=>Date.parse(a.observation_utc)-Date.parse(b.observation_utc)).map(x=>({file:x.mobile_file,palette:x.palette,at:Date.parse(x.observation_utc)}))};if(echoEnabled)loadEchoes();statusText('real-map-status','Observation du '+stamp(t)+' · radar HD · '+age(t)+' min')};
  probe.onerror=()=>{if(seq===radarSequence)clearRealRadar('Image radar indisponible.')};probe.src=url;
 }
 function setView(x,y,w){w=Math.max(90,Math.min(730,w));const h=w*735/730;x=Math.max(0,Math.min(730-w,x));y=Math.max(0,Math.min(735-h,y));realView=[x,y,w,h];realMap.setAttribute('viewBox',realView.join(' '));paintRealGPS()}
@@ -84,26 +85,64 @@ function zoomReal(f){const [x,y,w,h]=realView,n=Math.max(90,Math.min(730,w*f));s
 $('real-zoom-in').onclick=()=>zoomReal(.6);$('real-zoom-out').onclick=()=>zoomReal(1/.6);$('real-reset').onclick=()=>setView(0,0,730);
 $('real-center').onclick=()=>{if(!localPosition||Date.now()-lastPositionAt>15000){statusText('heading','Activez le GPS et attendez une position récente.');return}const [x,y]=realXY(localPosition);if(x<0||y<0||x>730||y>735){statusText('heading','Position hors de la carte.');return}const w=180;setView(x-w/2,y-w*735/730/2,w)};
 let echoEnabled=false,echoFrame=null,echoSequence=0;
-function clearEchoes(msg){echoSequence++;echoFrame=null;$('real-echoes').replaceChildren();statusText('real-echo-status',msg)}
+const echoCache=new Map();
+function clearTrack(message){$('real-track-list').replaceChildren();statusText('real-track-status',message)}
+async function readEchoFrame(f){
+ const expected='radar-'+new Date(f.at).toISOString().slice(0,16).replace(/[-T:]/g,'')+'-1460.png';
+ if(f.palette!=='piaf-wcs-v1'||f.file!==expected)throw Error('palette');
+ if(echoCache.has(f.file))return echoCache.get(f.file);
+ const im=new Image();im.src='/api/mf-radar-hd/'+f.file;await im.decode();
+ if(im.naturalWidth!==1460||im.naturalHeight!==1470)throw Error('dimensions');
+ const cv=document.createElement('canvas');cv.width=1460;cv.height=1470;const cx=cv.getContext('2d',{willReadFrequently:true});
+ let d;try{cx.drawImage(im,0,0);d=detectRadarEchoes(cx.getImageData(0,0,1460,1470).data,1460,1470)}finally{cv.width=cv.height=0}
+ if(d.status==='experimental'){echoCache.set(f.file,d);while(echoCache.size>4)echoCache.delete(echoCache.keys().next().value)}return d;
+}
+function clearEchoes(msg){clearTrack('Suivi historique suspendu.');echoSequence++;echoFrame=null;$('real-echoes').replaceChildren();statusText('real-echo-status',msg)}
 async function loadEchoes(){
- const seq=++echoSequence,f=echoFrame,g=$('real-echoes');g.replaceChildren();
+ const seq=++echoSequence,f=echoFrame,g=$('real-echoes');g.replaceChildren();clearTrack('Suivi historique : en attente.');
  if(!echoEnabled){statusText('real-echo-status','Calque échos intenses désactivé.');return}
  if(!f||Date.now()-f.at>720000){statusText('real-echo-status','Aucune image récente à analyser.');return}
  const expected='radar-'+new Date(f.at).toISOString().slice(0,16).replace(/[-T:]/g,'')+'-1460.png';
  if(f.palette!=='piaf-wcs-v1'||f.file!==expected){statusText('real-echo-status','Palette non vérifiée pour cette image : analyse indisponible.');return}
  statusText('real-echo-status','Analyse des classes radar…');
  try{
- const im=new Image();im.src='/api/mf-radar-hd/'+f.file;await im.decode();
- if(seq!==echoSequence||!echoEnabled)return;
- if(im.naturalWidth!==1460||im.naturalHeight!==1470)throw Error('dimensions');
- const cv=document.createElement('canvas');cv.width=1460;cv.height=1470;const cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(im,0,0);
- const d=detectRadarEchoes(cx.getImageData(0,0,1460,1470).data,1460,1470);cv.width=cv.height=0;
+ const d=await readEchoFrame(f);
  if(seq!==echoSequence||!echoEnabled||Date.now()-f.at>720000)return;
  if(d.status!=='experimental'){statusText('real-echo-status','Analyse indisponible : palette incompatible ou nombre de zones excessif.');return}
  for(const e of d.echoes){const p=svg('circle',{cx:e.x,cy:e.y,r:2.5,fill:'none',stroke:'#fff','stroke-width':1.5,'vector-effect':'non-scaling-stroke'});p.append(svg('title',{},'Écho de pluie ≥ '+e.peakLowerBoundMmH+' mm/h · surface approximative '+e.areaKm2+' km²'));g.append(p)}
  statusText('real-echo-status',d.echoes.length+' échos de pluie ≥ 15 mm/h et ≥ 8 km² · couverture image '+Math.round(d.coverage*100)+' % · '+stamp(f.at)+'. Pas des orages confirmés. Seuils exploratoires.');
+ await showObservedTracks(f,d,seq);
  }catch{if(seq===echoSequence)statusText('real-echo-status','Lecture des pixels radar impossible.')}
 }
+
+async function showObservedTracks(f,latest,seq){
+ const rows=f.history??[];
+ if(rows.length!==3||rows.some((r,i)=>r.at!==f.at-(2-i)*300000)){clearTrack('Trois images consécutives nécessaires au suivi.');return}
+ statusText('real-track-status','Analyse des deux images antérieures…');
+ try{
+ const frames=[];
+ for(const r of rows){
+  if(seq!==echoSequence||!echoEnabled)return;
+  const d=r.at===f.at?latest:await readEchoFrame(r);
+  if(d.status!=='experimental')throw Error('frame');
+  frames.push({at:new Date(r.at).toISOString(),coverage:d.coverage,echoes:d.echoes});
+ }
+ if(seq!==echoSequence||!echoEnabled||Date.now()-f.at>720000)return;
+ const result=trackPaletteEchoes(frames,Date.now());
+ if(result.status!=='experimental'){clearTrack('Suivi non disponible : couverture insuffisante ou images incohérentes.');return}
+ const list=$('real-track-list'),g=$('real-echoes');list.replaceChildren();
+ const matched=result.tracks.filter(t=>t.motion!==null);
+ statusText('real-track-status',matched.length+' déplacements historiques cohérents sur 10 min · '+result.tracks.length+' échos actuels. Aucune trajectoire future. Associations expérimentales.');
+ for(const [i,t] of matched.slice(0,100).entries()){
+  const a=t.history[0],b=t.latest;
+  g.append(svg('path',{d:'M'+a.x+' '+a.y+' L'+b.x+' '+b.y,stroke:'#e2f5ff','stroke-width':1.5,'stroke-dasharray':'3 2','vector-effect':'non-scaling-stroke',fill:'none'}));
+  const box=document.createElement('article');box.className='cell';
+  const lines=['Écho suivi '+(i+1),'Déplacement historique : '+t.motion.speedKmh+' km/h · cap '+t.motion.bearingDeg+'°','Surface ≥ 15 mm/h : '+(t.areaTrend.percent>0?'+':'')+t.areaTrend.percent+' % en 10 min','Classe maximale : ≥ '+b.peakLowerBoundMmH+' mm/h.'];
+  for(const [j,l] of lines.entries()){const el=document.createElement(j===0?'strong':'p');el.textContent=l;box.append(el)}list.append(box);
+ }
+ }catch{if(seq===echoSequence)clearTrack('Historique indisponible : la détection sur la dernière image reste distincte.')}
+}
+
 $('real-echo-toggle').onclick=()=>{echoEnabled=!echoEnabled;$('real-echo-toggle').setAttribute('aria-pressed',String(echoEnabled));$('real-echo-toggle').textContent='Échos intenses : '+(echoEnabled?'oui':'non');loadEchoes()};
 let liAt=null,liPoints=[],liLimited=false,liEnabled=true;
 function clearRealLightning(msg){liAt=null;liPoints=[];$('real-lightning').replaceChildren();statusText('real-li-status',msg)}
