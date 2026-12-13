@@ -1,0 +1,21 @@
+name: Storm Chase - AROME PI catalogue inspection
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-arome-pi-test.yml, experimental/storm-chase/probe_convective_sources.py]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read authenticated AROME PI WCS catalogue
+        env:
+          MF_AROME_PI_TOKEN: ${{ secrets.MF_AROME_PI_TOKEN }}
+          MF_API_KEY: ${{ secrets.MF_API_KEY }}
+        run: python experimental/storm-chase/probe_convective_sources.py --arome-only
