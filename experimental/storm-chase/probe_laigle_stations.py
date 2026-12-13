@@ -40,9 +40,9 @@ def main():
             stream=gzip.GzipFile(fileobj=io.BytesIO(raw)) if raw[:2]==b"\x1f\x8b" else io.BytesIO(raw)
             reader=csv.DictReader(io.TextIOWrapper(stream,encoding="utf-8-sig"),delimiter=";")
             print("Department",dep,"headers",reader.fieldnames,flush=True)
-            assert {"NUM_POSTE","AAAAMMJJHHMM","RR","QRR"}.issubset(reader.fieldnames)
+            assert {"NUM_POSTE","AAAAMMJJHHMN","RR","QRR"}.issubset(reader.fieldnames)
             for row in reader:
-                t=row["AAAAMMJJHHMM"];sid=row["NUM_POSTE"]
+                t=row["AAAAMMJJHHMN"];sid=row["NUM_POSTE"]
                 if not START<=t<=END or sid not in stations or not row["RR"]:continue
                 try:mm=float(row["RR"]);q=row["QRR"]
                 except (ValueError,TypeError):continue
