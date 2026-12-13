@@ -25,6 +25,61 @@ function echoZone(queue,w,width,height,step){
  const f=v=>v.toFixed(3),a=f(angle*180/Math.PI),start=f(x+rx*c)+" "+f(y+rx*s),end=f(x-rx*c)+" "+f(y-rx*s);
  return "M"+start+"A"+f(rx)+" "+f(ry)+" "+a+" 0 1 "+end+"A"+f(rx)+" "+f(ry)+" "+a+" 0 1 "+start+"Z";
 }
+// Les seuils décrivent une morphologie du composite OPERA. Ils ne mesurent
+// ni le nombre d'ascendances, ni la rotation. Travailler avant la limite des 40 échos.
+function radarStructures(strong,envelopes,hot,w,h){
+ const owner=new Int32Array(w*h).fill(-1),parent=new Int32Array(w*h).fill(-1);
+ strong.forEach((c,i)=>{for(const k of c.queue)owner[k]=i});
+ envelopes.forEach((c,i)=>{for(const k of c.queue)parent[k]=i});
+ const point=c=>({x:c.sx/c.queue.length,y:c.sy/c.queue.length});
+ // Pas en km au centre du domaine, sur la grille sous-échantillonnée.
+ const dx=3.5*111.195*Math.cos(48.75*Math.PI/180)/w,dy=2.5*111.195/162.5;
+ const km=(a,b)=>Math.hypot((a.x-b.x)*dx,(a.y-b.y)*dy);
+ const nodes=strong.map(c=>{
+  let left=w,right=0,top=h,bottom=0;
+  for(const k of c.queue){
+   const x=k%w,y=Math.floor(k/w);
+   left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+  }
+  return {center:point(c),env:parent[c.queue[0]],maxima:[],
+   edge:left<=1||right>=w-2||top<=1||bottom>=h-2,
+   margin:Math.min(left*dx,(w-1-right)*dx,top*dy,(h-1-bottom)*dy),
+   compact:c.queue.length*dx*dy<=250&&Math.max((right-left+1)*dx,(bottom-top+1)*dy)<=25};
+ });
+ // Deux maxima à 55 dBZ dans le même écho à 45 dBZ doivent être
+ // suffisamment étendus et séparés pour ne pas compter les pixels isolés.
+ for(const c of hot.sort((a,b)=>b.queue.length-a.queue.length)){
+  const n=nodes[owner[c.queue[0]]];if(!n)continue;
+  const p=point(c);if(n.maxima.every(q=>km(p,q)>=8))n.maxima.push(p);
+ }
+ const seen=new Set();
+ for(const root of nodes){
+  if(seen.has(root))continue;
+  const group=[root];seen.add(root);
+  for(const n of group)for(const m of nodes){
+   if(seen.has(m)||n.env!==m.env||km(n.center,m.center)>30)continue;
+   group.push(m);seen.add(m);
+  }
+  const cores=group.flatMap(n=>n.maxima.length?n.maxima:[n.center]);
+  // Axe principal du groupe en km. Un écho allongé seul ne définit pas une ligne.
+  let lineKm=0;
+  if(cores.length>=4){
+   const cx=cores.reduce((s,p)=>s+p.x,0)/cores.length,cy=cores.reduce((s,p)=>s+p.y,0)/cores.length;
+   const xy=cores.map(p=>[(p.x-cx)*dx,(p.y-cy)*dy]);
+   let xx=0,yy=0,xySum=0;
+   for(const [x,y] of xy){xx+=x*x;yy+=y*y;xySum+=x*y}
+   const a=.5*Math.atan2(2*xySum,xx-yy),c=Math.cos(a),s=Math.sin(a);
+   const u=xy.map(([x,y])=>x*c+y*s).sort((a,b)=>a-b),length=u.at(-1)-u[0];
+   if(length>=50&&u.every((v,i)=>!i||v-u[i-1]<=30)&&xy.every(([x,y])=>Math.abs(y*c-x*s)<=Math.min(8,length*.11)))lineKm=Math.round(length);
+  }
+  const edge=group.some(n=>n.edge);
+  const isolated=cores.length===1&&root.compact&&root.margin>=15&&
+   !nodes.some(m=>m!==root&&(m.env===root.env||km(root.center,m.center)<25));
+  const structure={cores:cores.length,linked:group.length,lineKm,edge,isolated};
+  for(const n of group)n.structure=structure;
+ }
+ return nodes.map(n=>n.structure);
+}
 function radarEchoes(rgba,width,height){
  if(width!==644||height!==650||rgba.length!==width*height*4)return [];
  const step=4,w=161,h=162,mask=new Uint8Array(w*h),used=new Uint8Array(w*h);
@@ -34,7 +89,7 @@ function radarEchoes(rgba,width,height){
   for(const [r,g,b,a,v] of palette)if(Math.abs(rgba[i]-r)<=3&&Math.abs(rgba[i+1]-g)<=3&&Math.abs(rgba[i+2]-b)<=3&&Math.abs(rgba[i+3]-a)<=2){mask[y*w+x]=v;break}
  }
  const out=[];
- function components(threshold){
+ function components(threshold,minSize=4){
   used.fill(0);const results=[];
   for(let i=0;i<mask.length;i++){
    if(used[i]||mask[i]<threshold)continue;
@@ -43,15 +98,17 @@ function radarEchoes(rgba,width,height){
     const k=queue[j],x=k%w,y=Math.floor(k/w);sx+=x;sy+=y;peak=Math.max(peak,mask[k]);
     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx<0||xx>=w||yy<0||yy>=h)continue;const n=yy*w+xx;if(mask[n]>=threshold&&!used[n]){used[n]=1;queue.push(n)}}
    }
-   if(queue.length>=4)results.push({queue,sx,sy,peak,threshold})
+   if(queue.length>=minSize)results.push({queue,sx,sy,peak,threshold})
   }
   return results;
  }
  const strong=components(45),accepted=new Set(strong.flatMap(c=>c.queue));
- const moderate=components(35).filter(c=>!c.queue.some(k=>accepted.has(k)));
- for(const {queue,sx,sy,peak,threshold} of [...strong,...moderate]){
+ const envelopes=components(35),moderate=envelopes.filter(c=>!c.queue.some(k=>accepted.has(k)));
+ const structures=radarStructures(strong,envelopes,components(55,2),w,h);
+ strong.forEach((c,i)=>c.structure=structures[i]);
+ for(const {queue,sx,sy,peak,threshold,structure} of [...strong,...moderate]){
   const lon=-1+(sx/queue.length*step+2.5)/width*3.5,lat=50-(sy/queue.length*step+2.5)/height*2.5;
-  out.push({lat,lon,peak,threshold,zone:echoZone(queue,w,width,height,step),area:queue.length*3.5/width*step*111.195*Math.cos(lat*Math.PI/180)*2.5/height*step*111.195});
+  out.push({lat,lon,peak,threshold,structure,zone:echoZone(queue,w,width,height,step),area:queue.length*3.5/width*step*111.195*Math.cos(lat*Math.PI/180)*2.5/height*step*111.195});
  }
  return out.sort((a,b)=>b.area-a.area).slice(0,40);
 }
@@ -128,6 +185,29 @@ function cellHistory(frames,selected){
   p=q;out.push({...p,t:rows[i].t});
  }
  return out.reverse();
+}
+// Même fenêtre de 10 min pour la carte, le volet et la fiche.
+// cellHistory impose des associations réciproques et s'arrête aux lacunes.
+export function cellNature(frames,e){
+ const unknown=reason=>({kind:'unknown',label:'Structure indéterminée',reason});
+ const s=e?.structure;
+ if(!s||e.threshold!==45)return unknown('Écho modéré de 35 à 44 dBZ. Sa nature orageuse reste incertaine.');
+ if(s.edge)return unknown('La structure touche le bord de la zone radar. Une partie peut manquer.');
+ const history=cellHistory(frames.slice(-3),e);
+ if(history.length<3)return unknown('Il faut trois images successives avec un suivi sans ambiguïté sur 10 min.');
+ const shapes=history.map(row=>row.structure);
+ if(shapes.some(v=>!v||v.edge))return unknown('Le suivi traverse le bord du domaine radar.');
+ if(shapes.every(v=>v.lineKm>0))return {kind:'line',label:'Organisation en ligne',
+  reason:s.cores+' noyaux alignés sur environ '+s.lineKm+' km. L’alignement persiste sur les trois dernières images.'};
+ if(shapes.every(v=>v.cores>=2)){
+  const reason=s.linked>1?s.cores+' noyaux dans une même enveloppe radar à 35 dBZ.':
+   s.cores+' maxima distincts à 55 dBZ ou plus dans le même écho.';
+  return {kind:'multi',label:'Aspect multicellulaire',reason:reason+' Plusieurs noyaux sont visibles depuis au moins 10 min.'};
+ }
+ if(shapes.every(v=>v.isolated))return {kind:'mono',label:'Aspect monocellulaire',
+  reason:'Un seul noyau compact à 45 dBZ ou plus sur les trois images, sans autre noyau marqué à moins de 25 km.'};
+ if(shapes.every(v=>v.cores===1)&&!s.isolated)return unknown('Le noyau est trop étendu, proche d’un autre écho ou trop près du bord pour conclure à une cellule isolée.');
+ return unknown('L’organisation des noyaux change au cours des 10 dernières minutes.');
 }
 function zoneContains(e,lat,lon,dx=0,dy=0){
  const g=zoneGeometry(e);if(!g||![lat,lon,dx,dy].every(Number.isFinite))return false;
