@@ -1,0 +1,65 @@
+name: Storm Chase - Laigle historical lightning
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-laigle-li-night.yml, experimental/storm-chase/export_laigle_li_night.py]
+permissions:
+  contents: write
+concurrency:
+  group: storm-chase-laigle-li-night
+  cancel-in-progress: false
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experimental/storm-chase/export_laigle_li_night.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: live-reference
+          sparse-checkout: foudre-li
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy netCDF4 eumdac
+      - name: Recover historical optical flashes
+        env:
+          EUMETSAT_CONSUMER_KEY: ${{ secrets.EUMETSAT_CONSUMER_KEY }}
+          EUMETSAT_CONSUMER_SECRET: ${{ secrets.EUMETSAT_CONSUMER_SECRET }}
+        run: python experimental/storm-chase/export_laigle_li_night.py
+      - name: Publish isolated validated archive
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,re
+          from pathlib import Path
+          from datetime import datetime
+          p=Path('laigle-li-night');m=json.loads((p/'manifest.json').read_text())
+          assert m['case']=='laigle-20260814-15' and 0<len(m['frames'])<=86
+          assert len({r['end_utc'] for r in m['frames']})==len(m['frames'])
+          for r in m['frames']:
+              assert re.fullmatch(r'li-2026081[45]\d{6}\.json',r['file'])
+              d=json.loads((p/r['file']).read_text())
+              assert d['case']==m['case'] and d['end_utc']==r['end_utc'] and d['availability_utc']==r['availability_utc']
+              assert datetime.fromisoformat(d['availability_utc'])>=datetime.fromisoformat(d['end_utc'])
+              assert len(d['points'])==r['count']
+          PY
+          ref=refs/heads/storm-chase-replay-laigle-li
+          prev="$(git ls-remote origin "$ref" | cut -f1)"
+          export GIT_INDEX_FILE="$(mktemp)"
+          rm -f "$GIT_INDEX_FILE"
+          trap 'rm -f "$GIT_INDEX_FILE"' EXIT
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git read-tree --empty
+          for file in laigle-li-night/manifest.json laigle-li-night/li-*.json; do
+            blob="$(git hash-object -w "$file")"
+            git update-index --add --cacheinfo "100644,$blob,$(basename "$file")"
+          done
+          tree="$(git write-tree)"
+          commit="$(printf 'Laigle historical optical lightning archive\n' | git commit-tree "$tree")"
+          git push --force-with-lease="$ref:$prev" origin "$commit:$ref"
