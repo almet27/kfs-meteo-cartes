@@ -20,9 +20,9 @@ jobs:
           p=[1000,975,950,925,900,850,800,700,600,500,400,300,250,200]
           fields=['temperature_2m','relative_humidity_2m','surface_pressure','cape','convective_inhibition']+[f'{k}_{lev}hPa' for lev in p for k in ['temperature','relative_humidity','geopotential_height']]
           base="https://single-runs-api.open-meteo.com/v1/forecast"
-          for model in ['meteofrance_arome_france_hd','icon_d2']:
+          for model in ['ecmwf_ifs025','gfs_seamless']:
               try:
-                  r=requests.get(base,params={'latitude':48.764,'longitude':.628,'models':model,'run':'2026-08-14T18:00','hourly':','.join(fields),'timezone':'GMT','cell_selection':'nearest'},timeout=(15,75))
+                  r=requests.get(base,params={'latitude':48.764,'longitude':.628,'models':model,'run':'2026-08-14T12:00','hourly':','.join(fields),'timezone':'GMT','cell_selection':'nearest'},timeout=(15,75))
                   print('PROFILE',model,r.status_code,flush=True)
                   d=r.json()
                   if not r.ok: print(str(d)[:500],flush=True);continue
@@ -33,4 +33,28 @@ jobs:
           print('STATIONS HTTP',r.status_code,flush=True)
           if r.ok:
               print(json.dumps([{'title':d['title'],'id':d['id'],'resources':[{'title':x['title'],'url':x['url']} for x in d.get('resources',[]) if '61' in x.get('title','')][:6]} for d in r.json()['data']],ensure_ascii=False),flush=True)
+          if r.ok:
+              d=next((x for x in r.json()['data'] if x['id']=='6569b4473bedf2e7abad3b72'),None)
+              if d:
+                  matches=[x for x in d['resources'] if x.get('title','').startswith('HOR_departement_61_') and ('2026' in x.get('title','') or 'recent' in x.get('title','').lower() or '2020' in x.get('title',''))]
+                  print('RECENT_STATION_RESOURCES',json.dumps([{'title':x['title'],'url':x['url']} for x in matches],ensure_ascii=False),flush=True)
+                  import gzip,csv,io
+                  for x in matches[:2]:
+                      try:
+                          with requests.get(x['url'],stream=True,timeout=(15,60)) as response:
+                              response.raise_for_status()
+                              response.raw.decode_content=True
+                              f=io.TextIOWrapper(gzip.GzipFile(fileobj=response.raw),encoding='utf-8-sig')
+                              rows=csv.DictReader(f,delimiter=';')
+                              print('STATION_COLUMNS',rows.fieldnames,flush=True)
+                              count=0;paired=0;examples=[]
+                              for row in rows:
+                                  ts=row.get('AAAAMMJJHH','')
+                                  if '20260814'<=ts[:8]<='20260815':
+                                      count+=1
+                                      if row.get('T') and row.get('U'):
+                                          paired+=1
+                                          if len(examples)<3:examples.append({k:row.get(k) for k in ['NUM_POSTE','NOM_USUEL','LAT','LON','ALTI','AAAAMMJJHH','T','QT','U','QU','TD','QTD','PSTAT','QPSTAT']})
+                              print('STATION_QUALIFICATION',json.dumps({'resource':x['title'],'rows':count,'paired_T_U':paired,'examples':examples},ensure_ascii=False),flush=True)
+                      except Exception as e: print('STATION_ERROR',str(e)[:200],flush=True)
           PY
