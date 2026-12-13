@@ -12,7 +12,7 @@ import {aromeArchive,availableAromeRuns,aromeForecastRows} from './replay-arome.
 import {attachReplayZoom} from './replay-zoom.mjs';
 import {distanceKm,driveVirtual,radarEchoes,radarTracks,cellEnvironment,closestVirtualApproach} from './replay-chase.mjs';
 import {regionCatalog,regionRun,regionData,regionHours,useLocalDetail} from './replay-arome-region.mjs';
-import {convectiveClass,cinCatalog,cinData} from './replay-convection.mjs';
+import {convectiveClass,cinCatalog,cinData,contextAt} from './replay-convection.mjs';
 import {lightningReplayWindow,lightningReplayPoints,lightningHistory} from './replay-lightning.mjs';
 const $=id=>document.getElementById(id),ns='http://www.w3.org/2000/svg',fmt=t=>new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(t);
 const cases={laigle:{start:Date.parse('2026-08-14T16:00:00Z'),minutes:840,kind:'gii',base:'/storm-chase/replay-data/laigle/'},radar:{start:Date.parse('2026-12-12T00:00:00Z'),minutes:1435,kind:'radar',base:'/storm-chase/replay-data/radar/'}};
@@ -463,7 +463,8 @@ $('map').addEventListener('click',e=>{if(!chaseOn()||!chasePicking)return;const 
 async function renderChaseDetails(at,ticket){
  const group=$('chaseDetails');if(ticket!==chaseSeq||!chaseOn())return;
  const scene=chaseScene.slice().sort((a,b)=>b.peak-a.peak||b.area-a.area).slice(0,8);
- let regional=null,local=null;
+ let regional=null,local=null,icon=null;
+ const iconTask=(async()=>{try{const catalog=await loadCin(),run=regionRun(catalog,at,'auto');if(!run)return null;let d=cinCache.get(run.file);if(!d){d=cinData(await get(cinBase+run.file),run);if(d)cinCache.set(run.file,d)}return d}catch{return null}})();
  try{
   const catalog=regionalCatalog,run=regionRun(catalog,at,'auto');
   if(run){regional=regionCache.get(run.file)||regionData(await get(regionBase+run.file),run);if(regional)regionCache.set(run.file,regional);
@@ -471,6 +472,7 @@ async function renderChaseDetails(at,ticket){
    if(lr){local=localCache.get(lr.file)||regionData(await get(localBase+lr.file),lr,true);if(local)localCache.set(lr.file,local)}
   }
  }catch{}
+ icon=await iconTask;
  if(ticket!==chaseSeq||!chaseOn())return;
  group.replaceChildren();
  if(!scene.length)return;
@@ -479,7 +481,12 @@ async function renderChaseDetails(at,ticket){
   const env=(local&&e.lat>=48.5&&e.lat<=49&&e.lon>=.35&&e.lon<=.95?cellEnvironment(e,local,at):null)||cellEnvironment(e,regional,at);
   const p=document.createElement('p');p.className='muted';p.style.fontSize='.84rem';
   p.textContent='≥'+e.peak+' dBZ · '+Math.round(e.area)+' km² estimés · '+(e.trend||'tendance indéterminée')+' · '+(e.motion?Math.round(e.motion.speed)+' km/h, cap '+Math.round(e.motion.heading)+'°':'mouvement indéterminé')+' · '+(env?'CAPE prévue '+Math.round(env.cape)+' J/kg (run '+env.run.slice(11,13)+'Z, '+fmt(Date.parse(env.valid))+', grille '+env.step+'°)':'CAPE non disponible');
-  group.append(p)
+  group.append(p);
+  const c=contextAt(icon,e,at,at),diag=c?convectiveClass(c.cape,c.cin,c.rain):null;
+  const detail=document.createElement('p');detail.className='muted';detail.style.fontSize='.8rem';detail.style.margin='-.35rem 0 .7rem';detail.style.paddingLeft='.6rem';
+  detail.textContent=diag?'ICON-D2 · '+diag.label+' · CAPE '+Math.round(c.cape)+' / CIN '+Math.round(c.cin)+' J/kg · pluie '+(Number.isFinite(c.rain)?c.rain.toFixed(1)+' mm/1h':'indéterminée')+' · '+fmt(Date.parse(c.valid))+' · run '+c.run.slice(11,13)+'Z · point de grille à '+c.km.toFixed(1)+' km.':'ICON-D2 : contexte CAPE/CIN indéterminé.';
+  if(diag)detail.style.borderLeft='3px solid '+cinColors[diag.level];
+  group.append(detail)
  }
 }
 
