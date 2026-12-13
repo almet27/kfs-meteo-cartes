@@ -1,10 +1,11 @@
+import {prepareContext} from './echo-context.mjs';
 /** In-memory history of already validated MTG-GII frames. Fixed native centres only; no interpolation, no forecast. */
 function createGiiHistory(){
  const frames=new Map();
  return {
   remember(g,now=Date.now()){
    const end=Date.parse(g?.end);
-   if(!Number.isFinite(end)||!Number.isFinite(now)||end>now+120000||now-end>2400000||!Array.isArray(g.lat)||!Array.isArray(g.lon)||!Array.isArray(g.cloud)||g.lat.length>20000||g.lat.length!==g.lon.length||g.lat.length!==g.cloud.length||!["lifted_index","k_index","prec_water_total"].every(k=>Array.isArray(g.fields?.[k])&&g.fields[k].length===g.lat.length))return false;
+   if(!Number.isFinite(end)||!Number.isFinite(now)||end>now+120000||now-end>3600000||!Array.isArray(g.lat)||!Array.isArray(g.lon)||!Array.isArray(g.cloud)||g.lat.length>20000||g.lat.length!==g.lon.length||g.lat.length!==g.cloud.length||!["lifted_index","k_index","prec_water_total"].every(k=>Array.isArray(g.fields?.[k])&&g.fields[k].length===g.lat.length))return false;
    const byCentre=new Map();
    for(let i=0;i<g.lat.length;i++){
     const lat=g.lat[i],lon=g.lon[i],c=g.cloud[i];
@@ -36,4 +37,16 @@ function createGiiHistory(){
   }
  };
 }
-export {createGiiHistory};
+/** Validate historical frames individually, preserving original times. */
+function ingestGiiArchive(history,doc,now=Date.now()){
+ if(doc?.schema!==1||doc.source!=="EUMETSAT MTG FCI GII"||!Array.isArray(doc.frames)||doc.frames.length>6||!Number.isFinite(now))return 0;
+ let count=0;const seen=new Set();
+ for(const f of doc.frames){
+  const end=Date.parse(f?.observed_end_utc),generated=Date.parse(f?.generated_utc);
+  if(!Number.isFinite(end)||!Number.isFinite(generated)||end>generated||generated>now+120000||now-end>3600000||seen.has(end))continue;
+  const g=prepareContext(null,f,Math.min(now,end+2400000)).gii;
+  if(g&&history.remember(g,now)){seen.add(end);count++}
+ }
+ return count;
+}
+export {createGiiHistory,ingestGiiArchive};
