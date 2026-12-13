@@ -37,7 +37,7 @@ jobs:
                       fields={}
                       for k,v in ds.variables.items():
                           d={'shape':v.shape,'dimensions':v.dimensions,'units':getattr(v,'units',None),'long_name':getattr(v,'long_name',None),'standard_name':getattr(v,'standard_name',None)}
-                          if len(v.shape)==1 and v.size and v.dtype.kind in 'fiu':
+                          if len(v.shape)==1 and v.size and getattr(v.dtype,'kind','') in ('f','i','u'):
                               arr=np.ma.asarray(v[:],dtype=float).compressed();arr=arr[np.isfinite(arr)]
                               if len(arr):d['minmax']=[float(arr.min()),float(arr.max())];d['quantiles']=np.quantile(arr,[.1,.5,.9,.99]).tolist()
                           fields[k]=d
