@@ -24,4 +24,15 @@ function cinData(d,r){
  }
  return d;
 }
-export {convectiveClass,cinCatalog,cinData};
+function contextAt(d,point,target,at){
+ if(!d||!Number.isFinite(target)||!Number.isFinite(at)||Date.parse(d.available_utc)>at||target<at||target-at>1800000||!Number.isFinite(point?.lat)||!Number.isFinite(point?.lon)||point.lat<47.5||point.lat>50||point.lon< -1||point.lon>2.5)return null;
+ const i=d.valid_utc.findIndex(t=>Date.parse(t)>=target&&Date.parse(t)-target<=3600000);
+ if(i<0)return null;
+ let best=null,dist=18;
+ for(const p of d.points){const km=111.195*Math.hypot((p.lon-point.lon)*Math.cos((p.lat+point.lat)*Math.PI/360),p.lat-point.lat);if(km<=dist){best=p;dist=km}}
+ if(!best)return null;
+ const cape=best.fields.cape[i],cin=best.fields.convective_inhibition[i],rain=best.fields.precipitation[i];
+ if(!Number.isFinite(cape)||!Number.isFinite(cin)||cape<0||cin<0)return null;
+ return {cape,cin,rain,valid:d.valid_utc[i],run:d.run_utc,km:dist};
+}
+export {convectiveClass,cinCatalog,cinData,contextAt};
