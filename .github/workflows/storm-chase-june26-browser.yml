@@ -29,6 +29,17 @@ jobs:
           if(m.case!=='normandie-20260626-27'||m.frames.length!==167)throw Error('Manifest');
           await page.locator('#time').evaluate(el=>{el.value='360';el.dispatchEvent(new Event('input',{bubbles:true}))});
           await page.waitForFunction(()=>document.querySelector('#operaRadar').getAttribute('visibility')==='visible'&&document.querySelector('#operaRadar').getAttribute('href').includes('june26-opera/opera-202606'),{},{timeout:20000});
+          const lm=await (await page.request.get(base+'replay-data/june26-li/manifest.json')).json();
+          if(lm.case!=='normandie-20260626-27'||lm.frames.length!==85||lm.coverage_fraction!==1)throw Error('June lightning manifest');
+          await page.waitForFunction(()=>document.querySelector('#liArchiveStatus').textContent.includes('85 produits'),{},{timeout:20000});
+          const row=lm.frames.filter(r=>r.count>0&&Date.parse(r.availability_utc)<Date.parse('2026-06-27T06:00:00Z')).sort((a,b)=>b.count-a.count)[0];
+          const minute=Math.ceil((Date.parse(row.availability_utc)-Date.parse('2026-06-26T16:00:00Z'))/300000)*5;
+          await page.locator('#time').evaluate((el,m)=>{el.value=String(m);el.dispatchEvent(new Event('input',{bubbles:true}))},minute);
+          await page.waitForFunction(()=>document.querySelectorAll('#liPoints circle').length>0,{},{timeout:20000});
+          const flashes=await page.locator('#liPoints circle').count();
+          const flashStatus=await page.locator('#liStatus').innerText();
+          await page.locator('#time').evaluate(el=>{el.value='360';el.dispatchEvent(new Event('input',{bubbles:true}))});
+          await page.waitForFunction(()=>document.querySelector('#operaRadar').getAttribute('visibility')==='visible',{},{timeout:20000});
           await page.locator('#replayDrive').click();
           await page.locator('#chaseEnabled').check();
           await page.waitForFunction(()=>document.querySelector('#chaseCells').textContent.includes('noyau(x)'),{},{timeout:20000});
@@ -43,7 +54,7 @@ jobs:
           await page.locator('#time').evaluate(el=>{el.value='360';el.dispatchEvent(new Event('input',{bubbles:true}))});
           await page.waitForFunction(()=>document.querySelector('#operaRadar').getAttribute('visibility')==='visible'&&document.querySelector('#operaRadar').getAttribute('href').includes('/opera/opera-202608'),{},{timeout:20000});
           if(errors.length)throw Error(errors.join(';'));
-          console.log(JSON.stringify({juneCells,radar,august:await page.locator('#operaRadar').getAttribute('href'),errors}));
+          console.log(JSON.stringify({flashes,flashStatus,juneCells,radar,august:await page.locator('#operaRadar').getAttribute('href'),errors}));
           await browser.close();
           JS
           node test.mjs
