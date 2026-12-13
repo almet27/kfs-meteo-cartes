@@ -7,29 +7,10 @@ import numpy as np
 from pyproj import CRS,Transformer
 BASE="https://api.meteogate.eu/eu-eumetnet-weather-radar/collections/observations/locations/0-20010-0-OPERA"
 def main():
-    q={"datetime":"2026-08-14T22:00Z/2026-08-14T22:10Z","f":"CoverageJSON","standard_name":"DBZH","format":"ODIM"}
-    r=requests.get(BASE,params=q,timeout=40)
-    print("Historical query HTTP",r.status_code,flush=True)
-    if r.status_code==204:raise SystemExit("No historical records")
-    r.raise_for_status()
-    d=r.json()
-    print("Response keys",list(d) if isinstance(d,dict) else type(d).__name__,flush=True)
-    urls=[]
-    def walk(v):
-        if isinstance(v,dict):
-            for x in v.values():walk(x)
-        elif isinstance(v,list):
-            for x in v:walk(x)
-        elif isinstance(v,str) and v.startswith("https://"):
-            p=urlparse(v)
-            if p.path.lower().endswith((".h5",".hdf5")) and ("20260814" in p.path or "/2026/08/14/" in p.path) and "DBZH" in p.path:
-                urls.append(v)
-    walk(d);urls=list(dict.fromkeys(urls))
-    print("Historical HDF5 links",len(urls),flush=True)
-    if not urls:
-        print("Metadata sample",json.dumps(d)[:1800],flush=True)
-        raise SystemExit(1)
-    u=urls[0];print("Sample host/path",urlparse(u).hostname,urlparse(u).path,flush=True)
+    # Direct public archive documented by EUMETNET/Earth2Studio.
+    archive="https://s3.waw3-1.cloudferro.com/openradar-archive"
+    u=archive+"/2026/08/14/OPERA/COMP/OPERA@20260814T2200@0@DBZH.h5"
+    print("Direct archive sample",u,flush=True)
     b=bytearray()
     with requests.get(u,stream=True,timeout=(15,90)) as s:
         print("Sample HTTP",s.status_code,flush=True);s.raise_for_status()
