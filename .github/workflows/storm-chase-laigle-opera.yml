@@ -1,0 +1,22 @@
+name: Storm Chase - historical OPERA radar qualification
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-laigle-opera.yml, experimental/storm-chase/probe_laigle_opera.py]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experimental/storm-chase/probe_laigle_opera.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests h5py numpy pyproj
+      - name: Qualify real archived reflectivity
+        run: python experimental/storm-chase/probe_laigle_opera.py
