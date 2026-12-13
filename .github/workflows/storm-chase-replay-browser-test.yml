@@ -75,11 +75,23 @@ jobs:
           }
           await page.locator('#regionHour').selectOption({index:2});
           await page.waitForFunction(()=>document.querySelector('#regionStatus').textContent.includes('03:00'));
+          const selectedHorizon=await page.locator('#regionHour').inputValue();
+          const lm=await (await page.request.get(base+'replay-data/arome-local/manifest.json')).json();
+          if(lm.runs.length!==5||lm.sample_step_deg!==.05)throw Error('Local archive manifest');
+          for(let i=0;i<4;i++)await page.locator('#zoomIn').click();
+          await page.waitForFunction(()=>document.querySelector('#regionStatus').textContent.includes('LOCAL 0,05°'),{},{timeout:20000});
+          const localPoints=await page.locator('#aromeRegionPoints rect').count();
+          if(localPoints!==143)throw Error('Local grid '+localPoints);
+          if(await page.locator('#regionHour').inputValue()!==selectedHorizon)throw Error('Local horizon changed');
+          await page.locator('#zoomReset').click();
+          await page.waitForFunction(()=>document.querySelector('#regionStatus').textContent.includes('RÉGIONAL 0,25°'),{},{timeout:20000});
+          if(await page.locator('#aromeRegionPoints rect').count()!==165)throw Error('Regional restore');
+          if(await page.locator('#regionHour').inputValue()!==selectedHorizon)throw Error('Regional horizon changed');
           await page.locator('#regionField').selectOption('off');
           await page.waitForFunction(()=>document.querySelector('#operaRadar').getAttribute('visibility')==='visible'&&document.querySelectorAll('#liPoints circle').length>0,{},{timeout:20000});
           const restored=await page.locator('#liPoints circle').count();
           if(await page.locator('#aromeRegionPoints rect').count())throw Error('Forecast not cleared');
-          const result={regional,restored,flashGeometry,maxZoom,cities,initial,pinched,rainStations,hourlyStations,radar,lightningPoints:await page.locator('#liPoints circle').count(),giiPoints:await page.locator('#points rect').count(),clock:await page.locator('#clock').innerText(),errors};
+          const result={localPoints,selectedHorizon,regional,restored,flashGeometry,maxZoom,cities,initial,pinched,rainStations,hourlyStations,radar,lightningPoints:await page.locator('#liPoints circle').count(),giiPoints:await page.locator('#points rect').count(),clock:await page.locator('#clock').innerText(),errors};
           console.log(JSON.stringify(result));if(errors.length)throw Error('Browser errors');
           await page.screenshot({path:'replay-mobile.png',fullPage:true});
           await browser.close();
