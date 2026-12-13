@@ -5,6 +5,7 @@ from collections import defaultdict
 from datetime import date
 from pathlib import Path
 from parallax import METHOD
+from incomplete_2026 import add_outages
 root=Path("data/eumetsat-li")
 months=defaultdict(dict)
 for path in sorted((root/"daily").glob("????-??-??.json")):
@@ -90,6 +91,7 @@ for year in sorted({m[:4] for m in map_months}):
         if not rows: continue
         periods[tag]={"dates":[day for day,_ in entries],"partial_dates":{day:partial_meta[day] for day,_ in entries if day in partial_meta},"rows":rows}
     if periods:
+        add_outages(periods, selected["annee"], coords, root/"progress"/"retry-2026.json")
         payload={"schema":1,"year":int(year),"source":"EUMETSAT MTG LI LFL","radius_km":15,"timezone":"Europe/Paris","coordinate_source":"Météo-France","periods":periods}
         out=root/"yearly"/(year+"-map.json")
         out.write_text(json.dumps(payload,separators=(",",":"),ensure_ascii=False)+"\n")

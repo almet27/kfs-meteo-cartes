@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from collect import COLLECTION
 from parallax import METHOD
 
 ROOT = Path("data/eumetsat-li")
@@ -75,16 +76,33 @@ def plan(now, n):
     if not n:
         return [latest] if latest else []
 
-    # Include deferred dates in the denominator, but never schedule a date on
-    # cooldown. A month with no work left cannot prevent another from starting.
+    # This catalogue is a planning hint only. The actual downloads, including
+    # subsequent repairs by the provider, are always checked independently.
+    report = read(ROOT / "catalogue-2026.json")
+    months = report.get("months", {}) if (report.get("schema") == 1
+              and report.get("source") == COLLECTION
+              and report.get("timezone") == "Europe/Paris") else {}
+
     def month_key(m):
         end = date(2026, m, monthrange(2026, m)[1])
         closed = datetime.combine(end + timedelta(days=1), datetime.min.time(), PARIS)
         released = closed.astimezone(timezone.utc) + timedelta(hours=2) <= now
-        left = sum(d.month == m for d in due)
+        info = months.get(f"2026-{m:02d}", {})
+        gaps = info.get("gaps")
+        known = (isinstance(gaps, dict) and info.get("days") == end.day
+                 and info.get("potentially_complete") == end.day - len(gaps)
+                 and all(isinstance(v, dict) and type(v.get("map_eligible")) is bool
+                         for v in gaps.values()))
+        # Prioritise months which can be fully validated, then those with a
+        # usable map for every date. Still process every day with an outage.
+        rank = 2
+        if known:
+            rank = 0 if not gaps else 1 if all(v["map_eligible"] for v in gaps.values()) else 3
+        left = sum(d.month == m and retries.get(str(d), {}).get("reason") != "catalogue"
+                   for d in due)
         on_map = sum(d.month == m for d in partial)
-        # Fewest unvalidated days first. For ties prefer storm season.
-        return (not released, left, -on_map, not 4 <= m <= 9, m)
+        return (not released, rank, left, len(gaps) if known else 0, -on_map,
+                not 4 <= m <= 9, m)
 
     def within_month(d):
         # Try existing snapshots first. Once retried they go behind new days,
