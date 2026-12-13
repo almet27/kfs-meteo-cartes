@@ -92,9 +92,12 @@ jobs:
           const restored=await page.locator('#liPoints circle').count();
           if(await page.locator('#aromeRegionPoints rect').count())throw Error('Forecast not cleared');
           await page.locator('#chaseEnabled').check();
-          await page.waitForFunction(()=>document.querySelector('#chaseCells').textContent.includes('noyau(x) ≥45 dBZ'),{},{timeout:20000});
+          await page.waitForFunction(()=>document.querySelector('#chaseCells').textContent.includes('noyau(x) ≥35 dBZ'),{},{timeout:20000});
           const cells=await page.locator('#chaseCells').innerText();
           if(!/^([1-9][0-9]*) noyau/.test(cells))throw Error('No radar echo detected '+cells);
+          await page.waitForFunction(()=>document.querySelector('#chaseDetails').textContent.includes('CAPE prévue'),{},{timeout:20000});
+          const cellDetails=await page.locator('#chaseDetails p').allTextContents();
+          if(!cellDetails.length||cellDetails.length>8||!cellDetails.some(t=>t.includes('CAPE prévue')))throw Error('Missing cell environment');
           const initialCar=await page.locator('#chaseVehicle > g').getAttribute('transform');
           await page.locator('#chaseHeading').selectOption('90');
           await page.locator('#chaseSpeed').selectOption('50');
@@ -106,7 +109,7 @@ jobs:
           await page.waitForFunction(()=>document.querySelector('#chasePosition').textContent.includes('0.0 km parcourus'));
           const chaseRewind=await page.locator('#chasePosition').innerText();
           await page.locator('#chaseEnabled').uncheck();
-          const result={cells,initialCar,movedCar,chaseRewind,localPoints,selectedHorizon,regional,restored,flashGeometry,maxZoom,cities,initial,pinched,rainStations,hourlyStations,radar,lightningPoints:await page.locator('#liPoints circle').count(),giiPoints:await page.locator('#points rect').count(),clock:await page.locator('#clock').innerText(),errors};
+          const result={cellDetails,cells,initialCar,movedCar,chaseRewind,localPoints,selectedHorizon,regional,restored,flashGeometry,maxZoom,cities,initial,pinched,rainStations,hourlyStations,radar,lightningPoints:await page.locator('#liPoints circle').count(),giiPoints:await page.locator('#points rect').count(),clock:await page.locator('#clock').innerText(),errors};
           console.log(JSON.stringify(result));if(errors.length)throw Error('Browser errors');
           await page.screenshot({path:'replay-mobile.png',fullPage:true});
           await browser.close();
