@@ -34,7 +34,7 @@ jobs:
           assert m['case']=='laigle-20260814-15' and len(m['runs'])==5
           assert len({r['run_utc'] for r in m['runs']})==5
           for r in m['runs']:
-              assert re.fullmatch(r'arome-2026081[45]\d{2}\.json',r['file'])
+              assert re.fullmatch(r'icon-2026081[45]\d{2}\.json',r['file'])
               d=json.loads((p/r['file']).read_text())
               assert d['case']==m['case'] and d['run_utc']==r['run_utc'] and d['available_utc']==r['available_utc'] and d['interpolated'] is False
               assert len(d['points'])==r['points']==165
