@@ -108,6 +108,8 @@ jobs:
           const zones=await page.locator('#chaseZones path').evaluateAll(ns=>ns.map(n=>({area:Number(n.getAttribute('data-area-km2')),d:n.getAttribute('d')})));
           if(zones.length!==Number(cells.match(/^\d+/)[0])||zones.some(z=>z.area<=0||!z.d.endsWith('Z')||(z.d.match(/A/g)||[]).length!==2))throw Error('Invalid zone geometry');
           if(!cells.includes('≥45 dBZ)'))throw Error('Missing strong core count');
+          const bands=await page.locator('#chaseProjection path').evaluateAll(ns=>ns.map(n=>({lead:Number(n.getAttribute('data-lead-min')),opacity:Number(n.getAttribute('fill-opacity')),d:n.getAttribute('d')})));
+          if(!bands.length||bands.length%3||bands.some(b=>!b.d.endsWith('Z')||![10,20,30].includes(b.lead)||b.opacity!==({10:.32,20:.20,30:.10})[b.lead]))throw Error('Projection bands invalid');
           const areas=zones.map(z=>z.area);if(new Set(areas).size<2)throw Error('Uniform areas');
           await page.locator('#chaseZones path').first().evaluate(n=>n.setAttribute('data-test-kept','yes'));
           await page.locator('#zoomIn').click();
@@ -133,7 +135,7 @@ jobs:
           if(!(await page.locator('#approachStatus').innerText()).includes('180° · 30 km/h'))throw Error('Approach not updated');
           await page.locator('#chaseEnabled').uncheck();
           if(await page.locator('#chaseZones path').count())throw Error('Zones not cleared');
-          const result={iconCounts,zoneAreas:areas,approach,approachRows,cellDetails,cells,initialCar,movedCar,chaseRewind,localPoints,selectedHorizon,regional,restored,flashGeometry,maxZoom,cities,initial,pinched,rainStations,hourlyStations,radar,lightningPoints:await page.locator('#liPoints circle').count(),giiPoints:await page.locator('#points rect').count(),clock:await page.locator('#clock').innerText(),errors};
+          const result={projectionBands:bands.length,iconCounts,zoneAreas:areas,approach,approachRows,cellDetails,cells,initialCar,movedCar,chaseRewind,localPoints,selectedHorizon,regional,restored,flashGeometry,maxZoom,cities,initial,pinched,rainStations,hourlyStations,radar,lightningPoints:await page.locator('#liPoints circle').count(),giiPoints:await page.locator('#points rect').count(),clock:await page.locator('#clock').innerText(),errors};
           console.log(JSON.stringify(result));if(errors.length)throw Error('Browser errors');
           await page.screenshot({path:'replay-mobile.png',fullPage:true});
           await browser.close();
