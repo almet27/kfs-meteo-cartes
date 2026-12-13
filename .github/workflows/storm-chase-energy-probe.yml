@@ -1,0 +1,36 @@
+name: Storm Chase - qualify adaptive thermodynamics
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-energy-probe.yml]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests
+      - run: |
+          python - <<'PY'
+          import json,requests
+          p=[1000,975,950,925,900,850,800,700,600,500,400,300,250,200]
+          fields=['temperature_2m','relative_humidity_2m','surface_pressure','cape','convective_inhibition']+[f'{k}_{lev}hPa' for lev in p for k in ['temperature','relative_humidity','geopotential_height']]
+          base="https://single-runs-api.open-meteo.com/v1/forecast"
+          for model in ['meteofrance_arome_france_hd','icon_d2']:
+              try:
+                  r=requests.get(base,params={'latitude':48.764,'longitude':.628,'models':model,'run':'2026-08-14T18:00','hourly':','.join(fields),'timezone':'GMT','cell_selection':'nearest'},timeout=(15,75))
+                  print('PROFILE',model,r.status_code,flush=True)
+                  d=r.json()
+                  if not r.ok: print(str(d)[:500],flush=True);continue
+                  print(json.dumps({'model':model,'units':d.get('hourly_units'),'counts':{k:sum(v is not None for v in x) for k,x in d.get('hourly',{}).items() if k!='time'}},ensure_ascii=False),flush=True)
+              except Exception as e: print('PROFILE_ERROR',model,str(e)[:200],flush=True)
+          url='https://www.data.gouv.fr/api/1/datasets/'
+          r=requests.get(url,params={'q':'données climatologiques de base horaires','page_size':5},timeout=30)
+          print('STATIONS HTTP',r.status_code,flush=True)
+          if r.ok:
+              print(json.dumps([{'title':d['title'],'id':d['id'],'resources':[{'title':x['title'],'url':x['url']} for x in d.get('resources',[]) if '61' in x.get('title','')][:6]} for d in r.json()['data']],ensure_ascii=False),flush=True)
+          PY
