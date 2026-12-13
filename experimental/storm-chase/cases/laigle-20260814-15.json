@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "id": "laigle-20260814-15",
+  "title": "Nuit orageuse de L'Aigle",
+  "timezone": "Europe/Paris",
+  "start_utc": "2026-08-14T16:00:00Z",
+  "end_utc": "2026-08-15T06:00:00Z",
+  "reference": {
+    "name": "L'Aigle",
+    "lat": 48.764,
+    "lon": 0.628
+  },
+  "bounds_wsen": [
+    -1,
+    47.5,
+    2.5,
+    50
+  ],
+  "mode": "historical_replay",
+  "status": "archive_qualification",
+  "sources": {
+    "radar": {
+      "status": "access_unconfirmed",
+      "provider": "Météo-France / AERIS"
+    },
+    "piaf": {
+      "status": "archive_access_unconfirmed",
+      "provider": "Météo-France BDAP"
+    },
+    "arome_hd": {
+      "status": "archive_access_unconfirmed",
+      "provider": "Météo-France"
+    },
+    "mtg_gii": {
+      "status": "qualification_running",
+      "collection": "EO:EUM:DAT:0683"
+    },
+    "mtg_li": {
+      "status": "qualification_running",
+      "collection": "EO:EUM:DAT:0691"
+    }
+  },
+  "constraints": {
+    "no_future_observations": true,
+    "original_model_runs_only": true,
+    "missing_data_explicit": true,
+    "operational_navigation": false
+  }
+}
