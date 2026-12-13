@@ -65,8 +65,9 @@ function radarTracks(frames){
   const ratio=p.area/Math.max(1,a.area),trend=p.peak>a.peak&&ratio>=.8||ratio>=1.5&&p.peak>=a.peak?'renforcement':p.peak<a.peak&&ratio<=1.2||ratio<=.65&&p.peak<=a.peak?'affaiblissement':'peu évolutif';
   const east=(p.lon-a.lon)*111.195*Math.cos(p.lat*Math.PI/180)*6,north=(p.lat-a.lat)*111.195*6,speed=Math.hypot(east,north);
   const e1=(b.lon-a.lon)*111.195*Math.cos(p.lat*Math.PI/180)*12,n1=(b.lat-a.lat)*111.195*12,e2=(p.lon-b.lon)*111.195*Math.cos(p.lat*Math.PI/180)*12,n2=(p.lat-b.lat)*111.195*12;
-  if(speed<8||speed>130||Math.hypot(e1-e2,n1-n2)>35)return {...p,motion:null,trend};
-  return {...p,trend,motion:{speed,heading:(Math.atan2(east,north)*180/Math.PI+360)%360,lat:p.lat+north*.5/111.195,lon:p.lon+east*.5/(111.195*Math.cos(p.lat*Math.PI/180))}};
+  const intensityDelta=p.peak-a.peak;
+  if(speed<8||speed>130||Math.hypot(e1-e2,n1-n2)>35)return {...p,motion:null,trend,intensityDelta};
+  return {...p,trend,intensityDelta,motion:{speed,heading:(Math.atan2(east,north)*180/Math.PI+360)%360,lat:p.lat+north*.5/111.195,lon:p.lon+east*.5/(111.195*Math.cos(p.lat*Math.PI/180))}};
  });
 }
 function cellEnvironment(e,d,at){
@@ -92,20 +93,21 @@ function closestVirtualApproach(cell,car,heading,speed,observedAt,at){
  const best=rows.reduce((a,b)=>a.distance<=b.distance?a:b);
  return {best,rows,horizon:rows.at(-1).minute,age,atLimit:best.minute===rows.at(-1).minute};
 }
-function projectionBands(e){
- if(!e?.motion||typeof e.zone!=="string"||![e.lat,e.lon,e.motion.lat,e.motion.lon,e.motion.speed].every(Number.isFinite)||e.motion.speed<8||e.motion.speed>130)return [];
- const match=e.zone.match(/^M(-?[\d.]+) (-?[\d.]+)A([\d.]+) ([\d.]+) (-?[\d.]+) 0 1 (-?[\d.]+) (-?[\d.]+)A/);
- if(!match)return [];
- const [sx,sy,rx,ry,angle,ex,ey]=match.slice(1).map(Number);
- if(![sx,sy,rx,ry,angle,ex,ey].every(Number.isFinite)||rx<=0||ry<=0)return [];
- const x=(sx+ex)/2,y=(sy+ey)/2,vx=(e.motion.lon-e.lon)*46,vy=-(e.motion.lat-e.lat)*65,L=Math.hypot(vx,vy);
- if(L<.01)return [];
- const ux=vx/L,uy=vy/L,nx=-uy,ny=ux,a=angle*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a);
- const forward=Math.hypot(rx*(ux*ca+uy*sa),ry*(-ux*sa+uy*ca)),cross=Math.hypot(rx*(nx*ca+ny*sa),ry*(-nx*sa+ny*ca));
- const width=[1,1.2,1.6,2.1],opacity=[.32,.20,.10],out=[];
- const point=(i,sign)=>[x+ux*(forward+L*i/3)+nx*cross*width[i]*sign,y+uy*(forward+L*i/3)+ny*cross*width[i]*sign];
- const f=p=>p.map(v=>v.toFixed(3)).join(" ");
- for(let i=0;i<3;i++){const p=[point(i,1),point(i+1,1),point(i+1,-1),point(i,-1)];out.push({d:"M"+p.map(f).join("L")+"Z",opacity:opacity[i],from:i*10,to:(i+1)*10})}
- return out;
+function zoneGeometry(e){
+ const m=e?.zone?.match(/^M(-?[\d.]+) (-?[\d.]+)A([\d.]+) ([\d.]+) (-?[\d.]+) 0 1 (-?[\d.]+) (-?[\d.]+)A/);
+ if(!m)return null;
+ const [sx,sy,rx,ry,angle,ex,ey]=m.slice(1).map(Number);
+ if(![sx,sy,rx,ry,angle,ex,ey].every(Number.isFinite)||rx<=0||ry<=0)return null;
+ const a=angle*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a);
+ return {x:(sx+ex)/2,y:(sy+ey)/2,rx,ry,ca,sa,top:Math.hypot(rx*sa,ry*ca)};
 }
-export {projectionBands,echoZone,distanceKm,driveVirtual,radarEchoes,radarTracks,cellEnvironment,closestVirtualApproach};
+function attachedTrack(e){
+ const g=zoneGeometry(e);
+ if(!g||!e.motion||![e.lat,e.lon,e.motion.lat,e.motion.lon,e.motion.speed].every(Number.isFinite)||e.motion.speed<8||e.motion.speed>130)return null;
+ const vx=(e.motion.lon-e.lon)*46,vy=-(e.motion.lat-e.lat)*65,L=Math.hypot(vx,vy);
+ if(L<.01)return null;
+ const ux=vx/L,uy=vy/L,r=1/Math.hypot((ux*g.ca+uy*g.sa)/g.rx,(-ux*g.sa+uy*g.ca)/g.ry);
+ const x=g.x+ux*r,y=g.y+uy*r;
+ return {x,y,x2:x+vx,y2:y+vy,ux,uy};
+}
+export {zoneGeometry,attachedTrack,echoZone,distanceKm,driveVirtual,radarEchoes,radarTracks,cellEnvironment,closestVirtualApproach};
