@@ -1,0 +1,50 @@
+name: Storm Chase - validate virtual road controls
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-road-tests.yml, experimental/storm-chase/replay-roads.mjs, experimental/storm-chase/replay.html]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experimental/storm-chase
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check experimental/storm-chase/replay-roads.mjs
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('experimental/storm-chase/replay.html').read_text()
+          Path('replay-check.mjs').write_text(s.split('<script type="module">')[1].split('</script>')[0])
+          PY
+          node --check replay-check.mjs
+          cat > road-check.mjs <<'JS'
+          import assert from 'node:assert/strict';
+          import {roadGraph,roadChoices,virtualRoadStep,nearestRoadNode,roadHeading} from './experimental/storm-chase/replay-roads.mjs';
+          const d={schema:1,case:'laigle-20260814-15',provider:'Geofabrik',snapshot_label:'2026-01-01',snapshot_precision:'dated regional extract, not exact event date',source:'OpenStreetMap contributors',license:'ODbL 1.0',ways:[
+           {highway:'secondary',name:'Test A',nodes:[1,2,3],geometry:[[.6,48.7],[.61,48.7],[.62,48.7]],oneway:'yes'},
+           {highway:'residential',name:'Test B',nodes:[2,4],geometry:[[.61,48.7],[.61,48.71]],oneway:'no'},
+           {highway:'residential',name:'Test C',nodes:[5,4],geometry:[[.61,48.72],[.61,48.71]],oneway:'-1'}]};
+          const g=roadGraph(d);
+          assert(g);
+          assert.equal(roadChoices(g,2,1).length,2);
+          assert(!g.edges.get(3)?.some(e=>e.to===2));
+          assert(g.edges.get(4).some(e=>e.to===5));
+          assert(!g.edges.get(5)?.some(e=>e.to===4));
+          assert.equal(nearestRoadNode(g,{lat:48.7,lon:.6}).id,1);
+          assert.equal(nearestRoadNode(g,{lat:47,lon:0}),null);
+          const s=virtualRoadStep(g,{at:1,previous:null,to:null,progress:0},5,50);
+          assert(s.waiting&&s.state.at===2&&s.remaining>0);
+          const next=virtualRoadStep(g,{...s.state,to:4},.2,30);
+          assert(next.position.lat>48.7&&next.distance<=.101);
+          assert.equal(roadHeading(g,next.state),0);
+          assert.equal(roadGraph({...d,snapshot_label:'2026-12-01'}),null);
+          console.log('Road checks: 10 assertions passed. Replay script syntax OK.');
+          JS
+          node road-check.mjs
