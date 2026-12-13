@@ -395,7 +395,7 @@ async function decodeChaseFrame(f){
 async function renderChase(at){
  const ticket=++chaseSeq;
  if(!chaseOn()){chaseScene=[];drawChase();return}
- updateCar();drawChase();
+ updateCar();chaseScene=[];drawChase();
  if($('regionField').value!=='off'){chaseScene=[];drawChase();$('chaseCells').textContent='Suivi radar masqué en mode prévision ARÔME.';return}
  const f=operaFrame(opera,at);
  if(!f||f.coverage<.85){chaseScene=[];drawChase();$('chaseCells').textContent='Radar indisponible ou couverture insuffisante pour détecter les noyaux.';return}
