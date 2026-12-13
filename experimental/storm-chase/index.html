@@ -11,6 +11,8 @@ import {trackRainEchoes} from './rain-tracker.mjs';
 import {summarizeEvidence} from './evidence-fusion.mjs';
 import {detectRadarEchoes} from './radar-palette-echoes.mjs';
 import {trackPaletteEchoes} from './palette-echo-tracker.mjs';
+import {sampleEnvironment} from './convective-environment.mjs';
+import {sampleInitiation} from './arome-initiation-adapter.mjs';
 const statusText=(id,text)=>{document.getElementById(id).textContent=text};
 const age=t=>Math.max(0,Math.round((Date.now()-t)/60000));
 const stamp=t=>new Date(t).toLocaleString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' (Paris)';
@@ -131,16 +133,52 @@ async function showObservedTracks(f,latest,seq){
  const result=trackPaletteEchoes(frames,Date.now());
  if(result.status!=='experimental'){clearTrack('Suivi non disponible : couverture insuffisante ou images incohérentes.');return}
  const list=$('real-track-list'),g=$('real-echoes');list.replaceChildren();
- const matched=result.tracks.filter(t=>t.motion!==null);
+ const matched=result.tracks.filter(t=>t.motion!==null),cards=[];
  statusText('real-track-status',matched.length+' déplacements historiques cohérents sur 10 min · '+result.tracks.length+' échos actuels. Aucune trajectoire future. Associations expérimentales.');
  for(const [i,t] of matched.slice(0,100).entries()){
   const a=t.history[0],b=t.latest;
   g.append(svg('path',{d:'M'+a.x+' '+a.y+' L'+b.x+' '+b.y,stroke:'#e2f5ff','stroke-width':1.5,'stroke-dasharray':'3 2','vector-effect':'non-scaling-stroke',fill:'none'}));
   const box=document.createElement('article');box.className='cell';
   const lines=['Écho suivi '+(i+1),'Déplacement historique : '+t.motion.speedKmh+' km/h · cap '+t.motion.bearingDeg+'°','Surface ≥ 15 mm/h : '+(t.areaTrend.percent>0?'+':'')+t.areaTrend.percent+' % en 10 min','Classe maximale : ≥ '+b.peakLowerBoundMmH+' mm/h.'];
-  for(const [j,l] of lines.entries()){const el=document.createElement(j===0?'strong':'p');el.textContent=l;box.append(el)}list.append(box);
+  for(const [j,l] of lines.entries()){const el=document.createElement(j===0?'strong':'p');el.textContent=l;box.append(el)}list.append(box);cards.push({t,box});
  }
+ if(cards.length)await annotateObservedCards(cards,f.at,seq);
  }catch{if(seq===echoSequence)clearTrack('Historique indisponible : la détection sur la dernière image reste distincte.')}
+}
+
+
+async function getAromeForTime(at){
+ const m=await sourceJSON('/api/arome-initiation/manifest.json');
+ if(!Array.isArray(m.frames)||m.frames.length>60)throw Error('manifest');
+ const row=m.frames.filter(x=>Number.isFinite(Date.parse(x.valid_utc))&&/^init-\d{10}-h\d{2}\.json$/.test(x.file)).sort((a,b)=>Math.abs(Date.parse(a.valid_utc)-at)-Math.abs(Date.parse(b.valid_utc)-at))[0];
+ if(!row||Math.abs(Date.parse(row.valid_utc)-at)>1800000)throw Error('time');
+ return {m,f:await sourceJSON('/api/arome-initiation/'+row.file)};
+}
+async function annotateObservedCards(cards,at,seq){
+ const add=(box,text)=>{const p=document.createElement('p');p.className='muted';p.textContent=text;box.append(p)};
+ const [ifs,arome,li]=await Promise.allSettled([sourceJSON('/storm-chase/ifs-environment.json'),getAromeForTime(at),sourceJSON('/api/obs-lightning-points')]);
+ if(seq!==echoSequence||!echoEnabled||Date.now()-at>720000)return;
+ const now=Date.now(),iso=new Date(at).toISOString();
+ const ld=li.status==='fulfilled'?li.value:null,lt=Date.parse(ld?.observed);
+ const electrical=ld?.state==='ready'&&ld.source==='EUMETSAT MTG-LI LFL'&&ld.limited===false&&ld.window_minutes===30&&Number.isFinite(lt)&&lt<=now+120000&&lt>=at-600000&&lt-1800000<=at-900000&&Array.isArray(ld.points)&&ld.points.length<=5000;
+ for(const {t,box} of cards){
+ const p={lat:51.6-t.latest.y/65,lon:t.latest.x/46-5.8};
+ const a=ifs.status==='fulfilled'?sampleEnvironment(ifs.value,p,iso,now):null;
+ if(a?.status==='experimental'){
+  const e=a.environment,v=e.values;
+  add(box,'IFS prévu · '+stamp(Date.parse(e.validAt))+' · maille 0,25° : MUCAPE '+v.mucape_jkg+' J/kg · cisaillement profond '+v.shear_10m_6km_ms+' m/s'+(v.srh_10m_3km_approx_m2s2!==null?' · SRH approximative '+v.srh_10m_3km_approx_m2s2+' m²/s²':''));
+  add(box,'Environnement conditionnel IFS : '+['non marqué','faible','favorable','très favorable'][v.severe_environment]+'.');
+ }else add(box,'IFS : diagnostic absent, ancien ou incomplet.');
+ const b=arome.status==='fulfilled'?sampleInitiation(arome.value.m,arome.value.f,p,iso,now):null;
+ if(b?.status==='experimental')add(box,'ARÔME HD prévu · '+stamp(Date.parse(b.validAt))+' : '+({strong_candidate:'candidat marqué',candidate:'candidat',not_listed_unknown_local_coverage:'aucun candidat listé (couverture locale inconnue)'}[b.signal])+'. CIN '+(b.cinAvailable?'disponible dans le diagnostic':'non renseigné')+'.');
+ else add(box,'ARÔME HD : diagnostic indisponible pour cette échéance.');
+ if(electrical){
+  const rad=Math.PI/180,points=ld.points.filter(q=>Number.isFinite(q.lat)&&Number.isFinite(q.lon)&&Number.isFinite(q.time)&&q.time*1000>=at-900000&&q.time*1000<=Math.min(at,lt));
+  const inside=points.filter(q=>{const x=Math.sin((q.lat-p.lat)*rad/2)**2+Math.cos(p.lat*rad)*Math.cos(q.lat*rad)*Math.sin((q.lon-p.lon)*rad/2)**2;return 12742*Math.asin(Math.sqrt(Math.min(1,x)))<=20}).length;
+  add(box,'MTG-LI : '+(inside?inside+' flashes optiques rapportés à proximité':'aucun flash rapporté à proximité')+' (20 km, 15 min précédentes). Couverture non garantie ; attribution à cet écho non établie.');
+ }else add(box,'MTG-LI : données insuffisantes pour une association temporelle.');
+ add(box,'Analyse expérimentale : aucune probabilité ni confirmation individuelle d’orage.');
+ }
 }
 
 $('real-echo-toggle').onclick=()=>{echoEnabled=!echoEnabled;$('real-echo-toggle').setAttribute('aria-pressed',String(echoEnabled));$('real-echo-toggle').textContent='Échos intenses : '+(echoEnabled?'oui':'non');loadEchoes()};
