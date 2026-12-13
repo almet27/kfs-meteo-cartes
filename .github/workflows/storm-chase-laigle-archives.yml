@@ -1,0 +1,31 @@
+name: Storm Chase - Laigle historical archives
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-laigle-archives.yml, experimental/storm-chase/probe_laigle_archives.py]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experimental/storm-chase/probe_laigle_archives.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install eumdac netCDF4
+      - name: Query actual historical GII and LFL products
+        env:
+          EUMETSAT_CONSUMER_KEY: ${{ secrets.EUMETSAT_CONSUMER_KEY }}
+          EUMETSAT_CONSUMER_SECRET: ${{ secrets.EUMETSAT_CONSUMER_SECRET }}
+        run: python experimental/storm-chase/probe_laigle_archives.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: laigle-archive-qualification
+          path: laigle-archive-report.json
+          retention-days: 30
