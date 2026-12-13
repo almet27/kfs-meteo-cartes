@@ -1,0 +1,59 @@
+name: Storm Chase - Laigle OPERA full night
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-laigle-opera-night.yml, experimental/storm-chase/export_laigle_opera_night.py]
+permissions:
+  contents: write
+concurrency:
+  group: storm-chase-laigle-opera-night
+  cancel-in-progress: false
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: experimental/storm-chase/export_laigle_opera_night.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests h5py numpy pyproj pillow
+      - name: Recover actual CIRRUS maximum reflectivity
+        run: python experimental/storm-chase/export_laigle_opera_night.py
+      - name: Validate and publish isolated historical radar archive
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json,re
+          from pathlib import Path
+          from datetime import datetime
+          from PIL import Image
+          p=Path('laigle-opera-night');m=json.loads((p/'manifest.json').read_text())
+          assert m['case']=='laigle-20260814-15' and m['source']=='EUMETNET OPERA CIRRUS' and m['quantity']=='DBZH'
+          assert 1<=len(m['frames'])<=169 and len({r['at'] for r in m['frames']})==len(m['frames'])
+          for r in m['frames']:
+              assert re.fullmatch(r'opera-2026081[45]\d{4}\.png',r['file'])
+              assert 0<=r['coverage']<=1
+              assert datetime.fromisoformat(r['availability_utc'])>=datetime.fromisoformat(r['at'])
+              with Image.open(p/r['file']) as im:
+                  assert im.size==(644,650) and im.mode=='RGBA'
+                  im.verify()
+          PY
+          ref=refs/heads/storm-chase-replay-laigle-opera
+          prev="$(git ls-remote origin "$ref" | cut -f1)"
+          export GIT_INDEX_FILE="$(mktemp)"
+          rm -f "$GIT_INDEX_FILE"
+          trap 'rm -f "$GIT_INDEX_FILE"' EXIT
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git read-tree --empty
+          for file in laigle-opera-night/manifest.json laigle-opera-night/opera-*.png; do
+            blob="$(git hash-object -w "$file")"
+            git update-index --add --cacheinfo "100644,$blob,$(basename "$file")"
+          done
+          tree="$(git write-tree)"
+          commit="$(printf 'Laigle historical OPERA CIRRUS radar archive\n' | git commit-tree "$tree")"
+          git push --force-with-lease="$ref:$prev" origin "$commit:$ref"
