@@ -5,6 +5,37 @@ function driveVirtual(p,heading,speed,minutes){
  if(lat<47.5||lat>50||lon< -1||lon>2.5)return null;
  return {lat,lon};
 }
+function echoOutline(queue,w,width,height,step){
+ const cells=new Set(queue),edges=[],starts=new Map(),stride=w+1;
+ function add(x,y,d){
+  const u=y*stride+x,v=u+[1,stride,-1,-stride][d],e={u,v,d,used:false};
+  edges.push(e);if(!starts.has(u))starts.set(u,[]);starts.get(u).push(e);
+ }
+ for(const k of cells){
+  const x=k%w,y=Math.floor(k/w);
+  if(!cells.has(k-w))add(x,y,0);
+  if(x===w-1||!cells.has(k+1))add(x+1,y,1);
+  if(!cells.has(k+w))add(x+1,y+1,2);
+  if(x===0||!cells.has(k-1))add(x,y+1,3);
+ }
+ const coord=v=>[(220.8+(v%stride*step+.5)/width*161).toFixed(3),(104+(Math.floor(v/stride)*step+.5)/height*162.5).toFixed(3)].join(" ");
+ const parts=[];
+ for(const start of edges){
+  if(start.used)continue;
+  const ring=[start.u];let e=start,closed=false;
+  for(let n=0;n<=edges.length;n++){
+   e.used=true;
+   if(e.v===start.u){closed=true;break}
+   const choices=(starts.get(e.v)||[]).filter(q=>!q.used);
+   const next=[1,0,3,2].map(turn=>choices.find(q=>q.d===(e.d+turn)%4)).find(Boolean);
+   if(!next)break;
+   if(next.d!==e.d)ring.push(e.v);
+   e=next;
+  }
+  if(closed&&ring.length>=3)parts.push("M"+ring.map(coord).join("L")+"Z");
+ }
+ return parts.join("");
+}
 function radarEchoes(rgba,width,height){
  if(width!==644||height!==650||rgba.length!==width*height*4)return [];
  const step=4,w=161,h=162,mask=new Uint8Array(w*h),used=new Uint8Array(w*h);
@@ -22,7 +53,7 @@ function radarEchoes(rgba,width,height){
   }
   if(queue.length<4)continue;
   const lon=-1+(sx/queue.length*step+2.5)/width*3.5,lat=50-(sy/queue.length*step+2.5)/height*2.5;
-  out.push({lat,lon,peak,area:queue.length*3.5/width*step*111.195*Math.cos(lat*Math.PI/180)*2.5/height*step*111.195});
+  out.push({lat,lon,peak,outline:echoOutline(queue,w,width,height,step),area:queue.length*3.5/width*step*111.195*Math.cos(lat*Math.PI/180)*2.5/height*step*111.195});
  }
  return out.sort((a,b)=>b.area-a.area).slice(0,40);
 }
@@ -63,4 +94,4 @@ function closestVirtualApproach(cell,car,heading,speed,observedAt,at){
  const best=rows.reduce((a,b)=>a.distance<=b.distance?a:b);
  return {best,rows,horizon:rows.at(-1).minute,age,atLimit:best.minute===rows.at(-1).minute};
 }
-export {distanceKm,driveVirtual,radarEchoes,radarTracks,cellEnvironment,closestVirtualApproach};
+export {echoOutline,distanceKm,driveVirtual,radarEchoes,radarTracks,cellEnvironment,closestVirtualApproach};
