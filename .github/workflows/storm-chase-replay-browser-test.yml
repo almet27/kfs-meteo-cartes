@@ -106,7 +106,8 @@ jobs:
           const cellDetails=await page.locator('#chaseDetails p').allTextContents();
           if(!cellDetails.length||cellDetails.length>16||!cellDetails.some(t=>t.includes('CAPE prévue'))||!cellDetails.some(t=>t.includes('ICON-D2 ·')&&t.includes('CIN')))throw Error('Missing cell environment');
           const zones=await page.locator('#chaseZones path').evaluateAll(ns=>ns.map(n=>({area:Number(n.getAttribute('data-area-km2')),d:n.getAttribute('d')})));
-          if(zones.length!==Number(cells.match(/^\d+/)[0])||zones.some(z=>z.area<=0||!z.d.endsWith('Z')))throw Error('Invalid zone geometry');
+          if(zones.length!==Number(cells.match(/^\d+/)[0])||zones.some(z=>z.area<=0||!z.d.endsWith('Z')||(z.d.match(/A/g)||[]).length!==2))throw Error('Invalid zone geometry');
+          if(!cells.includes('≥45 dBZ)'))throw Error('Missing strong core count');
           const areas=zones.map(z=>z.area);if(new Set(areas).size<2)throw Error('Uniform areas');
           await page.locator('#chaseZones path').first().evaluate(n=>n.setAttribute('data-test-kept','yes'));
           await page.locator('#zoomIn').click();
