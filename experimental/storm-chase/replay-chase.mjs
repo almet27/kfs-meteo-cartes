@@ -92,4 +92,20 @@ function closestVirtualApproach(cell,car,heading,speed,observedAt,at){
  const best=rows.reduce((a,b)=>a.distance<=b.distance?a:b);
  return {best,rows,horizon:rows.at(-1).minute,age,atLimit:best.minute===rows.at(-1).minute};
 }
-export {echoZone,distanceKm,driveVirtual,radarEchoes,radarTracks,cellEnvironment,closestVirtualApproach};
+function projectionBands(e){
+ if(!e?.motion||typeof e.zone!=="string"||![e.lat,e.lon,e.motion.lat,e.motion.lon,e.motion.speed].every(Number.isFinite)||e.motion.speed<8||e.motion.speed>130)return [];
+ const match=e.zone.match(/^M(-?[\d.]+) (-?[\d.]+)A([\d.]+) ([\d.]+) (-?[\d.]+) 0 1 (-?[\d.]+) (-?[\d.]+)A/);
+ if(!match)return [];
+ const [sx,sy,rx,ry,angle,ex,ey]=match.slice(1).map(Number);
+ if(![sx,sy,rx,ry,angle,ex,ey].every(Number.isFinite)||rx<=0||ry<=0)return [];
+ const x=(sx+ex)/2,y=(sy+ey)/2,vx=(e.motion.lon-e.lon)*46,vy=-(e.motion.lat-e.lat)*65,L=Math.hypot(vx,vy);
+ if(L<.01)return [];
+ const ux=vx/L,uy=vy/L,nx=-uy,ny=ux,a=angle*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a);
+ const forward=Math.hypot(rx*(ux*ca+uy*sa),ry*(-ux*sa+uy*ca)),cross=Math.hypot(rx*(nx*ca+ny*sa),ry*(-nx*sa+ny*ca));
+ const width=[1,1.2,1.6,2.1],opacity=[.32,.20,.10],out=[];
+ const point=(i,sign)=>[x+ux*(forward+L*i/3)+nx*cross*width[i]*sign,y+uy*(forward+L*i/3)+ny*cross*width[i]*sign];
+ const f=p=>p.map(v=>v.toFixed(3)).join(" ");
+ for(let i=0;i<3;i++){const p=[point(i,1),point(i+1,1),point(i+1,-1),point(i,-1)];out.push({d:"M"+p.map(f).join("L")+"Z",opacity:opacity[i],from:i*10,to:(i+1)*10})}
+ return out;
+}
+export {projectionBands,echoZone,distanceKm,driveVirtual,radarEchoes,radarTracks,cellEnvironment,closestVirtualApproach};
