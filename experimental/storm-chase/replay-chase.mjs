@@ -8,7 +8,7 @@ function driveVirtual(p,heading,speed,minutes){
 function radarEchoes(rgba,width,height){
  if(width!==644||height!==650||rgba.length!==width*height*4)return [];
  const step=4,w=161,h=162,mask=new Uint8Array(w*h),used=new Uint8Array(w*h);
- const palette=[[246,126,37,240,45],[215,43,47,250,55],[177,55,203,255,65]];
+ const palette=[[246,211,45,235,35],[246,126,37,240,45],[215,43,47,250,55],[177,55,203,255,65]];
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const i=((y*step+2)*width+x*step+2)*4;
   for(const [r,g,b,a,v] of palette)if(Math.abs(rgba[i]-r)<=3&&Math.abs(rgba[i+1]-g)<=3&&Math.abs(rgba[i+2]-b)<=3&&Math.abs(rgba[i+3]-a)<=2){mask[y*w+x]=v;break}
@@ -31,12 +31,22 @@ function radarTracks(frames){
  const [old,mid,now]=frames.map(f=>f.echoes);
  function unique(p,arr){const near=arr.map(q=>({q,d:distanceKm(p,q)})).filter(x=>x.d<=14).sort((a,b)=>a.d-b.d);return near.length&&(!near[1]||near[1].d-near[0].d>3)?near[0].q:null}
  return now.map(p=>{
-  const b=unique(p,mid);if(!b||unique(b,now)!==p)return {...p,motion:null};
-  const a=unique(b,old);if(!a||unique(a,mid)!==b)return {...p,motion:null};
+  const b=unique(p,mid);if(!b||unique(b,now)!==p)return {...p,motion:null,trend:mid.some(q=>distanceKm(p,q)<=14)?'indéterminée':'nouveau noyau détecté'};
+  const a=unique(b,old);if(!a||unique(a,mid)!==b)return {...p,motion:null,trend:'indéterminée'};
+  const ratio=p.area/Math.max(1,a.area),trend=p.peak>a.peak&&ratio>=.8||ratio>=1.5&&p.peak>=a.peak?'renforcement':p.peak<a.peak&&ratio<=1.2||ratio<=.65&&p.peak<=a.peak?'affaiblissement':'peu évolutif';
   const east=(p.lon-a.lon)*111.195*Math.cos(p.lat*Math.PI/180)*6,north=(p.lat-a.lat)*111.195*6,speed=Math.hypot(east,north);
   const e1=(b.lon-a.lon)*111.195*Math.cos(p.lat*Math.PI/180)*12,n1=(b.lat-a.lat)*111.195*12,e2=(p.lon-b.lon)*111.195*Math.cos(p.lat*Math.PI/180)*12,n2=(p.lat-b.lat)*111.195*12;
-  if(speed<8||speed>130||Math.hypot(e1-e2,n1-n2)>35)return {...p,motion:null};
-  return {...p,motion:{speed,heading:(Math.atan2(east,north)*180/Math.PI+360)%360,lat:p.lat+north*.5/111.195,lon:p.lon+east*.5/(111.195*Math.cos(p.lat*Math.PI/180))}};
+  if(speed<8||speed>130||Math.hypot(e1-e2,n1-n2)>35)return {...p,motion:null,trend};
+  return {...p,trend,motion:{speed,heading:(Math.atan2(east,north)*180/Math.PI+360)%360,lat:p.lat+north*.5/111.195,lon:p.lon+east*.5/(111.195*Math.cos(p.lat*Math.PI/180))}};
  });
 }
-export {distanceKm,driveVirtual,radarEchoes,radarTracks};
+function cellEnvironment(e,d,at){
+ if(!d||Date.parse(d.available_utc)>at||!Array.isArray(d.points))return null;
+ const i=d.valid_utc.findIndex(t=>Date.parse(t)>=at&&Date.parse(t)-at<=3600000);
+ if(i<0)return null;
+ const best=d.points.map(p=>({p,km:distanceKm(e,p)})).sort((a,b)=>a.km-b.km)[0];
+ if(!best||best.km>(d.sample_step_deg===.05?5:18))return null;
+ const cape=best.p.fields.cape[i];if(!Number.isFinite(cape))return null;
+ return {cape,km:best.km,valid:d.valid_utc[i],run:d.run_utc,step:d.sample_step_deg};
+}
+export {distanceKm,driveVirtual,radarEchoes,radarTracks,cellEnvironment};
