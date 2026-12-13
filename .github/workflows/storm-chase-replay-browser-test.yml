@@ -64,7 +64,22 @@ jobs:
           const maxZoom=await page.locator('#zoomLevel').innerText();
           if(maxZoom!=='×32.0')throw Error('Maximum zoom '+maxZoom);
           await page.locator('#zoomReset').click();
-          const result={flashGeometry,maxZoom,cities,initial,pinched,rainStations,hourlyStations,radar,lightningPoints:await page.locator('#liPoints circle').count(),giiPoints:await page.locator('#points rect').count(),clock:await page.locator('#clock').innerText(),errors};
+          const regional={};
+          for(const field of ['cape','precipitation','wind_gusts_10m','temperature_2m']){
+            await page.locator('#regionField').selectOption(field);
+            await page.waitForFunction(()=>document.querySelector('#regionStatus').textContent.includes('165/165 points'),{},{timeout:20000});
+            regional[field]=await page.locator('#aromeRegionPoints rect').count();
+            if(regional[field]!==165)throw Error('Missing regional points '+field);
+            if(await page.locator('#operaRadar').getAttribute('visibility')!=='hidden'||await page.locator('#liPoints circle').count())throw Error('Observations not hidden');
+            if(await page.locator('#regionHour option').count()!==6)throw Error('Incorrect forecast horizons');
+          }
+          await page.locator('#regionHour').selectOption({index:2});
+          await page.waitForFunction(()=>document.querySelector('#regionStatus').textContent.includes('03:00'));
+          await page.locator('#regionField').selectOption('off');
+          await page.waitForFunction(()=>document.querySelector('#operaRadar').getAttribute('visibility')==='visible'&&document.querySelectorAll('#liPoints circle').length>0,{},{timeout:20000});
+          const restored=await page.locator('#liPoints circle').count();
+          if(await page.locator('#aromeRegionPoints rect').count())throw Error('Forecast not cleared');
+          const result={regional,restored,flashGeometry,maxZoom,cities,initial,pinched,rainStations,hourlyStations,radar,lightningPoints:await page.locator('#liPoints circle').count(),giiPoints:await page.locator('#points rect').count(),clock:await page.locator('#clock').innerText(),errors};
           console.log(JSON.stringify(result));if(errors.length)throw Error('Browser errors');
           await page.screenshot({path:'replay-mobile.png',fullPage:true});
           await browser.close();
