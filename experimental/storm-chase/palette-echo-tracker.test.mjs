@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {trackPaletteEchoes} from './palette-echo-tracker.mjs';
+const now=Date.parse('2026-12-13T08:00:00Z');
+const e=(x,y=250,areaKm2=20)=>({x,y,areaKm2,peakLowerBoundMmH:15});
+const f=(i,echoes)=>({at:new Date(now-(2-i)*300000).toISOString(),coverage:1,echoes});
+const track=(a,b,c)=>trackPaletteEchoes([f(0,a),f(1,b),f(2,c)],now).tracks;
+let t=track([e(100)],[e(102)],[e(104,250,30)])[0];
+assert.equal(t.state,'matched');assert.ok(t.motion);assert.equal(t.areaTrend.percent,50);assert.ok(t.variability.minSpeedKmh>0);
+t=track([e(100),e(110)],[e(100),e(110)],[e(105)])[0];assert.equal(t.state,'possible_merge');assert.equal(t.motion,null);assert.equal(t.association.predecessors,2);
+let ts=track([e(105)],[e(105)],[e(100),e(110)]);assert.ok(ts.every(t=>t.state==='possible_split'&&t.motion===null));
+ts=track([e(100),e(104)],[e(100),e(104)],[e(101),e(103)]);assert.ok(ts.every(t=>t.state==='ambiguous'&&t.motion===null));
+t=track([],[],[e(100)])[0];assert.equal(t.state,'new_detection');assert.equal(t.motion,null);
+assert.equal(trackPaletteEchoes([f(0,[]),f(2,[])],now).status,'stale_or_gap');
+assert.equal(trackPaletteEchoes([f(0,[]),f(1,[]),{...f(2,[]),coverage:.6}],now).status,'coverage_or_invalid');
+console.log('7 synthetic tracking scenarios passed');
