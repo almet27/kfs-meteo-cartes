@@ -1,0 +1,26 @@
+function lightningReplayWindow(m,at){
+ if(m?.schema!==1||m.case!=="laigle-20260814-15"||m.source!=="EUMETSAT MTG LI LFL"||!Array.isArray(m.frames)||m.frames.length>86||!Number.isFinite(at))return null;
+ const from=at-1800000,seen=new Set(),rows=[];
+ for(const r of m.frames){
+  const a=Date.parse(r?.start_utc),b=Date.parse(r?.end_utc),c=Date.parse(r?.availability_utc);
+  if(!Number.isFinite(a)||!Number.isFinite(b)||!Number.isFinite(c)||b-a<570000||b-a>630000||c<b||!/^li-2026081[45]\d{6}\.json$/.test(r.file)||!Number.isInteger(r.count)||r.count<0||r.count>20000||seen.has(r.file))return null;
+  seen.add(r.file);
+  if(c<=at&&b>from&&a<at)rows.push(r);
+ }
+ return {from,at,rows};
+}
+function lightningReplayPoints(window,docs){
+ const points=new Map(),intervals=[];
+ if(!window||!Array.isArray(docs))return null;
+ for(const {row,doc} of docs){
+  if(!window.rows.includes(row)||doc?.schema!==1||doc.case!=="laigle-20260814-15"||doc.source!=="EUMETSAT MTG LI LFL"||doc.mode!=="historical_observed"||doc.kind!=="optical_lightning_flash_not_ground_impact"||doc.parallax!=="EUMETSAT-SSP0-ice-CTH-2005-2018"||doc.start_utc!==row.start_utc||doc.end_utc!==row.end_utc||doc.availability_utc!==row.availability_utc||!Array.isArray(doc.points)||doc.points.length!==row.count)continue;
+  const a=Date.parse(row.start_utc),b=Date.parse(row.end_utc);
+  if(doc.points.some(p=>!Number.isFinite(p?.lat)||!Number.isFinite(p?.lon)||p.lat<47.5||p.lat>50||p.lon< -1||p.lon>2.5||!Number.isInteger(p.ts)||p.ts*1000<a||p.ts*1000>=b||typeof p.id!=="string"))continue;
+  intervals.push([Math.max(a,window.from),Math.min(b,window.at)]);
+  for(const p of doc.points)if(p.ts*1000>=window.from&&p.ts*1000<=window.at)points.set(p.id,p);
+ }
+ let covered=0,cursor=window.from;
+ for(const [a,b] of intervals.sort((x,y)=>x[0]-y[0])){if(b>cursor){covered+=b-Math.max(a,cursor);cursor=b}}
+ return {points:[...points.values()],coverage:covered/1800000,decoded:intervals.length};
+}
+export {lightningReplayWindow,lightningReplayPoints};
