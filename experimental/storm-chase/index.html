@@ -69,7 +69,7 @@ function renderRealRadar(d,t){
  probe.onload=()=>{if(seq!==radarSequence)return;if(Date.now()-t>720000){clearRealRadar('Radar ancien : image masquée.');return}if(probe.naturalWidth!==2920||probe.naturalHeight!==2940){clearRealRadar('Dimensions radar inattendues.');return}realRadar.setAttribute('href',url);realRadar.setAttribute('visibility','visible');radarAt=t;statusText('real-map-status','Observation du '+stamp(t)+' · radar HD · '+age(t)+' min')};
  probe.onerror=()=>{if(seq===radarSequence)clearRealRadar('Image radar indisponible.')};probe.src=url;
 }
-function setView(x,y,w){w=Math.max(90,Math.min(730,w));const h=w*735/730;x=Math.max(0,Math.min(730-w,x));y=Math.max(0,Math.min(735-h,y));realView=[x,y,w,h];realMap.setAttribute('viewBox',realView.join(' '));paintRealGPS();paintRealLightning()}
+function setView(x,y,w){w=Math.max(90,Math.min(730,w));const h=w*735/730;x=Math.max(0,Math.min(730-w,x));y=Math.max(0,Math.min(735-h,y));realView=[x,y,w,h];realMap.setAttribute('viewBox',realView.join(' '));paintRealGPS()}
 function paintRealGPS(){
  const g=$('real-gps');if(!localPosition||Date.now()-lastPositionAt>15000){g.style.display='none';return}
  const [x,y]=realXY(localPosition);if(x<0||y<0||x>730||y>735){g.style.display='none';return}
@@ -95,10 +95,9 @@ function paintRealLightning(){
  if(!liEnabled){statusText('real-li-status','Calque foudre désactivé.');return}
  if(liAt===null)return;
  if(Date.now()-liAt>600000){clearRealLightning('Foudre ancienne : points masqués.');return}
- const s=realView[2]/730;
- const frag=document.createDocumentFragment();
- for(const p of liPoints){const old=liAt-p.time>900000;frag.append(svg('circle',{cx:p.x,cy:p.y,r:(old?3:4)*s,fill:old?'#e7a44d':'#fff27a',stroke:'#27303a','stroke-width':.9*s,opacity:old?.65:.95}));}
- g.append(frag);statusText('real-li-status','MTG-LI · '+liPoints.length+' flashes optiques sur la carte · 30 min · '+stamp(liAt)+(liLimited?' · flux limité':'')+'. Jaune : 15 dernières minutes ; orange : plus anciens. Pas des impacts au sol.');
+ const groups=[[],[]];
+ for(const p of liPoints)groups[liAt-p.time>900000?0:1].push('M'+p.x.toFixed(2)+' '+p.y.toFixed(2)+'h.01');
+ groups.forEach((parts,i)=>{if(parts.length)g.append(svg('path',{d:parts.join(' '),fill:'none',stroke:i?'#fff27a':'#e7a44d','stroke-width':i?6:4,'stroke-linecap':'round','vector-effect':'non-scaling-stroke',opacity:i?.95:.65}));});statusText('real-li-status','MTG-LI · '+liPoints.length+' flashes optiques sur la carte · 30 min · '+stamp(liAt)+(liLimited?' · flux limité':'')+'. Jaune : 15 dernières minutes ; orange : plus anciens. Pas des impacts au sol.');
 }
 $('real-li-toggle').onclick=()=>{liEnabled=!liEnabled;$('real-li-toggle').setAttribute('aria-pressed',String(liEnabled));$('real-li-toggle').textContent='Éclairs : '+(liEnabled?'oui':'non');paintRealLightning()};
 let gestures=false,gesture=null;
