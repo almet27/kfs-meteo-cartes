@@ -66,8 +66,8 @@ function radarTracks(frames){
   const east=(p.lon-a.lon)*111.195*Math.cos(p.lat*Math.PI/180)*6,north=(p.lat-a.lat)*111.195*6,speed=Math.hypot(east,north);
   const e1=(b.lon-a.lon)*111.195*Math.cos(p.lat*Math.PI/180)*12,n1=(b.lat-a.lat)*111.195*12,e2=(p.lon-b.lon)*111.195*Math.cos(p.lat*Math.PI/180)*12,n2=(p.lat-b.lat)*111.195*12;
   const intensityDelta=p.peak-a.peak;
-  if(speed<8||speed>130||Math.hypot(e1-e2,n1-n2)>35)return {...p,motion:null,trend,intensityDelta};
-  return {...p,trend,intensityDelta,motion:{speed,heading:(Math.atan2(east,north)*180/Math.PI+360)%360,lat:p.lat+north*.5/111.195,lon:p.lon+east*.5/(111.195*Math.cos(p.lat*Math.PI/180))}};
+  if(speed<8||speed>130||Math.hypot(e1-e2,n1-n2)>35)return {...p,motion:null,trend,intensityDelta,areaRatio:ratio};
+  return {...p,trend,intensityDelta,areaRatio:ratio,motion:{speed,heading:(Math.atan2(east,north)*180/Math.PI+360)%360,lat:p.lat+north*.5/111.195,lon:p.lon+east*.5/(111.195*Math.cos(p.lat*Math.PI/180))}};
  });
 }
 function cellEnvironment(e,d,at){
@@ -110,4 +110,56 @@ function attachedTrack(e){
  const x=g.x+ux*r,y=g.y+uy*r;
  return {x,y,x2:x+vx,y2:y+vy,ux,uy};
 }
-export {zoneGeometry,attachedTrack,echoZone,distanceKm,driveVirtual,radarEchoes,radarTracks,cellEnvironment,closestVirtualApproach};
+function evolutionScore(e){
+ if(!Number.isFinite(e?.intensityDelta)||!Number.isFinite(e?.areaRatio)||e.areaRatio<=0)return null;
+ return Math.max(-5,Math.min(5,Math.round(2*e.intensityDelta/10+3*Math.log2(e.areaRatio))));
+}
+function matchEcho(p,arr){
+ const near=arr.filter(q=>q.threshold===p.threshold).map(q=>({q,d:distanceKm(p,q)})).filter(x=>x.d<=14).sort((a,b)=>a.d-b.d);
+ return near.length&&(!near[1]||near[1].d-near[0].d>3)?near[0].q:null;
+}
+function cellHistory(frames,selected){
+ const rows=[...frames].sort((a,b)=>b.t-a.t);if(!rows.length)return [];
+ let p=rows[0].echoes.find(e=>e.lat===selected.lat&&e.lon===selected.lon&&e.threshold===selected.threshold);if(!p)return [];
+ const out=[{...p,t:rows[0].t}];
+ for(let i=1;i<rows.length;i++){
+  if(rows[i-1].t-rows[i].t!==300000)break;
+  const q=matchEcho(p,rows[i].echoes);if(!q||matchEcho(q,rows[i-1].echoes)!==p)break;
+  p=q;out.push({...p,t:rows[i].t});
+ }
+ return out.reverse();
+}
+function zoneContains(e,lat,lon,dx=0,dy=0){
+ const g=zoneGeometry(e);if(!g||![lat,lon,dx,dy].every(Number.isFinite))return false;
+ const x=(lon+5.8)*46-g.x-dx,y=(51.6-lat)*65-g.y-dy;
+ return ((x*g.ca+y*g.sa)/g.rx)**2+((-x*g.sa+y*g.ca)/g.ry)**2<=1;
+}
+function cellFlashHistory(history,points,intervals){
+ if(history.length<2)return [];
+ const out=[];
+ for(let i=1;i<history.length;i++){
+  const a=history[i-1].t,b=history[i].t;
+  let cursor=a;for(const [lo,hi] of [...intervals].sort((x,y)=>x[0]-y[0])){if(lo>cursor)break;if(hi>cursor)cursor=hi;if(cursor>=b)break}
+  const complete=cursor>=b;
+  let n=0;if(complete)for(const p of points){const t=p.ts*1000;if(t<a||t>=b)continue;const e=t-a<=b-t?history[i-1]:history[i];if(zoneContains(e,p.lat,p.lon))n++}
+  out.push({t:b,count:complete?n:null});
+ }
+ return out;
+}
+function historicalCityScenario(e,cities,observedAt,at){
+ if(!e?.motion||!zoneGeometry(e)||![observedAt,at,e.motion.lat,e.motion.lon,e.motion.speed].every(Number.isFinite)||e.motion.speed<8||e.motion.speed>130||at<observedAt||at-observedAt>600000)return [];
+ const age=(at-observedAt)/60000,dx=(e.motion.lon-e.lon)*46/30,dy=-(e.motion.lat-e.lat)*65/30;
+ const groups=[[],[]],seen=new Set();
+ for(const c of cities){
+  if(!Array.isArray(c)||typeof c[0]!=="string"||!Number.isFinite(c[1])||!Number.isFinite(c[2])||zoneContains(e,c[2],c[1],dx*age,dy*age))continue;
+  for(let m=Math.ceil(age)+1;m<=60;m++){
+   if(!zoneContains(e,c[2],c[1],dx*m,dy*m))continue;
+   const key=c[0].toLowerCase();if(seen.has(key))break;seen.add(key);
+   const p={lat:e.lat+(e.motion.lat-e.lat)*m/30,lon:e.lon+(e.motion.lon-e.lon)*m/30};
+   if(p.lat<47.5||p.lat>50||p.lon< -1||p.lon>2.5)break;
+   groups[m<=30?0:1].push({name:c[0],distance:distanceKm(p,{lat:c[2],lon:c[1]}),minute:m});break;
+  }
+ }
+ return groups.map((rows,i)=>({from:i*30,to:(i+1)*30,cities:rows.sort((a,b)=>a.distance-b.distance||a.minute-b.minute).slice(0,5).map(r=>r.name)}));
+}
+export {evolutionScore,cellHistory,zoneContains,cellFlashHistory,historicalCityScenario,zoneGeometry,attachedTrack,echoZone,distanceKm,driveVirtual,radarEchoes,radarTracks,cellEnvironment,closestVirtualApproach};
