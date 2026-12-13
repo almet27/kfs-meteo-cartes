@@ -30,7 +30,7 @@ jobs:
           EUMETSAT_CONSUMER_SECRET: ${{ secrets.EUMETSAT_CONSUMER_SECRET }}
         run: python experimental/storm-chase/export_mtg_gii.py --output /tmp/storm-chase-gii.json
       - name: Publish validated experimental native centres
-        timeout-minutes: 2
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -68,16 +68,28 @@ jobs:
               with urllib.request.urlopen(req,timeout=25) as resp:return json.loads(resp.read(4000000))
           api('/branches/'+branch)
           payload={'branch':branch,'message':'Update experimental MTG GII regional indices','content':base64.b64encode(json.dumps(new,separators=(',',':'),allow_nan=False).encode()).decode()}
-          try:old=api(endpoint+'?ref='+branch)
-          except urllib.error.HTTPError as e:
-              if e.code!=404:raise
-          else:
-              assert old['encoding']=='base64'
-              prior=json.loads(base64.b64decode(old['content']))
-              if parse(prior['observed_end_utc'])>=end:
-                  print('No newer observation; retain previous file')
-                  raise SystemExit(0)
-              payload['sha']=old['sha']
-          result=api(endpoint,'PUT',payload)
-          print('Publication:',result['commit']['sha'],'Observed end:',new['observed_end_utc'],'Centres:',n)
+          def publish(path,doc,stamp_key):
+              body={'branch':branch,'message':'Update experimental MTG GII regional indices',
+                    'content':base64.b64encode(json.dumps(doc,separators=(',',':'),allow_nan=False).encode()).decode()}
+              try:old=api(path+'?ref='+branch)
+              except urllib.error.HTTPError as e:
+                  if e.code!=404:raise
+              else:
+                  assert old['encoding']=='base64'
+                  prior=json.loads(base64.b64decode(old['content']))
+                  if parse(prior[stamp_key])>=parse(doc[stamp_key]):
+                      print('Retain current or newer file:',path)
+                      return
+                  body['sha']=old['sha']
+              result=api(path,'PUT',body)
+              print('Publication:',result['commit']['sha'],path)
+          # Six bounded ten-minute slots. Keep original centres and only the
+          # three fields consumed by the history UI. Do not invent missing frames.
+          archived={k:v for k,v in new.items() if k!='fields'}
+          archived['fields']={k:new['fields'][k] for k in ('lifted_index','k_index','prec_water_total')}
+          slot=int(end.timestamp()//600)%6
+          archive_path='/contents/storm-chase-data/gii-history/slot-'+str(slot)+'.json'
+          publish(endpoint,new,'observed_end_utc')
+          publish(archive_path,archived,'observed_end_utc')
+          print('Observed end:',new['observed_end_utc'],'Centres:',n,'Archive slot:',slot)
           PY
