@@ -1,0 +1,36 @@
+name: Storm Chase - qualify historical AROME HD runs
+on:
+  push:
+    branches: [experimental/storm-chase]
+    paths: [.github/workflows/storm-chase-arome-archive-test.yml]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests
+      - name: Query original individual forecast runs at Laigle
+        run: |
+          python - <<'PY'
+          import requests,json
+          base='https://single-runs-api.open-meteo.com/v1/forecast'
+          for run in ['2026-08-14T12:00','2026-08-14T15:00','2026-08-14T18:00','2026-08-14T21:00','2026-08-15T00:00']:
+              q={'latitude':48.764,'longitude':0.628,'models':'meteofrance_arome_france_hd','run':run,'hourly':'precipitation,cape,wind_gusts_10m,temperature_2m','timezone':'GMT','cell_selection':'nearest'}
+              try:
+                  r=requests.get(base,params=q,timeout=60)
+                  d=r.json()
+                  print('Run',run,'HTTP',r.status_code,flush=True)
+                  if r.status_code!=200:
+                      print('Reason',str(d.get('reason',''))[:300],flush=True);continue
+                  h=d['hourly']
+                  times=h['time']
+                  assert all(len(v)==len(times) for v in h.values())
+                  rows=[{k:v[i] for k,v in h.items()} for i,t in enumerate(times) if '2026-08-14T16:00'<=t<='2026-08-15T06:00' and t>=run]
+                  print(json.dumps({'run':run,'returned_lat':d.get('latitude'),'returned_lon':d.get('longitude'),'units':d.get('hourly_units'),'rows':rows},allow_nan=False),flush=True)
+              except Exception as e: print('Qualification error',type(e).__name__,flush=True)
+          PY
