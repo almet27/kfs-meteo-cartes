@@ -112,13 +112,21 @@ def collect_day(key):
         seen.add(name)
         save()
     # Only complete or explicitly high-coverage partial days are published.
-    hole=gaps(day,[(items[n][2],items[n][3]) for n in seen])
+    spans=[(items[n][2],items[n][3]) for n in seen]
+    hole=gaps(day,spans)
+    cursor=start; seconds=0.; largest=0.
+    for a,b in sorted(spans):
+        a,b=max(a,start),min(b,stop)
+        if a>cursor: largest=max(largest,(a-cursor).total_seconds())
+        if b>cursor: seconds+=(b-max(a,cursor)).total_seconds(); cursor=b
+    largest=max(largest,(stop-cursor).total_seconds())
+    fraction=seconds/(stop-start).total_seconds()
     if hole and not hole["map_eligible"]:
         print("DEFERRED",key,len(seen),len(items),flush=True)
         return
     write(out,{**META,"date":key,"complete":hole is None,
-               "coverage_fraction":1 if hole is None else hole["coverage_fraction"],
-               "max_gap_seconds":0 if hole is None else hole["max_gap_seconds"],
+               "coverage_fraction":round(fraction,6),
+               "max_gap_seconds":largest,
                "counts":counts})
     cp.unlink(missing_ok=True)
     print("PUBLISHED",key,sum(counts),"optical flashes",flush=True)
