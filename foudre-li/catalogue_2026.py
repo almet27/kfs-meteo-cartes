@@ -46,8 +46,12 @@ def gaps(day, spans):
 
 
 def inspect_month(month, collection):
-    dates = [date(2026, month, d) for d in range(1, monthrange(2026, month)[1] + 1)]
-    if bounds(dates[-1])[1] > datetime.now(UTC) - timedelta(hours=2):
+    # Include released days of the current month; never inspect a day before
+    # the existing two-hour provider availability delay has elapsed.
+    cutoff = datetime.now(UTC) - timedelta(hours=2)
+    dates = [day for d in range(1, monthrange(2026, month)[1] + 1)
+             if bounds(day := date(2026, month, d))[1] <= cutoff]
+    if not dates:
         return
     findings = {}
     seen = set()
