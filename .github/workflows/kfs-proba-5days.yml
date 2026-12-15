@@ -12,7 +12,11 @@ on:
       - tests/test-proba-ensembles.cjs
       - .github/workflows/kfs-proba-5days.yml
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '7,22,37,52 * * * *'
+  # Recovery when GitHub's scheduled jobs are delayed or dropped.
+  workflow_run:
+    workflows: ["KFS France - J+4 et J+5 IFS GFS", "KFS DIAGRAMME - ECMWF ENS direct backup"]
+    types: [completed]
 permissions:
   contents: write
 concurrency:
@@ -20,6 +24,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   check:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -86,7 +91,7 @@ jobs:
             const expected=JSON.parse(fs.readFileSync('proba/points-ecmwf.json','utf8')).zones;
             const gridChanged=JSON.stringify(data.zone_points)!==JSON.stringify(expected);
             console.log('Ensemble grid changed:',gridChanged);
-            const rebuild=process.env.EVENT_NAME!=='schedule'||gridChanged||decisions.some(Boolean);
+            const rebuild=['push','workflow_dispatch'].includes(process.env.EVENT_NAME)||gridChanged||decisions.some(Boolean);
             fs.appendFileSync(process.env.GITHUB_OUTPUT,'rebuild='+rebuild+'\n');
           })().catch(e=>{console.error(e);process.exitCode=1;});
           NODE
