@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "status": "illustrative_model_maps",
-  "generated_utc": "2026-12-15T15:06:59.396290+00:00",
-  "source_generated_utc": "2026-12-15T15:02:59.239084+00:00",
+  "generated_utc": "2026-12-15T15:11:53.952599+00:00",
+  "source_generated_utc": "2026-12-15T15:08:44.133883+00:00",
   "charts_generated_utc": "2026-12-15T08:58:13.725918+00:00",
   "source": "ECMWF Open Data (CC BY 4.0), NOAA GFS si disponible",
   "not_weekly_anomalies": true,
@@ -12,7 +12,7 @@
       "step_h": 72,
       "path": "forecast-maps/tendance/tendance-carte-j3.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-j3.png",
-      "size_bytes": 790963,
+      "size_bytes": 790505,
       "run_utc": {
         "ifs": "2026-12-15T00:00:00+00:00",
         "aifs": "2026-12-15T00:00:00+00:00",
@@ -32,15 +32,8 @@
       "risk_status": "altitude_filtered_georeferenced",
       "risks": {
         "neige": {
-          "status": "relief_uniquement",
-          "max": 0,
-          "unit": "mm équiv. eau/6h",
-          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 49 zones échantillonnées",
-          "mountain_signal": true,
-          "mountain_max": 12.4,
-          "lowland_sample_count": 0,
-          "highland_sample_count": 49,
-          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
+          "status": "indisponible",
+          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
         },
         "verglas": {
           "status": "indisponible",
@@ -761,7 +754,7 @@
       "step_h": 168,
       "path": "forecast-maps/tendance/tendance-carte-j7.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-j7.png",
-      "size_bytes": 787379,
+      "size_bytes": 787068,
       "run_utc": {
         "ifs": "2026-12-15T00:00:00+00:00",
         "aifs": "2026-12-15T00:00:00+00:00",
@@ -780,15 +773,8 @@
       "risk_status": "altitude_filtered_georeferenced",
       "risks": {
         "neige": {
-          "status": "relief_uniquement",
-          "max": 0,
-          "unit": "mm équiv. eau/6h",
-          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 18 zones échantillonnées",
-          "mountain_signal": true,
-          "mountain_max": 5.5,
-          "lowland_sample_count": 0,
-          "highland_sample_count": 18,
-          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
+          "status": "indisponible",
+          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
         },
         "verglas": {
           "status": "indisponible",
@@ -1509,7 +1495,7 @@
       "step_h": 240,
       "path": "forecast-maps/tendance/tendance-carte-j10.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-j10.png",
-      "size_bytes": 756434,
+      "size_bytes": 756480,
       "run_utc": {
         "ifs": "2026-12-15T00:00:00+00:00",
         "aifs": "2026-12-15T00:00:00+00:00",
@@ -1528,15 +1514,8 @@
       "risk_status": "altitude_filtered_georeferenced",
       "risks": {
         "neige": {
-          "status": "possible",
-          "max": 1.7,
-          "unit": "mm équiv. eau/6h",
-          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 10 zones échantillonnées",
-          "mountain_signal": true,
-          "mountain_max": 1.4,
-          "lowland_sample_count": 10,
-          "highland_sample_count": 10,
-          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
+          "status": "indisponible",
+          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
         },
         "verglas": {
           "status": "indisponible",
@@ -1649,9 +1628,9 @@
         "description": "Température à 850 hPa modélisée, pas température au sol"
       },
       "style": "kfs-editorial-lambert-consensus-v14",
-      "summary": "Une dominante anticyclonique se dessine sur la France, avec air froid à 850 hpa (-1.1 °C). Signaux possibles : rafales jusqu’à 112 km/h, neige hors relief.",
+      "summary": "Une dominante anticyclonique se dessine sur la France, avec air froid à 850 hpa (-1.1 °C). Signaux possibles : rafales jusqu’à 112 km/h, gel jusqu’à -24 °C.",
       "analysis": {
-        "summary": "Une dominante anticyclonique se dessine sur la France, avec air froid à 850 hpa (-1.1 °C). Signaux possibles : rafales jusqu’à 112 km/h, neige hors relief.",
+        "summary": "Une dominante anticyclonique se dessine sur la France, avec air froid à 850 hpa (-1.1 °C). Signaux possibles : rafales jusqu’à 112 km/h, gel jusqu’à -24 °C.",
         "method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel",
         "models": {
           "ifs": {
@@ -2276,15 +2255,8 @@
       "risk_status": "altitude_filtered_georeferenced",
       "risks": {
         "neige": {
-          "status": "possible",
-          "max": 1.0,
-          "unit": "mm équiv. eau/6h",
-          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 10 zones échantillonnées",
-          "mountain_signal": true,
-          "mountain_max": 1.8,
-          "lowland_sample_count": 4,
-          "highland_sample_count": 10,
-          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
+          "status": "indisponible",
+          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
         },
         "verglas": {
           "status": "indisponible",
@@ -3007,7 +2979,7 @@
       "step_h": 72,
       "path": "forecast-maps/tendance/tendance-carte-france-j3.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-france-j3.png",
-      "size_bytes": 499506,
+      "size_bytes": 499188,
       "run_utc": {
         "ifs": "2026-12-15T00:00:00+00:00",
         "aifs": "2026-12-15T00:00:00+00:00",
@@ -3026,15 +2998,8 @@
       "risk_status": "altitude_filtered_georeferenced",
       "risks": {
         "neige": {
-          "status": "relief_uniquement",
-          "max": 0,
-          "unit": "mm équiv. eau/6h",
-          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 10 zones échantillonnées",
-          "mountain_signal": true,
-          "mountain_max": 6.0,
-          "lowland_sample_count": 0,
-          "highland_sample_count": 10,
-          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
+          "status": "indisponible",
+          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
         },
         "verglas": {
           "status": "indisponible",
@@ -3749,7 +3714,7 @@
       "step_h": 168,
       "path": "forecast-maps/tendance/tendance-carte-france-j7.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-france-j7.png",
-      "size_bytes": 463826,
+      "size_bytes": 463521,
       "run_utc": {
         "ifs": "2026-12-15T00:00:00+00:00",
         "aifs": "2026-12-15T00:00:00+00:00",
@@ -3767,15 +3732,8 @@
       "risk_status": "altitude_filtered_georeferenced",
       "risks": {
         "neige": {
-          "status": "relief_uniquement",
-          "max": 0,
-          "unit": "mm équiv. eau/6h",
-          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 8 zones échantillonnées",
-          "mountain_signal": true,
-          "mountain_max": 5.5,
-          "lowland_sample_count": 0,
-          "highland_sample_count": 8,
-          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
+          "status": "indisponible",
+          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
         },
         "verglas": {
           "status": "indisponible",
@@ -4484,7 +4442,7 @@
       "step_h": 240,
       "path": "forecast-maps/tendance/tendance-carte-france-j10.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-france-j10.png",
-      "size_bytes": 431355,
+      "size_bytes": 427482,
       "run_utc": {
         "ifs": "2026-12-15T00:00:00+00:00",
         "aifs": "2026-12-15T00:00:00+00:00",
@@ -4502,15 +4460,8 @@
       "risk_status": "altitude_filtered_georeferenced",
       "risks": {
         "neige": {
-          "status": "possible",
-          "max": 1.7,
-          "unit": "mm équiv. eau/6h",
-          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 1 zones échantillonnées",
-          "mountain_signal": true,
-          "mountain_max": 1.4,
-          "lowland_sample_count": 5,
-          "highland_sample_count": 1,
-          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
+          "status": "indisponible",
+          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
         },
         "verglas": {
           "status": "indisponible",
@@ -4574,14 +4525,6 @@
           "kind": "vent_fort"
         },
         {
-          "lon": 6.75,
-          "lat": 48.25,
-          "value": 1.7,
-          "kind": "neige",
-          "altitude_m": 484,
-          "terrain_context": "hors relief marqué"
-        },
-        {
           "lon": 9.0,
           "lat": 42.25,
           "value": -7.277075195312477,
@@ -4591,6 +4534,12 @@
           "lon": 2.75,
           "lat": 45.0,
           "value": -5.777075195312477,
+          "kind": "gel"
+        },
+        {
+          "lon": 7.0,
+          "lat": 48.0,
+          "value": -3.7770751953124773,
           "kind": "gel"
         },
         {
@@ -4637,9 +4586,9 @@
         "description": "Température à 850 hPa modélisée, pas température au sol"
       },
       "style": "kfs-editorial-lambert-consensus-v14",
-      "summary": "Une dominante anticyclonique se dessine sur la France, avec air froid à 850 hpa (-1.1 °C). Signaux possibles : rafales jusqu’à 91 km/h, neige hors relief.",
+      "summary": "Une dominante anticyclonique se dessine sur la France, avec air froid à 850 hpa (-1.1 °C). Signaux possibles : rafales jusqu’à 91 km/h, gel jusqu’à -22 °C.",
       "analysis": {
-        "summary": "Une dominante anticyclonique se dessine sur la France, avec air froid à 850 hpa (-1.1 °C). Signaux possibles : rafales jusqu’à 91 km/h, neige hors relief.",
+        "summary": "Une dominante anticyclonique se dessine sur la France, avec air froid à 850 hpa (-1.1 °C). Signaux possibles : rafales jusqu’à 91 km/h, gel jusqu’à -22 °C.",
         "method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel",
         "models": {
           "ifs": {
@@ -5245,7 +5194,7 @@
       "step_h": 360,
       "path": "forecast-maps/tendance/tendance-carte-france-j15.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-france-j15.png",
-      "size_bytes": 413760,
+      "size_bytes": 413452,
       "run_utc": {
         "ifs": "2026-12-15T00:00:00+00:00",
         "aifs": "2026-12-15T00:00:00+00:00",
@@ -5263,15 +5212,8 @@
       "risk_status": "altitude_filtered_georeferenced",
       "risks": {
         "neige": {
-          "status": "relief_uniquement",
-          "max": 0,
-          "unit": "mm équiv. eau/6h",
-          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 3 zones échantillonnées",
-          "mountain_signal": true,
-          "mountain_max": 1.3,
-          "lowland_sample_count": 0,
-          "highland_sample_count": 3,
-          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
+          "status": "indisponible",
+          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
         },
         "verglas": {
           "status": "indisponible",
@@ -5996,6 +5938,6 @@
   ],
   "public": true,
   "graphic_style": "KFS PREMIUM Lambert — consensus synoptique selon grilles disponibles ; risques IFS",
-  "analysis_summary": "J3 : Une tendance dépressionnaire se dessine sur la France, avec air plus frais en altitude (+2.5 °C). Signaux possibles : pluie jusqu’à 35 mm/6 h, rafales jusqu’à 107 km/h. J7 : La circulation reste intermédiaire sur la France, avec air froid à 850 hpa (+0.7 °C). Signaux possibles : pluie jusqu’à 20 mm/6 h, rafales jusqu’à 85 km/h. J10 : Une dominante anticyclonique se dessine sur la France, avec air froid à 850 hpa (-1.1 °C). Signaux possibles : rafales jusqu’à 112 km/h, neige hors relief. J15 : Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+3.7 °C). Signaux possibles : pluie jusqu’à 24 mm/6 h, rafales jusqu’à 87 km/h.",
+  "analysis_summary": "J3 : Une tendance dépressionnaire se dessine sur la France, avec air plus frais en altitude (+2.5 °C). Signaux possibles : pluie jusqu’à 35 mm/6 h, rafales jusqu’à 107 km/h. J7 : La circulation reste intermédiaire sur la France, avec air froid à 850 hpa (+0.7 °C). Signaux possibles : pluie jusqu’à 20 mm/6 h, rafales jusqu’à 85 km/h. J10 : Une dominante anticyclonique se dessine sur la France, avec air froid à 850 hpa (-1.1 °C). Signaux possibles : rafales jusqu’à 112 km/h, gel jusqu’à -24 °C. J15 : Une dominante anticyclonique se dessine sur la France, avec air plus frais en altitude (+3.7 °C). Signaux possibles : pluie jusqu’à 24 mm/6 h, rafales jusqu’à 87 km/h.",
   "note": "Synthèse KFS pondérée de grilles alignées à validité identique ; bonus adaptatif de 10 points à J+10/J+15 selon accord des champs ; repli IFS explicite si grilles incomplètes. Risques IFS. Aucune probabilité calibrée."
 }
