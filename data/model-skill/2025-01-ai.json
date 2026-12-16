@@ -1,0 +1,444 @@
+{
+  "schema": 1,
+  "period": "2025-01",
+  "baseline_generated_utc": "2026-11-22T15:16:06.478969+00:00",
+  "run_dates": [
+    "2025-01-01",
+    "2025-01-05",
+    "2025-01-09",
+    "2025-01-13",
+    "2025-01-17",
+    "2025-01-21",
+    "2025-01-25",
+    "2025-01-29"
+  ],
+  "models": {
+    "pangu": "PANG_v100_IFS",
+    "graphcast": "GRAP_v100_IFS",
+    "fourcastnet": "FOUR_v200_IFS"
+  },
+  "source": "NOAA/CIRA AIWP IFS initialization; doi:10.1175/BAMS-D-24-0057.1",
+  "method": "Identical KFS dates, sites, valid times, ERA5 and fully reproduced baseline MAE/counts; NOAA nearest native grid; J+10 max",
+  "metrics": {
+    "temperature_2m": {
+      "unit": "°C",
+      "series": {
+        "pangu": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "graphcast": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "fourcastnet": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "n_by_model": {
+        "pangu": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "graphcast": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "fourcastnet": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "pressure_msl": {
+      "unit": "hPa",
+      "series": {
+        "pangu": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "graphcast": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "fourcastnet": [
+          0.953,
+          1.217,
+          2.325,
+          2.518,
+          3.1,
+          4.632,
+          7.347,
+          7.158,
+          5.46,
+          6.207,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "n_by_model": {
+        "pangu": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "graphcast": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "fourcastnet": [
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "errors": [
+    "2025-01-01 pangu: https://noaa-oar-mlwp-data.s3.amazonaws.com/PANG_v100_IFS/2025/0101/PANG_v100_IFS_2025010100_f000_f240_06.nc",
+    "2025-01-01 graphcast: https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/2025/0101/GRAP_v100_IFS_2025010100_f000_f240_06.nc",
+    "2025-01-05 pangu: https://noaa-oar-mlwp-data.s3.amazonaws.com/PANG_v100_IFS/2025/0105/PANG_v100_IFS_2025010500_f000_f240_06.nc",
+    "2025-01-05 graphcast: https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/2025/0105/GRAP_v100_IFS_2025010500_f000_f240_06.nc",
+    "2025-01-09 pangu: https://noaa-oar-mlwp-data.s3.amazonaws.com/PANG_v100_IFS/2025/0109/PANG_v100_IFS_2025010900_f000_f240_06.nc",
+    "2025-01-09 graphcast: https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/2025/0109/GRAP_v100_IFS_2025010900_f000_f240_06.nc",
+    "2025-01-13 pangu: https://noaa-oar-mlwp-data.s3.amazonaws.com/PANG_v100_IFS/2025/0113/PANG_v100_IFS_2025011300_f000_f240_06.nc",
+    "2025-01-13 graphcast: https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/2025/0113/GRAP_v100_IFS_2025011300_f000_f240_06.nc",
+    "2025-01-17 pangu: https://noaa-oar-mlwp-data.s3.amazonaws.com/PANG_v100_IFS/2025/0117/PANG_v100_IFS_2025011700_f000_f240_06.nc",
+    "2025-01-17 graphcast: https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/2025/0117/GRAP_v100_IFS_2025011700_f000_f240_06.nc",
+    "2025-01-21 pangu: https://noaa-oar-mlwp-data.s3.amazonaws.com/PANG_v100_IFS/2025/0121/PANG_v100_IFS_2025012100_f000_f240_06.nc",
+    "2025-01-21 graphcast: https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/2025/0121/GRAP_v100_IFS_2025012100_f000_f240_06.nc"
+  ],
+  "diagnostics": {
+    "raw_n_by_model": {
+      "temperature_2m": {
+        "pangu": [
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "graphcast": [
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "fourcastnet": [
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "pressure_msl": {
+        "pangu": [
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "graphcast": [
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "fourcastnet": [
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          96,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "baseline_recomputed_n": {
+      "temperature_2m": [
+        96,
+        96,
+        96,
+        96,
+        96,
+        96,
+        96,
+        96,
+        96,
+        96,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "pressure_msl": [
+        96,
+        96,
+        96,
+        96,
+        96,
+        96,
+        96,
+        96,
+        96,
+        96,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "sample_validation": {
+      "temperature_2m": {
+        "pangu": {
+          "missing": 0,
+          "out_of_range": 0,
+          "valid": 240,
+          "examples": []
+        },
+        "graphcast": {
+          "missing": 0,
+          "out_of_range": 0,
+          "valid": 240,
+          "examples": []
+        },
+        "fourcastnet": {
+          "missing": 0,
+          "out_of_range": 0,
+          "valid": 960,
+          "examples": []
+        }
+      },
+      "pressure_msl": {
+        "pangu": {
+          "missing": 0,
+          "out_of_range": 0,
+          "valid": 240,
+          "examples": []
+        },
+        "graphcast": {
+          "missing": 0,
+          "out_of_range": 0,
+          "valid": 240,
+          "examples": []
+        },
+        "fourcastnet": {
+          "missing": 0,
+          "out_of_range": 0,
+          "valid": 960,
+          "examples": []
+        }
+      }
+    }
+  }
+}
