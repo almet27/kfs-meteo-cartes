@@ -2,7 +2,7 @@
 
 > **Non diffusée sur Discord.** Analyse de sorties déterministes ponctuelles IFS, AIFS, et GFS si les données sont vérifiées. Ce document n'est pas une prévision probabiliste à quatre semaines.
 
-Génération : 16/12/2026 23:46 UTC. Sources : ECMWF Open Data et NOAA GFS vérifié le cas échéant. Champs : température à 850 hPa, pression au niveau de la mer, géopotentiel à 500 hPa et, lorsque accessibles, vents à 850 hPa. Toutes les heures citées sont en UTC.
+Génération : 17/12/2026 01:07 UTC. Sources : ECMWF Open Data et NOAA GFS vérifié le cas échéant. Champs : température à 850 hPa, pression au niveau de la mer, géopotentiel à 500 hPa et, lorsque accessibles, vents à 850 hPa. Toutes les heures citées sont en UTC.
 
 ## 1. Méthode et limites de lecture
 
@@ -40,11 +40,11 @@ L'échéance de +240 heures représente un état de l'atmosphère prévu à envi
 
 ## 5. Évolution à J+15 — IFS / AIFS / GFS
 
-À +360 h sur France et alentours, IFS prévoit -0.3 °C et AIFS 1.3 °C (AIFS moins IFS : +1,6 °C). GFS : 6.5 °C sur le même domaine à +360 h, depuis un run NOAA dont l'heure de validité peut différer. La dispersion de trois sorties déterministes n'est pas une probabilité et ne remplace pas les ensembles.
+À +360 h sur France et alentours, IFS prévoit -0.3 °C et AIFS 1.3 °C (AIFS moins IFS : +1,6 °C). GFS : -0.7 °C sur le même domaine à +360 h, depuis un run NOAA dont l'heure de validité peut différer. La dispersion de trois sorties déterministes n'est pas une probabilité et ne remplace pas les ensembles.
 
-À +360 h sur Atlantique nord-est, IFS prévoit 1008.9 hPa et AIFS 1009.5 hPa (AIFS moins IFS : +0,6 hPa). GFS : 1000.4 hPa sur le même domaine à +360 h, depuis un run NOAA dont l'heure de validité peut différer. La dispersion de trois sorties déterministes n'est pas une probabilité et ne remplace pas les ensembles.
+À +360 h sur Atlantique nord-est, IFS prévoit 1008.9 hPa et AIFS 1009.5 hPa (AIFS moins IFS : +0,6 hPa). GFS : 1011.5 hPa sur le même domaine à +360 h, depuis un run NOAA dont l'heure de validité peut différer. La dispersion de trois sorties déterministes n'est pas une probabilité et ne remplace pas les ensembles.
 
-À +360 h sur Europe occidentale, IFS prévoit 517.5 dam et AIFS 544.4 dam (AIFS moins IFS : +27,0 dam). GFS : 557.6 dam sur le même domaine à +360 h, depuis un run NOAA dont l'heure de validité peut différer. La dispersion de trois sorties déterministes n'est pas une probabilité et ne remplace pas les ensembles.
+À +360 h sur Europe occidentale, IFS prévoit 517.5 dam et AIFS 544.4 dam (AIFS moins IFS : +27,0 dam). GFS : 533.1 dam sur le même domaine à +360 h, depuis un run NOAA dont l'heure de validité peut différer. La dispersion de trois sorties déterministes n'est pas une probabilité et ne remplace pas les ensembles.
 
 À J+15, ces sorties déterministes sont des scénarios indicatifs et non des probabilités.
 
