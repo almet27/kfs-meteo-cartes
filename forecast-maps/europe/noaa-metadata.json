@@ -1,24 +1,24 @@
 {
-  "generated_utc": "2026-12-21T12:24:07.188321+00:00",
-  "run_utc": "2026-12-21T06:00:00+00:00",
+  "generated_utc": "2026-12-21T16:51:43.851495+00:00",
+  "run_utc": "2026-12-21T12:00:00+00:00",
   "runs_utc": {
     "gfs": {
-      "24": "2026-12-21T06:00:00+00:00",
-      "48": "2026-12-21T06:00:00+00:00",
-      "72": "2026-12-21T06:00:00+00:00",
-      "120": "2026-12-21T06:00:00+00:00",
-      "168": "2026-12-21T06:00:00+00:00",
-      "240": "2026-12-21T06:00:00+00:00",
+      "24": "2026-12-21T12:00:00+00:00",
+      "48": "2026-12-21T12:00:00+00:00",
+      "72": "2026-12-21T12:00:00+00:00",
+      "120": "2026-12-21T12:00:00+00:00",
+      "168": "2026-12-21T12:00:00+00:00",
+      "240": "2026-12-21T12:00:00+00:00",
       "360": "2026-12-21T06:00:00+00:00"
     },
     "aigfs": {
       "24": "2026-12-21T06:00:00+00:00",
-      "48": "2026-12-21T06:00:00+00:00",
-      "72": "2026-12-21T06:00:00+00:00",
-      "120": "2026-12-21T06:00:00+00:00",
-      "168": "2026-12-21T06:00:00+00:00",
-      "240": "2026-12-21T06:00:00+00:00",
-      "360": "2026-12-21T06:00:00+00:00"
+      "48": "2026-12-21T12:00:00+00:00",
+      "72": "2026-12-21T12:00:00+00:00",
+      "120": "2026-12-21T12:00:00+00:00",
+      "168": "2026-12-21T12:00:00+00:00",
+      "240": "2026-12-21T12:00:00+00:00",
+      "360": "2026-12-21T12:00:00+00:00"
     }
   },
   "source": "NOAA NCEP NOMADS",
@@ -132,43 +132,43 @@
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 20925,
-        "wet_cells_total": 55670
+        "wet_cells_with_valid_phase": 18992,
+        "wet_cells_total": 53287
       },
       "48": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 16849,
-        "wet_cells_total": 49262
+        "wet_cells_with_valid_phase": 15676,
+        "wet_cells_total": 48013
       },
       "72": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 12963,
-        "wet_cells_total": 44331
+        "wet_cells_with_valid_phase": 12950,
+        "wet_cells_total": 44739
       },
       "120": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 17500,
-        "wet_cells_total": 50914
+        "wet_cells_with_valid_phase": 13953,
+        "wet_cells_total": 47490
       },
       "168": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 16551,
-        "wet_cells_total": 52986
+        "wet_cells_with_valid_phase": 17789,
+        "wet_cells_total": 54169
       },
       "240": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 20524,
-        "wet_cells_total": 53319
+        "wet_cells_with_valid_phase": 16248,
+        "wet_cells_total": 49815
       },
       "360": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
@@ -179,7 +179,10 @@
       }
     }
   },
-  "errors": {},
+  "errors": {
+    "aigfs-h024-z500_msl": "[Errno 2] No such file or directory: '/home/runner/data/aigfs/20261221/subset_b40e0967__aigfs.t12z.sfc.f024.grib2'",
+    "aigfs-h024-precip6h": "[Errno 2] No such file or directory: '/home/runner/data/aigfs/20261221/subset_b40e88ed__aigfs.t12z.sfc.f024.grib2'"
+  },
   "z500_style": {
     "gfs": {
       "24": "kfs-z500-v9",
