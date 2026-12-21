@@ -2,11 +2,11 @@
   "schema": 1,
   "model": "kfs",
   "label": "KFS (expérimental)",
-  "generated_utc": "2026-12-21T12:09:20.655913+00:00",
+  "generated_utc": "2026-12-21T17:54:44.399009+00:00",
   "publication_mode": "progressive",
-  "updated_steps": 15,
-  "finalized_steps": 15,
-  "run_utc": "2026-12-21T06:00:00+00:00",
+  "updated_steps": 1,
+  "finalized_steps": 1,
+  "run_utc": "2026-12-21T12:00:00+00:00",
   "step_hours": 24,
   "steps": [
     24,
@@ -91,7 +91,7 @@
   },
   "runs_utc": {
     "kfs": {
-      "24": "2026-12-21T06:00:00+00:00",
+      "24": "2026-12-21T12:00:00+00:00",
       "48": "2026-12-21T06:00:00+00:00",
       "72": "2026-12-21T06:00:00+00:00",
       "96": "2026-12-21T06:00:00+00:00",
@@ -110,22 +110,22 @@
   },
   "details": {
     "24": {
-      "generated_utc": "2026-12-21T11:54:27.892195+00:00",
+      "generated_utc": "2026-12-21T17:54:43.099905+00:00",
       "publication_status": "final",
-      "valid_utc": "2026-12-22T06:00:00+00:00",
+      "valid_utc": "2026-12-22T12:00:00+00:00",
       "weights": {
-        "ifs": 0.35090468113029966,
-        "aifs-single": 0.3542519132936629,
-        "gfs": 0.2948434055760374
+        "ifs": 0.347158621474592,
+        "aifs-single": 0.369199916116394,
+        "gfs": 0.28364146240901406
       },
       "bonus_model": null,
-      "normalized_spread": 0.289,
+      "normalized_spread": 0.275,
       "skill": {
         "status": "adaptive",
         "months": [
+          "2026-11",
           "2026-10",
-          "2026-09",
-          "2026-08"
+          "2026-09"
         ],
         "metric": "MAE des trois gradients MSLP, hPa",
         "models": [
@@ -135,6 +135,11 @@
         ],
         "fixed_weights": {},
         "monthly_mae": {
+          "2026-11": {
+            "ifs": 0.8623333333333334,
+            "aifs-single": 0.7043333333333334,
+            "gfs": 1.397
+          },
           "2026-10": {
             "ifs": 0.6913333333333332,
             "aifs-single": 0.729,
@@ -144,33 +149,28 @@
             "ifs": 0.7083333333333334,
             "aifs-single": 0.5790000000000001,
             "gfs": 1.2186666666666666
-          },
-          "2026-08": {
-            "ifs": 0.6373333333333334,
-            "aifs-single": 0.6136666666666666,
-            "gfs": 0.8823333333333333
           }
         },
         "rolling_component": {
-          "ifs": 0.35133727414751204,
-          "aifs-single": 0.3627679515607263,
-          "gfs": 0.28589477429176163
+          "ifs": 0.3504067991283318,
+          "aifs-single": 0.37189197559241255,
+          "gfs": 0.27770122527925567
         },
         "latest_component": {
-          "ifs": 0.35683794698806226,
-          "aifs-single": 0.34749696556273413,
-          "gfs": 0.29566508744920356
+          "ifs": 0.3457622106638521,
+          "aifs-single": 0.3825832852038473,
+          "gfs": 0.2716545041323006
         },
         "convergence_component": {
-          "ifs": 0.34092329980062486,
-          "aifs-single": 0.3430942392223976,
-          "gfs": 0.3159824609769776
+          "ifs": 0.34113279355635223,
+          "aifs-single": 0.34239471379516767,
+          "gfs": 0.31647249264848015
         }
       },
       "runs_utc": {
-        "ifs": "2026-12-21T06:00:00+00:00",
-        "aifs-single": "2026-12-21T06:00:00+00:00",
-        "gfs": "2026-12-21T06:00:00+00:00"
+        "ifs": "2026-12-21T12:00:00+00:00",
+        "aifs-single": "2026-12-21T12:00:00+00:00",
+        "gfs": "2026-12-21T12:00:00+00:00"
       },
       "ifs_age_hours": 0,
       "ifs_resolution_deg": 0.5
@@ -1084,9 +1084,9 @@
   "style": "kfs-z500-v9",
   "skill_method": "50% trois mois complets / 30% dernier mois complet / 20% convergence actuelle; MAE gradients de pression appariés; expérimental",
   "skill_months": [
+    "2026-11",
     "2026-10",
-    "2026-09",
-    "2026-08"
+    "2026-09"
   ],
   "method": "Pondération adaptative KFS sur scores appariés de gradients MSLP et convergence; poids historiques si données insuffisantes; IFS précédent coefficient 0,75, absent à J+15 des runs 06/18Z.",
   "units": {
