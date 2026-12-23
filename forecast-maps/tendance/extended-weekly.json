@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "verified": true,
-  "generated_utc": "2026-12-22T23:26:52Z",
+  "generated_utc": "2026-12-23T23:22:41Z",
   "source": "ECMWF OpenCharts — Sub-seasonal ensemble weekly anomalies",
   "base_time_utc": "2026-12-21T00:00:00Z",
   "weeks": [
@@ -70,6 +70,19 @@
   },
   "probability_charts": {
     "3": {
+      "t2m": {
+        "product": "extended-prob-anom-2t",
+        "file_path": "forecast-maps/tendance/weekly-week3-prob-t2m.png",
+        "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/weekly-week3-prob-t2m.png",
+        "ecmwf_content_url": "https://charts.ecmwf.int/content/20261222232615-5b45fe2aa4d3c9ef6897b510278956130a4daaee.png",
+        "ecmwf_product_url": "https://charts.ecmwf.int/opencharts-api/v1/products/extended-prob-anom-2t/?base_time=2026-12-21T00%3A00%3A00Z&valid_time=2027-01-11T00%3A00%3A00Z&projection=opencharts_eurasia",
+        "description": "Base time: Mon 21 Dec 2026 Valid time: Mon 04 Jan 2027 - Mon 11 Jan 2027 (+504h) Area : Eurasia",
+        "size_bytes": 1564535,
+        "sha256": "c784de1527de5e057f0cce2a8602a499c989dc3dcb2a7c8c18f584602b06e753",
+        "chart_type": "ensemble probability of anomaly",
+        "valid_start_utc": "2027-01-04T00:00:00Z",
+        "valid_end_utc": "2027-01-11T00:00:00Z"
+      },
       "precip": {
         "product": "extended-prob-anom-tp",
         "file_path": "forecast-maps/tendance/weekly-week3-prob-precip.png",
@@ -173,7 +186,5 @@
   },
   "note": "Official ECMWF weekly anomaly PNGs downloaded and validated for both weeks. No numeric anomaly magnitude or ensemble spread inferred from images; interpretation requires chart review.",
   "copyright": "© ECMWF — original product URLs and provenance provided.",
-  "alerts": [
-    "Optional probability week3 t2m: The read operation timed out"
-  ]
+  "alerts": []
 }
