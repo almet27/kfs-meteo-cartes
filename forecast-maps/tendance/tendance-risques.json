@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_utc": "2026-12-23T00:31:47.277440+00:00",
+  "generated_utc": "2026-12-23T00:46:06.191519+00:00",
   "atlas_generated_utc": "2026-12-22T22:29:41.432395+00:00",
   "reference": "ECMWF Open Data, Copernicus DEM GLO-90 via Open-Meteo — champs géoréférencés",
   "stages": [
@@ -1370,8 +1370,15 @@
       "background_path": "forecast-maps/tendance/tendance-risques-fond-j10.png",
       "risks": {
         "neige": {
-          "status": "indisponible",
-          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
+          "status": "marque",
+          "max": 5.6,
+          "unit": "mm équiv. eau/6h",
+          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 94 zones échantillonnées",
+          "mountain_signal": true,
+          "mountain_max": 15.2,
+          "lowland_sample_count": 81,
+          "highland_sample_count": 94,
+          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
         },
         "verglas": {
           "status": "indisponible",
@@ -1411,21 +1418,39 @@
       },
       "markers": [
         {
+          "lon": 5.75,
+          "lat": 49.25,
+          "value": 5.6,
+          "kind": "neige",
+          "altitude_m": 258,
+          "terrain_context": "hors relief marqué"
+        },
+        {
           "lon": 8.0,
           "lat": 46.5,
           "value": -21.910314941406227,
           "kind": "gel"
         },
         {
+          "lon": 5.25,
+          "lat": 44.75,
+          "value": 3.9,
+          "kind": "neige",
+          "altitude_m": 460,
+          "terrain_context": "hors relief marqué"
+        },
+        {
+          "lon": 4.0,
+          "lat": 51.25,
+          "value": 3.1,
+          "kind": "neige",
+          "altitude_m": 2,
+          "terrain_context": "hors relief marqué"
+        },
+        {
           "lon": 9.0,
           "lat": 41.75,
           "value": 97.4,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": 2.75,
-          "lat": 43.5,
-          "value": 87.0,
           "kind": "vent_fort"
         },
         {
@@ -1456,18 +1481,6 @@
           "lon": 11.75,
           "lat": 46.25,
           "value": 70.8,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": 5.5,
-          "lat": 41.0,
-          "value": 66.8,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": -10.0,
-          "lat": 48.25,
-          "value": 66.6,
           "kind": "vent_fort"
         }
       ],
