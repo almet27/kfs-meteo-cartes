@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_utc": "2026-12-24T00:22:39.903225+00:00",
+  "generated_utc": "2026-12-24T00:47:38.965557+00:00",
   "atlas_generated_utc": "2026-12-23T22:09:14.058017+00:00",
   "reference": "ECMWF Open Data, Copernicus DEM GLO-90 via Open-Meteo — champs géoréférencés",
   "stages": [
@@ -2048,8 +2048,15 @@
       "background_path": "forecast-maps/tendance/tendance-risques-fond-j15.png",
       "risks": {
         "neige": {
-          "status": "indisponible",
-          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
+          "status": "marque",
+          "max": 7.9,
+          "unit": "mm équiv. eau/6h",
+          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 67 zones échantillonnées",
+          "mountain_signal": true,
+          "mountain_max": 8.9,
+          "lowland_sample_count": 39,
+          "highland_sample_count": 67,
+          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
         },
         "verglas": {
           "status": "indisponible",
@@ -2089,10 +2096,20 @@
       },
       "markers": [
         {
-          "lon": 10.0,
-          "lat": 46.5,
-          "value": -20.04588928222654,
-          "kind": "gel"
+          "lon": 5.5,
+          "lat": 52.5,
+          "value": 7.9,
+          "kind": "neige",
+          "altitude_m": -5,
+          "terrain_context": "hors relief marqué"
+        },
+        {
+          "lon": 12.0,
+          "lat": 48.0,
+          "value": 6.6,
+          "kind": "neige",
+          "altitude_m": 485,
+          "terrain_context": "hors relief marqué"
         },
         {
           "lon": 6.75,
@@ -2101,16 +2118,34 @@
           "kind": "gel"
         },
         {
+          "lon": 6.5,
+          "lat": 47.75,
+          "value": 1.9,
+          "kind": "neige",
+          "altitude_m": 320,
+          "terrain_context": "hors relief marqué"
+        },
+        {
+          "lon": 11.75,
+          "lat": 43.75,
+          "value": 1.9,
+          "kind": "neige",
+          "altitude_m": 405,
+          "terrain_context": "hors relief marqué"
+        },
+        {
           "lon": 9.25,
           "lat": 41.75,
           "value": 89.7,
           "kind": "vent_fort"
         },
         {
-          "lon": 12.0,
-          "lat": 48.5,
-          "value": -8.045874023437477,
-          "kind": "gel"
+          "lon": 6.5,
+          "lat": 50.0,
+          "value": 1.7,
+          "kind": "neige",
+          "altitude_m": 287,
+          "terrain_context": "hors relief marqué"
         },
         {
           "lon": -8.25,
@@ -2129,24 +2164,6 @@
           "lat": 46.75,
           "value": 67.4,
           "kind": "vent_fort"
-        },
-        {
-          "lon": 10.5,
-          "lat": 44.25,
-          "value": -6.045874023437477,
-          "kind": "gel"
-        },
-        {
-          "lon": 7.0,
-          "lat": 48.0,
-          "value": 59.3,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": -5.5,
-          "lat": 43.0,
-          "value": -5.795874023437477,
-          "kind": "gel"
         }
       ],
       "synoptic_consensus": {
@@ -4743,8 +4760,15 @@
       "background_path": "forecast-maps/tendance/tendance-risques-fond-france-j15.png",
       "risks": {
         "neige": {
-          "status": "indisponible",
-          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : <urlopen error _ssl.c:1001: The handshake operation timed out>"
+          "status": "marque",
+          "max": 2.8,
+          "unit": "mm équiv. eau/6h",
+          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 20 zones échantillonnées",
+          "mountain_signal": true,
+          "mountain_max": 7.3,
+          "lowland_sample_count": 13,
+          "highland_sample_count": 20,
+          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
         },
         "verglas": {
           "status": "indisponible",
@@ -4790,6 +4814,14 @@
           "kind": "gel"
         },
         {
+          "lon": 7.25,
+          "lat": 48.5,
+          "value": 2.8,
+          "kind": "neige",
+          "altitude_m": 371,
+          "terrain_context": "hors relief marqué"
+        },
+        {
           "lon": 9.25,
           "lat": 41.75,
           "value": 89.7,
@@ -4808,10 +4840,12 @@
           "kind": "vent_fort"
         },
         {
-          "lon": 7.0,
-          "lat": 48.0,
-          "value": 59.3,
-          "kind": "vent_fort"
+          "lon": 6.0,
+          "lat": 47.0,
+          "value": 1.1,
+          "kind": "neige",
+          "altitude_m": 404,
+          "terrain_context": "hors relief marqué"
         },
         {
           "lon": 0.0,
@@ -4826,10 +4860,12 @@
           "kind": "vent_fort"
         },
         {
-          "lon": 2.75,
+          "lon": 1.5,
           "lat": 45.5,
-          "value": -2.5458740234374773,
-          "kind": "gel"
+          "value": 1.0,
+          "kind": "neige",
+          "altitude_m": 414,
+          "terrain_context": "hors relief marqué"
         },
         {
           "lon": 2.75,
