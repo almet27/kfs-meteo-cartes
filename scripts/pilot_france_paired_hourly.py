@@ -11,7 +11,14 @@ import bz2,json,re,numpy as np
 from scipy.interpolate import RegularGridInterpolator
 from eccodes import codes_grib_new_from_file,codes_get,codes_get_array,codes_release
 from build_france_neighbours_gfs import LON,LAT,iso,get
-from generate_icon_dwd_daily import url as icon_url,step_hours
+from probe_dwd_icon_eu import BASE as ICON_BASE
+def icon_url(run,field,h):
+    return ICON_BASE+run.strftime("%H")+"/"+field+"/icon-eu_europe_regular-lat-lon_single-level_"+run.strftime("%Y%m%d%H")+f"_{h:03d}_{field.upper()}.grib2.bz2"
+def step_hours(value):
+    if isinstance(value,(int,float)):return float(value)
+    match=re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)([smhd]?)",str(value).strip())
+    if not match:raise ValueError("Unknown GRIB step "+str(value))
+    return float(match[1])*{"":1,"h":1,"m":1/60,"s":1/3600,"d":24}[match[2]]
 OUT=Path("forecast-maps/france/neighbours-hourly-pilot")
 UTC=timezone.utc
 UA={"User-Agent":"KFS Meteo paired native hourly pilot"}
