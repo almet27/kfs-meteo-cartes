@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "source": "ECMWF IFS Open Data",
-  "run_utc": "2026-12-23T18:00:00+00:00",
+  "run_utc": "2026-12-24T06:00:00+00:00",
   "resolution_deg": 0.25,
   "experimental": true,
   "probability": false,
@@ -10,7 +10,7 @@
   "hail_layer_method": "first downward temperature crossings -10 and -30 C, no hail size forecast",
   "steps": {
     "12": {
-      "valid_utc": "2026-12-24T06:00:00+00:00",
+      "valid_utc": "2026-12-24T18:00:00+00:00",
       "maps": {
         "mucape_jkg": {
           "file": "mucape_jkg-h012.png",
@@ -19,9 +19,9 @@
           "statistics": {
             "min": 0.0,
             "median": 0.0,
-            "p95": 8.0,
-            "max": 48.0,
-            "fraction_below_10": 0.9935042735042735,
+            "p95": 16.0,
+            "max": 32.0,
+            "fraction_below_10": 0.9415384615384615,
             "fraction_at_least_100": 0.0
           }
         },
@@ -47,7 +47,7 @@
         },
         "convective_3h_mm": {
           "file": "convective_3h_mm-h012.png",
-          "coverage": 1.0,
+          "coverage": 0.965,
           "unit": "mm"
         },
         "severe_environment": {
@@ -72,7 +72,7 @@
         },
         "hail_growth_layer_depth_m": {
           "file": "hail_growth_layer_depth_m-h012.png",
-          "coverage": 0.999,
+          "coverage": 1.0,
           "unit": "m"
         },
         "temperature_500_c": {
@@ -82,12 +82,12 @@
         },
         "hail_environment": {
           "file": "hail_environment-h012.png",
-          "coverage": 0.999,
+          "coverage": 1.0,
           "unit": "classe"
         },
         "large_hail_environment": {
           "file": "large_hail_environment-h012.png",
-          "coverage": 0.999,
+          "coverage": 1.0,
           "unit": "classe"
         },
         "tornado_environment": {
@@ -97,7 +97,7 @@
         },
         "lightning_environment": {
           "file": "lightning_environment-h012.png",
-          "coverage": 1.0,
+          "coverage": 0.965,
           "unit": "classe"
         },
         "mucape_shear_product": {
@@ -117,15 +117,15 @@
           "Très favorable"
         ],
         "convective_interval_utc": [
-          "2026-12-24T03:00:00+00:00",
-          "2026-12-24T06:00:00+00:00"
+          "2026-12-24T15:00:00+00:00",
+          "2026-12-24T18:00:00+00:00"
         ],
         "convective_signal_threshold_mm": 0.2,
         "not_tornado_hail_probability": true
       }
     },
     "24": {
-      "valid_utc": "2026-12-24T18:00:00+00:00",
+      "valid_utc": "2026-12-25T06:00:00+00:00",
       "maps": {
         "mucape_jkg": {
           "file": "mucape_jkg-h024.png",
@@ -134,9 +134,9 @@
           "statistics": {
             "min": 0.0,
             "median": 0.0,
-            "p95": 8.0,
+            "p95": 16.0,
             "max": 40.0,
-            "fraction_below_10": 0.9647863247863248,
+            "fraction_below_10": 0.8875213675213676,
             "fraction_at_least_100": 0.0
           }
         },
@@ -182,7 +182,7 @@
         },
         "srh_10m_3km_approx_m2s2": {
           "file": "srh_10m_3km_approx_m2s2-h024.png",
-          "coverage": 0.999,
+          "coverage": 0.994,
           "unit": "m²/s²"
         },
         "hail_growth_layer_depth_m": {
@@ -207,7 +207,7 @@
         },
         "tornado_environment": {
           "file": "tornado_environment-h024.png",
-          "coverage": 0.999,
+          "coverage": 0.994,
           "unit": "classe"
         },
         "lightning_environment": {
@@ -232,15 +232,15 @@
           "Très favorable"
         ],
         "convective_interval_utc": [
-          "2026-12-24T15:00:00+00:00",
-          "2026-12-24T18:00:00+00:00"
+          "2026-12-25T03:00:00+00:00",
+          "2026-12-25T06:00:00+00:00"
         ],
         "convective_signal_threshold_mm": 0.2,
         "not_tornado_hail_probability": true
       }
     },
     "48": {
-      "valid_utc": "2026-12-25T18:00:00+00:00",
+      "valid_utc": "2026-12-26T06:00:00+00:00",
       "maps": {
         "mucape_jkg": {
           "file": "mucape_jkg-h048.png",
@@ -249,9 +249,9 @@
           "statistics": {
             "min": 0.0,
             "median": 0.0,
-            "p95": 16.0,
-            "max": 40.0,
-            "fraction_below_10": 0.8543589743589743,
+            "p95": 8.0,
+            "max": 32.0,
+            "fraction_below_10": 0.9723076923076923,
             "fraction_at_least_100": 0.0
           }
         },
@@ -297,7 +297,7 @@
         },
         "srh_10m_3km_approx_m2s2": {
           "file": "srh_10m_3km_approx_m2s2-h048.png",
-          "coverage": 0.987,
+          "coverage": 0.998,
           "unit": "m²/s²"
         },
         "hail_growth_layer_depth_m": {
@@ -322,7 +322,7 @@
         },
         "tornado_environment": {
           "file": "tornado_environment-h048.png",
-          "coverage": 0.987,
+          "coverage": 0.998,
           "unit": "classe"
         },
         "lightning_environment": {
@@ -347,8 +347,8 @@
           "Très favorable"
         ],
         "convective_interval_utc": [
-          "2026-12-25T15:00:00+00:00",
-          "2026-12-25T18:00:00+00:00"
+          "2026-12-26T03:00:00+00:00",
+          "2026-12-26T06:00:00+00:00"
         ],
         "convective_signal_threshold_mm": 0.2,
         "not_tornado_hail_probability": true
@@ -376,94 +376,6 @@
   },
   "risk_steps": {
     "3": {
-      "valid_utc": "2026-12-23T21:00:00+00:00",
-      "coverage": {
-        "mucape_jkg": 1.0,
-        "shear_10m_6km_ms": 1.0,
-        "lapse_700_500_k_km": 1.0,
-        "freezing_level_agl_m": 1.0,
-        "surface_lcl_approx_agl_m": 1.0,
-        "convective_3h_mm": 1.0,
-        "severe_environment": 1.0,
-        "shear_10m_1km_ms": 1.0,
-        "shear_10m_3km_ms": 1.0,
-        "srh_10m_3km_approx_m2s2": 1.0,
-        "hail_growth_layer_depth_m": 0.9945,
-        "temperature_500_c": 1.0,
-        "hail_environment": 0.9945,
-        "large_hail_environment": 0.9945,
-        "tornado_environment": 1.0,
-        "lightning_environment": 1.0,
-        "mucape_shear_product": 1.0
-      }
-    },
-    "6": {
-      "valid_utc": "2026-12-24T00:00:00+00:00",
-      "coverage": {
-        "mucape_jkg": 1.0,
-        "shear_10m_6km_ms": 1.0,
-        "lapse_700_500_k_km": 1.0,
-        "freezing_level_agl_m": 1.0,
-        "surface_lcl_approx_agl_m": 1.0,
-        "convective_3h_mm": 0.9997,
-        "severe_environment": 1.0,
-        "shear_10m_1km_ms": 1.0,
-        "shear_10m_3km_ms": 1.0,
-        "srh_10m_3km_approx_m2s2": 0.9962,
-        "hail_growth_layer_depth_m": 0.9949,
-        "temperature_500_c": 1.0,
-        "hail_environment": 0.9949,
-        "large_hail_environment": 0.9949,
-        "tornado_environment": 0.9962,
-        "lightning_environment": 0.9997,
-        "mucape_shear_product": 1.0
-      }
-    },
-    "9": {
-      "valid_utc": "2026-12-24T03:00:00+00:00",
-      "coverage": {
-        "mucape_jkg": 1.0,
-        "shear_10m_6km_ms": 1.0,
-        "lapse_700_500_k_km": 1.0,
-        "freezing_level_agl_m": 1.0,
-        "surface_lcl_approx_agl_m": 1.0,
-        "convective_3h_mm": 0.9576,
-        "severe_environment": 1.0,
-        "shear_10m_1km_ms": 1.0,
-        "shear_10m_3km_ms": 1.0,
-        "srh_10m_3km_approx_m2s2": 0.9993,
-        "hail_growth_layer_depth_m": 0.9969,
-        "temperature_500_c": 1.0,
-        "hail_environment": 0.9969,
-        "large_hail_environment": 0.9969,
-        "tornado_environment": 0.9993,
-        "lightning_environment": 0.9576,
-        "mucape_shear_product": 1.0
-      }
-    },
-    "12": {
-      "valid_utc": "2026-12-24T06:00:00+00:00",
-      "coverage": {
-        "mucape_jkg": 1.0,
-        "shear_10m_6km_ms": 1.0,
-        "lapse_700_500_k_km": 1.0,
-        "freezing_level_agl_m": 1.0,
-        "surface_lcl_approx_agl_m": 1.0,
-        "convective_3h_mm": 1.0,
-        "severe_environment": 1.0,
-        "shear_10m_1km_ms": 1.0,
-        "shear_10m_3km_ms": 1.0,
-        "srh_10m_3km_approx_m2s2": 1.0,
-        "hail_growth_layer_depth_m": 0.999,
-        "temperature_500_c": 1.0,
-        "hail_environment": 0.999,
-        "large_hail_environment": 0.999,
-        "tornado_environment": 1.0,
-        "lightning_environment": 1.0,
-        "mucape_shear_product": 1.0
-      }
-    },
-    "15": {
       "valid_utc": "2026-12-24T09:00:00+00:00",
       "coverage": {
         "mucape_jkg": 1.0,
@@ -476,16 +388,16 @@
         "shear_10m_1km_ms": 1.0,
         "shear_10m_3km_ms": 1.0,
         "srh_10m_3km_approx_m2s2": 1.0,
-        "hail_growth_layer_depth_m": 0.9997,
+        "hail_growth_layer_depth_m": 1.0,
         "temperature_500_c": 1.0,
-        "hail_environment": 0.9997,
-        "large_hail_environment": 0.9997,
+        "hail_environment": 1.0,
+        "large_hail_environment": 1.0,
         "tornado_environment": 1.0,
         "lightning_environment": 1.0,
         "mucape_shear_product": 1.0
       }
     },
-    "18": {
+    "6": {
       "valid_utc": "2026-12-24T12:00:00+00:00",
       "coverage": {
         "mucape_jkg": 1.0,
@@ -493,51 +405,7 @@
         "lapse_700_500_k_km": 1.0,
         "freezing_level_agl_m": 1.0,
         "surface_lcl_approx_agl_m": 1.0,
-        "convective_3h_mm": 1.0,
-        "severe_environment": 1.0,
-        "shear_10m_1km_ms": 1.0,
-        "shear_10m_3km_ms": 1.0,
-        "srh_10m_3km_approx_m2s2": 1.0,
-        "hail_growth_layer_depth_m": 1.0,
-        "temperature_500_c": 1.0,
-        "hail_environment": 1.0,
-        "large_hail_environment": 1.0,
-        "tornado_environment": 1.0,
-        "lightning_environment": 1.0,
-        "mucape_shear_product": 1.0
-      }
-    },
-    "21": {
-      "valid_utc": "2026-12-24T15:00:00+00:00",
-      "coverage": {
-        "mucape_jkg": 1.0,
-        "shear_10m_6km_ms": 1.0,
-        "lapse_700_500_k_km": 1.0,
-        "freezing_level_agl_m": 1.0,
-        "surface_lcl_approx_agl_m": 1.0,
-        "convective_3h_mm": 1.0,
-        "severe_environment": 1.0,
-        "shear_10m_1km_ms": 1.0,
-        "shear_10m_3km_ms": 1.0,
-        "srh_10m_3km_approx_m2s2": 0.9997,
-        "hail_growth_layer_depth_m": 1.0,
-        "temperature_500_c": 1.0,
-        "hail_environment": 1.0,
-        "large_hail_environment": 1.0,
-        "tornado_environment": 0.9997,
-        "lightning_environment": 1.0,
-        "mucape_shear_product": 1.0
-      }
-    },
-    "24": {
-      "valid_utc": "2026-12-24T18:00:00+00:00",
-      "coverage": {
-        "mucape_jkg": 1.0,
-        "shear_10m_6km_ms": 1.0,
-        "lapse_700_500_k_km": 1.0,
-        "freezing_level_agl_m": 1.0,
-        "surface_lcl_approx_agl_m": 1.0,
-        "convective_3h_mm": 1.0,
+        "convective_3h_mm": 0.9918,
         "severe_environment": 1.0,
         "shear_10m_1km_ms": 1.0,
         "shear_10m_3km_ms": 1.0,
@@ -547,11 +415,55 @@
         "hail_environment": 1.0,
         "large_hail_environment": 1.0,
         "tornado_environment": 0.9993,
-        "lightning_environment": 1.0,
+        "lightning_environment": 0.9918,
         "mucape_shear_product": 1.0
       }
     },
-    "27": {
+    "9": {
+      "valid_utc": "2026-12-24T15:00:00+00:00",
+      "coverage": {
+        "mucape_jkg": 1.0,
+        "shear_10m_6km_ms": 1.0,
+        "lapse_700_500_k_km": 1.0,
+        "freezing_level_agl_m": 1.0,
+        "surface_lcl_approx_agl_m": 1.0,
+        "convective_3h_mm": 0.9993,
+        "severe_environment": 1.0,
+        "shear_10m_1km_ms": 1.0,
+        "shear_10m_3km_ms": 1.0,
+        "srh_10m_3km_approx_m2s2": 0.9997,
+        "hail_growth_layer_depth_m": 1.0,
+        "temperature_500_c": 1.0,
+        "hail_environment": 1.0,
+        "large_hail_environment": 1.0,
+        "tornado_environment": 0.9997,
+        "lightning_environment": 0.9993,
+        "mucape_shear_product": 1.0
+      }
+    },
+    "12": {
+      "valid_utc": "2026-12-24T18:00:00+00:00",
+      "coverage": {
+        "mucape_jkg": 1.0,
+        "shear_10m_6km_ms": 1.0,
+        "lapse_700_500_k_km": 1.0,
+        "freezing_level_agl_m": 1.0,
+        "surface_lcl_approx_agl_m": 1.0,
+        "convective_3h_mm": 0.9651,
+        "severe_environment": 1.0,
+        "shear_10m_1km_ms": 1.0,
+        "shear_10m_3km_ms": 1.0,
+        "srh_10m_3km_approx_m2s2": 1.0,
+        "hail_growth_layer_depth_m": 1.0,
+        "temperature_500_c": 1.0,
+        "hail_environment": 1.0,
+        "large_hail_environment": 1.0,
+        "tornado_environment": 1.0,
+        "lightning_environment": 0.9651,
+        "mucape_shear_product": 1.0
+      }
+    },
+    "15": {
       "valid_utc": "2026-12-24T21:00:00+00:00",
       "coverage": {
         "mucape_jkg": 1.0,
@@ -563,17 +475,17 @@
         "severe_environment": 1.0,
         "shear_10m_1km_ms": 1.0,
         "shear_10m_3km_ms": 1.0,
-        "srh_10m_3km_approx_m2s2": 1.0,
+        "srh_10m_3km_approx_m2s2": 0.999,
         "hail_growth_layer_depth_m": 1.0,
         "temperature_500_c": 1.0,
         "hail_environment": 1.0,
         "large_hail_environment": 1.0,
-        "tornado_environment": 1.0,
+        "tornado_environment": 0.999,
         "lightning_environment": 1.0,
         "mucape_shear_product": 1.0
       }
     },
-    "30": {
+    "18": {
       "valid_utc": "2026-12-25T00:00:00+00:00",
       "coverage": {
         "mucape_jkg": 1.0,
@@ -585,17 +497,17 @@
         "severe_environment": 1.0,
         "shear_10m_1km_ms": 1.0,
         "shear_10m_3km_ms": 1.0,
-        "srh_10m_3km_approx_m2s2": 0.9935,
+        "srh_10m_3km_approx_m2s2": 0.9809,
         "hail_growth_layer_depth_m": 1.0,
         "temperature_500_c": 1.0,
         "hail_environment": 1.0,
         "large_hail_environment": 1.0,
-        "tornado_environment": 0.9935,
+        "tornado_environment": 0.9809,
         "lightning_environment": 1.0,
         "mucape_shear_product": 1.0
       }
     },
-    "33": {
+    "21": {
       "valid_utc": "2026-12-25T03:00:00+00:00",
       "coverage": {
         "mucape_jkg": 1.0,
@@ -607,17 +519,17 @@
         "severe_environment": 1.0,
         "shear_10m_1km_ms": 1.0,
         "shear_10m_3km_ms": 1.0,
-        "srh_10m_3km_approx_m2s2": 0.9911,
+        "srh_10m_3km_approx_m2s2": 0.9781,
         "hail_growth_layer_depth_m": 1.0,
         "temperature_500_c": 1.0,
         "hail_environment": 1.0,
         "large_hail_environment": 1.0,
-        "tornado_environment": 0.9911,
+        "tornado_environment": 0.9781,
         "lightning_environment": 1.0,
         "mucape_shear_product": 1.0
       }
     },
-    "36": {
+    "24": {
       "valid_utc": "2026-12-25T06:00:00+00:00",
       "coverage": {
         "mucape_jkg": 1.0,
@@ -629,17 +541,17 @@
         "severe_environment": 1.0,
         "shear_10m_1km_ms": 1.0,
         "shear_10m_3km_ms": 1.0,
-        "srh_10m_3km_approx_m2s2": 0.9962,
+        "srh_10m_3km_approx_m2s2": 0.9942,
         "hail_growth_layer_depth_m": 1.0,
         "temperature_500_c": 1.0,
         "hail_environment": 1.0,
         "large_hail_environment": 1.0,
-        "tornado_environment": 0.9962,
+        "tornado_environment": 0.9942,
         "lightning_environment": 1.0,
         "mucape_shear_product": 1.0
       }
     },
-    "39": {
+    "27": {
       "valid_utc": "2026-12-25T09:00:00+00:00",
       "coverage": {
         "mucape_jkg": 1.0,
@@ -651,17 +563,17 @@
         "severe_environment": 1.0,
         "shear_10m_1km_ms": 1.0,
         "shear_10m_3km_ms": 1.0,
-        "srh_10m_3km_approx_m2s2": 0.9921,
+        "srh_10m_3km_approx_m2s2": 0.9802,
         "hail_growth_layer_depth_m": 1.0,
         "temperature_500_c": 1.0,
         "hail_environment": 1.0,
         "large_hail_environment": 1.0,
-        "tornado_environment": 0.9921,
+        "tornado_environment": 0.9802,
         "lightning_environment": 1.0,
         "mucape_shear_product": 1.0
       }
     },
-    "42": {
+    "30": {
       "valid_utc": "2026-12-25T12:00:00+00:00",
       "coverage": {
         "mucape_jkg": 1.0,
@@ -673,18 +585,40 @@
         "severe_environment": 1.0,
         "shear_10m_1km_ms": 1.0,
         "shear_10m_3km_ms": 1.0,
-        "srh_10m_3km_approx_m2s2": 0.9949,
+        "srh_10m_3km_approx_m2s2": 0.9908,
         "hail_growth_layer_depth_m": 1.0,
         "temperature_500_c": 1.0,
         "hail_environment": 1.0,
         "large_hail_environment": 1.0,
-        "tornado_environment": 0.9949,
+        "tornado_environment": 0.9908,
         "lightning_environment": 1.0,
         "mucape_shear_product": 1.0
       }
     },
-    "45": {
+    "33": {
       "valid_utc": "2026-12-25T15:00:00+00:00",
+      "coverage": {
+        "mucape_jkg": 1.0,
+        "shear_10m_6km_ms": 1.0,
+        "lapse_700_500_k_km": 1.0,
+        "freezing_level_agl_m": 1.0,
+        "surface_lcl_approx_agl_m": 1.0,
+        "convective_3h_mm": 1.0,
+        "severe_environment": 1.0,
+        "shear_10m_1km_ms": 1.0,
+        "shear_10m_3km_ms": 1.0,
+        "srh_10m_3km_approx_m2s2": 0.9969,
+        "hail_growth_layer_depth_m": 1.0,
+        "temperature_500_c": 1.0,
+        "hail_environment": 1.0,
+        "large_hail_environment": 1.0,
+        "tornado_environment": 0.9969,
+        "lightning_environment": 1.0,
+        "mucape_shear_product": 1.0
+      }
+    },
+    "36": {
+      "valid_utc": "2026-12-25T18:00:00+00:00",
       "coverage": {
         "mucape_jkg": 1.0,
         "shear_10m_6km_ms": 1.0,
@@ -705,8 +639,8 @@
         "mucape_shear_product": 1.0
       }
     },
-    "48": {
-      "valid_utc": "2026-12-25T18:00:00+00:00",
+    "39": {
+      "valid_utc": "2026-12-25T21:00:00+00:00",
       "coverage": {
         "mucape_jkg": 1.0,
         "shear_10m_6km_ms": 1.0,
@@ -717,12 +651,78 @@
         "severe_environment": 1.0,
         "shear_10m_1km_ms": 1.0,
         "shear_10m_3km_ms": 1.0,
-        "srh_10m_3km_approx_m2s2": 0.987,
+        "srh_10m_3km_approx_m2s2": 0.9966,
         "hail_growth_layer_depth_m": 1.0,
         "temperature_500_c": 1.0,
         "hail_environment": 1.0,
         "large_hail_environment": 1.0,
-        "tornado_environment": 0.987,
+        "tornado_environment": 0.9966,
+        "lightning_environment": 1.0,
+        "mucape_shear_product": 1.0
+      }
+    },
+    "42": {
+      "valid_utc": "2026-12-26T00:00:00+00:00",
+      "coverage": {
+        "mucape_jkg": 1.0,
+        "shear_10m_6km_ms": 1.0,
+        "lapse_700_500_k_km": 1.0,
+        "freezing_level_agl_m": 1.0,
+        "surface_lcl_approx_agl_m": 1.0,
+        "convective_3h_mm": 1.0,
+        "severe_environment": 1.0,
+        "shear_10m_1km_ms": 1.0,
+        "shear_10m_3km_ms": 1.0,
+        "srh_10m_3km_approx_m2s2": 0.9976,
+        "hail_growth_layer_depth_m": 1.0,
+        "temperature_500_c": 1.0,
+        "hail_environment": 1.0,
+        "large_hail_environment": 1.0,
+        "tornado_environment": 0.9976,
+        "lightning_environment": 1.0,
+        "mucape_shear_product": 1.0
+      }
+    },
+    "45": {
+      "valid_utc": "2026-12-26T03:00:00+00:00",
+      "coverage": {
+        "mucape_jkg": 1.0,
+        "shear_10m_6km_ms": 1.0,
+        "lapse_700_500_k_km": 1.0,
+        "freezing_level_agl_m": 1.0,
+        "surface_lcl_approx_agl_m": 1.0,
+        "convective_3h_mm": 1.0,
+        "severe_environment": 1.0,
+        "shear_10m_1km_ms": 1.0,
+        "shear_10m_3km_ms": 1.0,
+        "srh_10m_3km_approx_m2s2": 0.999,
+        "hail_growth_layer_depth_m": 1.0,
+        "temperature_500_c": 1.0,
+        "hail_environment": 1.0,
+        "large_hail_environment": 1.0,
+        "tornado_environment": 0.999,
+        "lightning_environment": 1.0,
+        "mucape_shear_product": 1.0
+      }
+    },
+    "48": {
+      "valid_utc": "2026-12-26T06:00:00+00:00",
+      "coverage": {
+        "mucape_jkg": 1.0,
+        "shear_10m_6km_ms": 1.0,
+        "lapse_700_500_k_km": 1.0,
+        "freezing_level_agl_m": 1.0,
+        "surface_lcl_approx_agl_m": 1.0,
+        "convective_3h_mm": 1.0,
+        "severe_environment": 1.0,
+        "shear_10m_1km_ms": 1.0,
+        "shear_10m_3km_ms": 1.0,
+        "srh_10m_3km_approx_m2s2": 0.9979,
+        "hail_growth_layer_depth_m": 1.0,
+        "temperature_500_c": 1.0,
+        "hail_environment": 1.0,
+        "large_hail_environment": 1.0,
+        "tornado_environment": 0.9979,
         "lightning_environment": 1.0,
         "mucape_shear_product": 1.0
       }
@@ -734,7 +734,7 @@
     "coverage_mode": "3h_samples_h03_h48",
     "operational_risk_enabled": false
   },
-  "publication_id": "20261223T18Z-20261224T004815Z",
-  "generated_utc": "2026-12-24T00:48:15.258345+00:00",
+  "publication_id": "20261224T06Z-20261224T155903Z",
+  "generated_utc": "2026-12-24T15:59:03.640275+00:00",
   "published_map_count": 51
 }
