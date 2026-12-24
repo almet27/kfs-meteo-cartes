@@ -1,0 +1,53 @@
+name: KFS - validation température relief Live
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/live-temperature-terrain-validation.yml
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          curl --fail --max-time 25 --retry 2 -sS 'https://kfs-meteo.fr/api/station-map/manifest.json' -o /tmp/stations.json
+          node <<'JS'
+          const fs=require('fs'),crypto=require('crypto');
+          const metadata=JSON.parse(fs.readFileSync('assets/atlas/live-elevation-v1/metadata.json'));
+          const data=fs.readFileSync('assets/atlas/live-elevation-v1/elevation.bin');
+          if(data.length!==metadata.bytes||crypto.createHash('sha256').update(data).digest('hex')!==metadata.sha256)throw Error('DEM integrity');
+          const W=metadata.width,H=metadata.height;
+          function altitude(x,y){
+            const u=Math.max(0,Math.min(W-1,x*W/730-.5)),v=Math.max(0,Math.min(H-1,y*H/735-.5)),i=Math.floor(u),j=Math.floor(v),fx=u-i,fy=v-j;
+            const at=(a,b)=>data.readInt16LE(2*(b*W+a));
+            return (at(i,j)*(1-fx)+at(Math.min(i+1,W-1),j)*fx)*(1-fy)+(at(i,Math.min(j+1,H-1))*(1-fx)+at(Math.min(i+1,W-1),Math.min(j+1,H-1))*fx)*fy;
+          }
+          const build=new Function(fs.readFileSync('scripts/live_temperature_terrain.js','utf8')+';return kfsTemperatureTerrainModel')();
+          const doc=JSON.parse(fs.readFileSync('/tmp/stations.json'));
+          if(Date.now()-Date.parse(doc.observation_utc)>90*60*1000||!Array.isArray(doc.web_points?.temperature))throw Error('stations stale');
+          const pts=doc.web_points.temperature.filter(r=>r.slice(0,3).every(Number.isFinite)&&r[2]>=-55&&r[2]<=55).map(r=>({x:(r[0]+5.8)*46,y:(51.6-r[1])*65,v:r[2]})).filter(p=>p.x>=10&&p.x<=720&&p.y>=10&&p.y<=720);
+          const m=build(pts,altitude);
+          if(pts.length<100)throw Error('too few stations');
+          console.log(JSON.stringify({actual:doc.observation_utc,stats:m.stats}));
+          const alp=pts.filter(p=>p.x>470&&p.x<680&&p.y>300&&p.y<620);
+          const sample=alp.filter((_,i)=>i%Math.max(1,Math.floor(alp.length/30))===0);
+          let old=0,newer=0,count=0,changed=0;
+          for(const held of sample){
+            const rest=pts.filter(p=>p!==held);
+            const test=build(rest,altitude);
+            let sum=0,w=0;
+            for(const p of rest){const d=(p.x-held.x)**2+(p.y-held.y)**2;if(d<=62**2){const q=1/(d+16);sum+=q*p.v;w+=q;}}
+            if(!w)continue;
+            const base=sum/w,delta=test.correction(held.x,held.y);
+            old+=Math.abs(base-held.v);newer+=Math.abs(base+delta-held.v);count++;if(Math.abs(delta)>.1)changed++;
+          }
+          let mountainCells=0,corrected=0,maxDelta=0;
+          for(let x=470;x<680;x+=4)for(let y=300;y<620;y+=4){if(altitude(x,y)<500)continue;mountainCells++;const d=Math.abs(m.correction(x,y));if(d>.15)corrected++;maxDelta=Math.max(maxDelta,d);}
+          const report={alpine_withheld:count,alpine_baseline_MAE:old/count,alpine_terrain_MAE:newer/count,alpine_stations_changed:changed,mountainCells,corrected,maxDelta};
+          console.log(JSON.stringify(report));
+          if(count<15||!Number.isFinite(report.alpine_terrain_MAE)||report.alpine_terrain_MAE>report.alpine_baseline_MAE+.05)throw Error('terrain adjustment not validated on Alpine observations');
+          JS
