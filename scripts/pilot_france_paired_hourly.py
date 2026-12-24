@@ -11,9 +11,10 @@ import bz2,json,re,numpy as np
 from scipy.interpolate import RegularGridInterpolator
 from eccodes import codes_grib_new_from_file,codes_get,codes_get_array,codes_release
 from build_france_neighbours_gfs import LON,LAT,iso,get
-from probe_dwd_icon_eu import BASE as ICON_BASE
+from scipy.spatial import cKDTree
+ICON_BASE="https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p/"
 def icon_url(run,field,h):
-    return ICON_BASE+run.strftime("%H")+"/"+field+"/icon-eu_europe_regular-lat-lon_single-level_"+run.strftime("%Y%m%d%H")+f"_{h:03d}_{field.upper()}.grib2.bz2"
+    return ICON_BASE+field.upper()+"/r/"+run.strftime("%Y-%m-%dT%H:00")+"/s/"+f"PT{h:03d}H00M.grib2"
 def step_hours(value):
     if isinstance(value,(int,float)):return float(value)
     match=re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)([smhd]?)",str(value).strip())
@@ -65,12 +66,46 @@ def gfs(run,h):
                 results[key]=(v,m)
         except Exception as e:print("GFS optional",h,name,str(e)[:160],flush=True)
     return results
-def icon(run,h):
+def icon_raw(run,field,h):
+    raw=fetch(icon_url(run,field,h))
+    if raw[:4]==b"BZh":raw=bz2.decompress(raw)
+    with TemporaryFile() as f:
+        f.write(raw);f.seek(0)
+        g=codes_grib_new_from_file(f)
+        if g is None:raise ValueError("ICON GRIB expected")
+        try:
+            if int(get(g,"dataDate"))!=int(run.strftime("%Y%m%d")) or int(get(g,"dataTime"))!=run.hour*100 or step_hours(get(g,"endStep"))!=h:
+                raise ValueError("wrong ICON cycle or lead")
+            meta={k:get(g,k) for k in ("shortName","units","stepType","typeOfLevel","level","startStep","endStep","gridType","parameterNumber","parameterCategory","uuidOfHGrid","numberOfDataPoints","numberOfGridUsed")}
+            vals=np.asarray(codes_get_array(g,"values"),float)
+            if not np.isfinite(vals).all() or len(vals)<100000:raise ValueError("invalid native field")
+            return vals,meta
+        finally:codes_release(g)
+def icon_coord(run):
+    y,ym=icon_raw(run,"CLAT",0);x,xm=icon_raw(run,"CLON",0)
+    if len(x)!=len(y) or ym["uuidOfHGrid"]!=xm["uuidOfHGrid"] or ym["numberOfGridUsed"]!=xm["numberOfGridUsed"]:raise ValueError("ICON geometry mismatch")
+    print("ICON coordinate metadata",len(x),ym,xm,flush=True)
+    for arr,m in ((x,xm),(y,ym)):
+        unit=str(m["units"]).lower()
+        if unit in ("rad","radian","radians"):arr[:]=np.rad2deg(arr)
+        elif unit not in ("deg","degree","degrees","degrees_north","degrees_east"):raise ValueError("Unknown ICON coord unit "+unit)
+    if np.max(np.abs(y))>90.01 or np.max(np.abs(x))>360.1:raise ValueError("Invalid coordinates")
+    def xyz(lat,lon):
+        lat,lon=np.deg2rad(lat),np.deg2rad(lon)
+        return np.stack((np.cos(lat)*np.cos(lon),np.cos(lat)*np.sin(lon),np.sin(lat)),axis=-1)
+    target=xyz(*np.meshgrid(LAT,LON,indexing="ij"))
+    distance,indices=cKDTree(xyz(y,x)).query(target)
+    if float(distance.max())>0.0019:raise ValueError("ICON native grid insufficient coverage")
+    print("ICON remapping native nearest max km",float(distance.max())*6371,flush=True)
+    return indices,len(x),ym["uuidOfHGrid"],ym["numberOfGridUsed"]
+def icon(run,h,geometry):
     results={}
+    idx,n,uuid,gridnum=geometry
     for field in ("tot_prec","ww","vmax_10m","cape_ml","snow_gsp","snow_con"):
         try:
-            v,m=decode(bz2.decompress(fetch(icon_url(run,field,h))),run,h,"nearest" if field=="ww" else "linear")
-            results[field]=(v,m)
+            vals,m=icon_raw(run,field,h)
+            if len(vals)!=n or m["uuidOfHGrid"]!=uuid or m["numberOfGridUsed"]!=gridnum:raise ValueError("ICON geometry mismatch")
+            results[field]=(vals[idx],m)
         except Exception as e:print("ICON optional",h,field,str(e)[:150],flush=True)
     return results
 def hourly(rows,h,kind,lead_offset=0):
@@ -96,37 +131,39 @@ def phase_gfs(a):
     flags=np.stack([a[k][0]>.5 for k in keys]);n=flags.sum(0)
     return np.where(n==1,np.array([61,71,66,79])[flags.argmax(0)],np.where(n>1,100,-1))
 def find_icon_cycle(valid_start,valid_end):
+    listing=fetch(ICON_BASE+"TOT_PREC/r/").decode("utf-8")
+    stamps=sorted(set(re.findall(r"202[0-9]-\d\d-\d\dT\d\d:00",listing)),reverse=True)
+    print("ICON run inventory",stamps,flush=True)
     now=datetime.now(UTC)
-    latest=now.replace(hour=now.hour//3*3,minute=0,second=0,microsecond=0)
-    for lag in range(7):
-        candidate=latest-timedelta(hours=3*lag)
+    for stamp in stamps:
+        candidate=datetime.fromisoformat(stamp).replace(tzinfo=UTC)
+        if candidate>now or now-candidate>timedelta(hours=24):continue
         first=int((valid_start-candidate).total_seconds()/3600)
         last=int((valid_end-candidate).total_seconds()/3600)
-        if first<1 or last>48:continue
+        if first<1 or last>(78 if candidate.hour%6==0 else 30):continue
         try:
-            listing=fetch(ICON_BASE+candidate.strftime("%H")+"/tot_prec/").decode("utf-8")
-            required=[icon_url(candidate,"tot_prec",h).rsplit("/",1)[1] for h in (first,last)]
-            if all(x in listing for x in required):
+            url=icon_url(candidate,"TOT_PREC",first).rsplit("/",1)[0]+"/"
+            files=fetch(url).decode("utf-8")
+            required=[icon_url(candidate,"TOT_PREC",h).rsplit("/",1)[1] for h in (first,last)]
+            if all(f in files for f in required):
+                geometry=icon_coord(candidate)
                 print("ICON cycle selected",iso(candidate),first,last,flush=True)
-                return candidate
-            # Report actual filenames, not stale previous dates.
-            names=re.findall(r"icon-eu_europe_regular-lat-lon_single-level_\d{10}_\d{3}_TOT_PREC\.grib2\.bz2",listing)
-            print("ICON cycle unavailable",iso(candidate),"real directory",names[:3],flush=True)
-        except Exception as e:print("ICON directory",iso(candidate),str(e)[:150],flush=True)
-    return None
+                return candidate,geometry
+        except Exception as e:print("ICON candidate",iso(candidate),str(e)[:200],flush=True)
+    return None,None
 def main():
     run=datetime.fromisoformat(json.loads(Path("forecast-maps/france/neighbours-gfs/latest.json").read_text())["run_utc"].replace("Z","+00:00"))
     start=max(2,int((datetime.now(UTC)-run).total_seconds()//3600))
     hours=list(range(start-1,start+13))
     with ThreadPoolExecutor(max_workers=4) as pool:
         g=dict(zip(hours,pool.map(lambda h:gfs(run,h),hours)))
-        icon_run=find_icon_cycle(run+timedelta(hours=hours[0]),run+timedelta(hours=hours[-1]))
+        icon_run,icon_geometry=find_icon_cycle(run+timedelta(hours=hours[0]),run+timedelta(hours=hours[-1]))
         if icon_run is None:
             for h in hours[:2]:
                 print("GFS phase diagnostic",h,json.dumps({k:m for k,(v,m) in g[h].items()}),flush=True)
             raise RuntimeError("No current ICON-EU source files for paired valid hours, GFS alone not KFS")
         icon_lead_offset=int((run-icon_run).total_seconds()/3600)
-        i=dict(zip(hours,pool.map(lambda h:icon(icon_run,h+icon_lead_offset),hours)))
+        i=dict(zip(hours,pool.map(lambda h:icon(icon_run,h+icon_lead_offset,icon_geometry),hours)))
     OUT.mkdir(parents=True,exist_ok=True)
     frames=[]
     for h in hours[1:]:
