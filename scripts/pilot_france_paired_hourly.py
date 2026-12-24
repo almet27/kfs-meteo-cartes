@@ -108,7 +108,7 @@ def icon(run,h,geometry):
             results[field]=(vals[idx],m)
         except Exception as e:print("ICON optional",h,field,str(e)[:150],flush=True)
     return results
-def hourly(rows,h,kind,lead_offset=0):
+def hourly(rows,h,kind,lead_offset=0,duration=1):
     end=h+lead_offset
     items=rows[h]
     candidates=[]
@@ -116,11 +116,13 @@ def hourly(rows,h,kind,lead_offset=0):
         if not (k.startswith("APCP_") if kind=="gfs" else k=="tot_prec"):continue
         if m["stepType"]!="accum" or m["units"] not in ("kg m**-2","kg m-2","mm"):continue
         s=step_hours(m["startStep"])
-        if s==end-1:return np.maximum(v,0)
-        if s>=end-1:continue
-        for pk,(pv,pm) in rows.get(h-1,{}).items():
+        if s==end-duration:
+            if np.isfinite(v).all() and float(v.min())>=-.15:return np.maximum(v,0)
+            continue
+        if s>=end-duration:continue
+        for pk,(pv,pm) in rows.get(h-duration,{}).items():
             if not(pk.startswith("APCP_") if kind=="gfs" else pk=="tot_prec"):continue
-            if pm["stepType"]!="accum" or pm["units"]!=m["units"] or step_hours(pm["startStep"])!=s:continue
+            if pm["stepType"]!="accum" or pm["units"]!=m["units"] or step_hours(pm["startStep"])!=s or step_hours(pm["endStep"])!=end-duration:continue
             d=v-pv
             if np.min(d)>=-.15:candidates.append((s,np.maximum(d,0)))
     return max(candidates,key=lambda x:x[0])[1] if candidates else None
@@ -177,6 +179,36 @@ def find_icon_cycle(valid_start,valid_end):
                 return candidate,geometry
         except Exception as e:print("ICON candidate",iso(candidate),str(e)[:200],flush=True)
     return None,None
+def extend_three_hour(run,icon_run,icon_geometry,last_hour):
+    offset=int((run-icon_run).total_seconds()/3600)
+    # Native main ICON-EU cycles have 3-hour fields through lead 120.
+    if icon_run.hour%6!=0:raise ValueError("3-hour pilot requires a main ICON cycle")
+    first=((last_hour//3)+1)*3
+    last=((120-offset)//3)*3
+    ends=list(range(first,last+1,3))
+    if not ends:raise ValueError("No extended three-hour validity")
+    steps=sorted(set(ends+[h-3 for h in ends]))
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        g=dict(zip(steps,pool.map(lambda h:gfs(run,h),steps)))
+        i=dict(zip(steps,pool.map(lambda h:icon(icon_run,h+offset,icon_geometry),steps)))
+    extended=[]
+    pending=[]
+    for h in ends:
+        a,b=hourly(g,h,"gfs",duration=3),hourly(i,h,"icon",offset,duration=3)
+        gp=phase_gfs(g[h]); ww=i[h].get("ww")
+        if a is None or b is None or gp is None or ww is None or not np.isin(ww[0],np.arange(100)).all() or not np.isfinite(a).all() or not np.isfinite(b).all():
+            print("PAIRED3 missing",h,flush=True)
+            continue
+        name=f"paired3-{run:%Y%m%d%H}-h{h:03}.json"
+        data={"schema":1,"status":"pilot_not_operational","model_runs":{"gfs":iso(run),"icon_eu":iso(icon_run)},"valid_utc":iso(run+timedelta(hours=h)),"interval_start_utc":iso(run+timedelta(hours=h-3)),"interval_hours":3,"lon":LON.tolist(),"lat":LAT.tolist(),"spacing":.25,"fields":{"gfs_3h_mm":clean(a),"icon_3h_mm":clean(b),"gfs_phase_at_valid":clean(gp),"icon_ww_at_valid":clean(ww[0])},"metadata":{source:{k:m for k,(v,m) in rows.items()} for source,rows in (("gfs_end",g[h]),("gfs_start",g[h-3]),("icon_end",i[h]),("icon_start",i[h-3])}}
+        stats={"gfs_3h_max_mm":float(a.max()),"icon_3h_max_mm":float(b.max()),"gfs_phase_codes":sorted(set(gp.astype(int).ravel().tolist())),"icon_ww_codes":sorted(set(ww[0].astype(int).ravel().tolist()))}
+        pending.append((name,data))
+        extended.append({"file":name,"valid_utc":data["valid_utc"],"interval_start_utc":data["interval_start_utc"],"statistics":stats})
+        print("PAIRED3",h,json.dumps(stats),flush=True)
+    if len(extended)!=len(ends):raise ValueError(f"Expected {len(ends)} three-hour frames, got {len(extended)}; existing extended manifest preserved")
+    for name,data in pending:
+        (OUT/name).write_text(json.dumps(data,separators=(",",":"),allow_nan=False))
+    (OUT/"latest3h.json").write_text(json.dumps({"schema":1,"status":"pilot_not_operational","interval_hours":3,"run_utc":iso(run),"icon_run_utc":iso(icon_run),"frames":extended},separators=(",",":"),allow_nan=False))
 def main():
     run=datetime.fromisoformat(json.loads(Path("forecast-maps/france/neighbours-gfs/latest.json").read_text())["run_utc"].replace("Z","+00:00"))
     start=max(2,int((datetime.now(UTC)-run).total_seconds()//3600))
@@ -213,4 +245,6 @@ def main():
         frames.append({"file":name,"valid_utc":data["valid_utc"],"statistics":stats})
     if len(frames)!=48:raise RuntimeError(f"Expected 48 paired hours, received {len(frames)}; existing manifest preserved")
     (OUT/"latest.json").write_text(json.dumps({"schema":1,"status":"pilot_not_operational","run_utc":iso(run),"icon_run_utc":iso(icon_run),"frames":frames},separators=(",",":"),allow_nan=False))
+    try:extend_three_hour(run,icon_run,icon_geometry,hours[-1])
+    except Exception as e:print("Extended 3h pilot unavailable; hourly unchanged:",str(e)[:250],flush=True)
 if __name__=="__main__":main()
