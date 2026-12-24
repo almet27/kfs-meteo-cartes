@@ -50,7 +50,6 @@ def pending_steps(old, run):
         run == previous and runs.get(str(s), old.get("run_utc")) == run.isoformat()
         and str(s) in details
         and details[str(s)].get("publication_status") != "provisional"
-        and "graphcast" not in details[str(s)].get("weights", {})
     )]
 
 

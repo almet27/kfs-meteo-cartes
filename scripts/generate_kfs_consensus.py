@@ -7,6 +7,9 @@ import argparse
 import json
 import math
 import os
+import subprocess
+import sys
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -19,7 +22,7 @@ import cartopy.feature as cf
 from ecmwf.opendata import Client
 from herbie import Herbie
 from generate_graphcast_forecasts import (
-    CODE, temperature, pressure, height,
+    BASE, CODE, pick, field, temperature, pressure, height,
 )
 from kfs_atlas_z500 import render_z500, STYLE_VERSION, NAVY, WHITE, EXTENT, atlas_field_canvas, atlas_field_finish
 from kfs_premium_palettes import KFS_T850_CMAP, KFS_T850_NORM, KFS_T850_LEVELS
@@ -31,6 +34,9 @@ MANIFEST = ROOT / "kfs-model-metadata.json"
 FIELDS = ("msl", "gh", "t850")
 STALE_IFS_FACTOR = .75  # provisional, pending cycle-specific verification
 BASE_MODELS = ("ifs", "aifs-single", "gfs")
+GRAPHCAST_MAX_SKILL_HOURS = 216
+GRAPHCAST_MAX_NATIVE_HOURS = 240
+GRAPHCAST_FETCH_TIMEOUT = 120
 SKILL_ROOT = Path("data/model-skill")
 SKILL_IDS = {"ifs":"ifs","aifs-single":"aifs","gfs":"gfs","graphcast":"graphcast"}
 SKILL_REGIMES = ("blocage_atlantique","anticyclone_scandinave","flux_zonal")
@@ -194,6 +200,106 @@ def gfs_fields(run,steps=STEPS):
     return result
 
 
+def graphcast_url(run):
+    return f"{BASE}/{CODE}/{run:%Y/%m%d}/{CODE}_{run:%Y%m%d%H}_f000_f240_06.nc"
+
+
+def graphcast_fields(run,fs,steps=STEPS):
+    result={}
+    with fs.open(graphcast_url(run),"rb",block_size=1024*1024,cache_type="readahead") as handle:
+        with xr.open_dataset(handle,engine="h5netcdf",decode_times=True) as ds:
+            lat,lon,time=pick(ds,("latitude","lat")),pick(ds,("longitude","lon")),pick(ds,("time","valid_time","forecast_time"))
+            times=np.asarray(ds[time].values)
+            expected=stamp(run)+np.arange(0,241,6).astype("timedelta64[h]")
+            if not np.issubdtype(times.dtype,np.datetime64) or not np.array_equal(times.astype("datetime64[s]"),expected):
+                raise ValueError("GraphCast cycle/validity mismatch")
+            y=np.asarray(ds[lat].values)
+            x=(np.asarray(ds[lon].values)+180)%360-180
+            ix=np.flatnonzero((x>=LON[0]-.5)&(x<=LON[-1]+.5))
+            iy=np.flatnonzero((y>=LAT[0]-.5)&(y<=LAT[-1]+.5))
+            for step in (s for s in steps if s<=240):
+                def get(names,lev=None):
+                    return field(ds,names,lat,lon,time,step,iy,ix,lev)
+                result[step]={
+                    "msl":regrid(x[ix],y[iy],pressure(*get(("mslp","msl","prmsl","mean_sea_level_pressure","pressure_msl")))),
+                    "gh":regrid(x[ix],y[iy],height(*get(("z500","geopotential_500","geopotential_500hPa","gh500","z","geopotential","geopotential_height","gh"),500))),
+                    "t850":regrid(x[ix],y[iy],temperature(*get(("t850","temperature_850","temperature_850hPa","t","temperature","air_temperature","tmp"),850))),
+                }
+                print("GraphCast verified",step,flush=True)
+    return result
+
+
+def graphcast_evidence(step, reports):
+    """Select only top-two leads on three complete, common monthly samples."""
+    if step not in STEPS or step > GRAPHCAST_MAX_SKILL_HOURS:
+        return None
+    models=(*BASE_MODELS,"graphcast")
+    rows=[(r[0], e) for r in reports if (e:=paired_errors(r,step,models)) is not None][:3]
+    if len(rows)!=3:
+        return None
+    mean={m:sum(e[m] for _,e in rows)/3 for m in models}
+    rank=1+sum(mean[m]<mean["graphcast"] for m in BASE_MODELS)
+    wins=sum(e["graphcast"]<sum(e[m] for m in BASE_MODELS)/3 for _,e in rows)
+    if rank>2 or wins<2:
+        return None
+    return {"rank":rank,"months":[m for m,_ in rows],"mean_mae_hpa":mean,
+            "months_beating_base_mean":wins,"cap":.25 if rank==1 else .18}
+
+
+def graphcast_plan(run, steps, reports, manifest_path=None):
+    """Use only the last independently published native file, at the exact valid time."""
+    try:
+        path=manifest_path or ROOT/"graphcast-metadata.json"
+        doc=json.loads(path.read_text())
+        source=utc(doc["run_utc"])
+        delta=(run-source).total_seconds()/3600
+        if source.hour not in (0,12) or delta not in (0,6,12) or doc["source_url"]!=graphcast_url(source):
+            return None,{}
+        plan={s:s+int(delta) for s in steps
+              if graphcast_evidence(s,reports) and s+delta<=GRAPHCAST_MAX_NATIVE_HOURS}
+        return source,plan
+    except (OSError,ValueError,TypeError,KeyError):
+        return None,{}
+
+
+def graphcast_native_export(run, leads, target):
+    """Isolate optional remote I/O; no incomplete series may enter the blend."""
+    import fsspec
+    import aiohttp
+    fs=fsspec.filesystem("https",client_kwargs={"trust_env":True,
+        "timeout":aiohttp.ClientTimeout(total=25,connect=6,sock_read=15)})
+    for lead,grid in graphcast_fields(run,fs,leads).items():
+        np.savez_compressed(target/f"graphcast-{lead:03}.npz",
+            run_utc=run.isoformat(),valid_utc=(run+timedelta(hours=lead)).isoformat(),**grid)
+
+
+def optional_graphcast(run,steps,reports,tmp):
+    source,plan=graphcast_plan(run,steps,reports)
+    if not plan:
+        return {},None
+    # The optional native model never blocks mandatory-model publication indefinitely.
+    target=tmp/"graphcast"
+    target.mkdir()
+    cmd=[sys.executable,str(Path(__file__).resolve()),"--graphcast-native",
+         source.isoformat(),str(target),",".join(map(str,plan.values()))]
+    try:
+        subprocess.run(cmd,check=True,timeout=GRAPHCAST_FETCH_TIMEOUT)
+    except (OSError,subprocess.SubprocessError) as exc:
+        print("GraphCast optional retrieval unavailable",repr(exc)[:240],flush=True)
+    result={}
+    for step,lead in plan.items():
+        try:
+            with np.load(target/f"graphcast-{lead:03}.npz",allow_pickle=False) as data:
+                if utc(data["run_utc"].item())!=source or utc(data["valid_utc"].item())!=run+timedelta(hours=step):
+                    continue
+                grid={k:data[k] for k in FIELDS}
+                if all(v.shape==(len(LAT),len(LON)) and np.isfinite(v).all() for v in grid.values()):
+                    result[step]=grid
+        except (OSError,ValueError,KeyError,EOFError,zipfile.BadZipFile):
+            continue
+    return result,source if result else None
+
+
 def load_skill(run, root=SKILL_ROOT):
     """Only completed, recent and fully sampled months. Never use future verifying dates."""
     reports=[]
@@ -291,7 +397,7 @@ def adaptive_weights(step, prior, distance, ifs_age, reports):
                    "rolling_component":rolling,"latest_component":latest,"convergence_component":consensus}
 
 
-def weights(step, active, ifs_age=0, intermediate=False, skill=None, audit=None):
+def weights(step, active, ifs_age=0, intermediate=False, skill=None, audit=None, graphcast_age=0):
     # Same base anchors and synoptic agreement bonus as the 15-day tendency.
     # Intermediate steps use linear weights, NOT interpolated meteorological fields.
     knots=[3,7,10,15]
@@ -300,8 +406,11 @@ def weights(step, active, ifs_age=0, intermediate=False, skill=None, audit=None)
     required=set(BASE_MODELS)
     if intermediate and step+6>IFS_MAX:
         required.remove("ifs")
-    if set(active)!=required:
+    if not required.issubset(active) or set(active)-required-{"graphcast"}:
         raise ValueError("Required model missing or unexpected model")
+    evidence=graphcast_evidence(step,skill or []) if "graphcast" in active else None
+    if "graphcast" in active and (not evidence or graphcast_age not in (0,6,12) or step+graphcast_age>GRAPHCAST_MAX_NATIVE_HOURS):
+        raise ValueError("GraphCast lead, run age or skill not eligible")
     if ifs_age not in (0,6) or (ifs_age and ("ifs" not in active or not intermediate)):
         raise ValueError("Unexpected IFS age")
     base={m:v for m,v in base.items() if m in required}
@@ -322,6 +431,17 @@ def weights(step, active, ifs_age=0, intermediate=False, skill=None, audit=None)
         result,meta=adaptive_weights(step,result,distance,ifs_age,skill)
         if audit is not None:
             audit.update(meta)
+    if evidence:
+        trial={m:v*.80 for m,v in result.items()}
+        trial["graphcast"]=.20
+        proposed,gmeta=adaptive_weights(step,trial,distance,ifs_age,skill)
+        age_factor={0:1.,6:.75,12:.50}[graphcast_age]
+        share=min(evidence["cap"],proposed["graphcast"])*age_factor
+        result={**{m:v*(1.-share) for m,v in result.items()},"graphcast":share}
+        if audit is not None:
+            audit["graphcast"]={**evidence,"age_hours":graphcast_age,"age_factor":age_factor,
+                 "proposed_weight":proposed["graphcast"],"effective_weight":share,
+                 "method":gmeta["status"]}
     if abs(sum(result.values())-1.)>1e-8 or set(result)!=set(active) or min(result.values())<0:
         raise ValueError("Weight normalization failed")
     spread=max(distance(a,b) for a in active for b in active)
@@ -381,18 +501,22 @@ def generate(run,steps=STEPS,old=None):
         generated=datetime.now(timezone.utc).isoformat()
         skill=load_skill(run)
         print("KFS skill months", [r[0] for r in skill],flush=True)
+        graph,graph_run=optional_graphcast(run,steps,skill,tmp)
+        if graph:
+            inputs["graphcast"]=graph
         for step in steps:
             active={m:by_step[step] for m,by_step in inputs.items() if step in by_step}
-            runs={m:(ifs_runs[step] if m=="ifs" else run) for m in active}
+            runs={m:(ifs_runs[step] if m=="ifs" else graph_run if m=="graphcast" else run) for m in active}
             age=int((run-runs["ifs"]).total_seconds()/3600) if "ifs" in runs else 0
             audit={}
-            w,bonus,spread=weights(step,active,age,run.hour in (6,18),skill,audit)
+            gc_age=int((run-graph_run).total_seconds()/3600) if "graphcast" in active else 0
+            w,bonus,spread=weights(step,active,age,run.hour in (6,18),skill,audit,graphcast_age=gc_age)
             blend={k:sum(w[m]*g[k] for m,g in active.items()).astype(np.float32) for k in FIELDS}
             if not all(np.isfinite(v).all() for v in blend.values()):
                 raise ValueError("Invalid consensus")
             wmo_used="ifs" in active and (ifs_runs[step],int((run+timedelta(hours=step)-ifs_runs[step]).total_seconds()/3600)) in _WMO_USED
             ifs_label=("IFS WMO 0.5°" if wmo_used else "IFS")+(" (-6h)" if age else "")
-            source=(ifs_label+" / " if "ifs" in active else "")+"AIFS / GFS"
+            source=(ifs_label+" / " if "ifs" in active else "")+"AIFS / GFS"+((" / GraphCast"+(f" (-{gc_age}h)" if gc_age else "")) if "graphcast" in active else "")
             names={}
             for kind,fig in (("z500_msl",render_z500(LON,LAT,blend["gh"],blend["msl"],"KFS",run,step,source)),
                              ("t850",render_temperature(blend["t850"],run,step,source))):
@@ -412,13 +536,16 @@ def generate(run,steps=STEPS,old=None):
             print("KFS verified",step,w,flush=True)
         assert len(list(stage.glob("*.png")))==2*len(steps)
         updated=sum(runs_by_step.get(str(s))==run.isoformat() for s in STEPS)
-        finalized=sum(runs_by_step.get(str(s))==run.isoformat() and details.get(str(s),{}).get("publication_status","final")=="final" and "graphcast" not in details.get(str(s),{}).get("weights",{}) for s in STEPS)
+        finalized=sum(runs_by_step.get(str(s))==run.isoformat() and details.get(str(s),{}).get("publication_status","final")=="final" for s in STEPS)
+        graph_steps=[s for s in STEPS if runs_by_step.get(str(s))==run.isoformat() and "graphcast" in details.get(str(s),{}).get("weights",{})]
+        graph_sources={str(s):graphcast_url(utc(details[str(s)]["runs_utc"]["graphcast"])) for s in graph_steps}
         manifest={"schema":1,"model":"kfs","label":"KFS (expérimental)","generated_utc":datetime.now(timezone.utc).isoformat(),
                   "publication_mode":"progressive","updated_steps":updated,"finalized_steps":finalized,
                   "run_utc":run.isoformat(),"step_hours":24,"steps":list(STEPS),"maps":{"kfs":maps},
                   "runs_utc":{"kfs":runs_by_step},"details":details,"grids":grids,
-                  "source":"Native IFS, AIFS, GFS","graphcast_source_url":None,
-                  "graphcast_max_hours":0,"calculation_models":list(BASE_MODELS),"style":STYLE_VERSION,"skill_method":SKILL_METHOD,"skill_months":[r[0] for r in skill[:3]],"method":"Pondération adaptative KFS sur scores appariés de gradients MSLP et convergence; poids historiques si données insuffisantes; IFS précédent coefficient 0,75, absent à J+15 des runs 06/18Z.",
+                  "source":"Native IFS, AIFS, GFS"+(", GraphCast NOAA/CIRA (IFS initialization)" if graph_steps else ""),
+                  "graphcast_source_url":next(iter(graph_sources.values()),None),"graphcast_sources_by_step":graph_sources,
+                  "graphcast_max_hours":max(graph_steps,default=0),"calculation_models":list(BASE_MODELS)+(["graphcast"] if graph_steps else []),"style":STYLE_VERSION,"skill_method":SKILL_METHOD,"skill_months":[r[0] for r in skill[:3]],"method":"Pondération adaptative KFS sur scores appariés de gradients MSLP et convergence; poids historiques si données insuffisantes; IFS précédent coefficient 0,75, absent à J+15 des runs 06/18Z.",
                   "units":{"msl_hpa":"hPa","z500_dam":"dam","t850_c":"°C"}}
         # Each verified batch is published atomically; only complete cycles enter skill verification.
         for path in stage.iterdir():
@@ -502,7 +629,7 @@ def self_test():
     assert np.array_equal(regrid(LON,LAT,fake["msl"]),fake["msl"])
     try:weights(24,{**{m:fake for m in BASE_MODELS},"graphcast":fake})
     except ValueError:pass
-    else:raise AssertionError("GraphCast must not enter KFS")
+    else:raise AssertionError("GraphCast without paired skill must not enter KFS")
     for hour in (0,6,12,18):
         run=datetime(2026,12,4,hour,tzinfo=timezone.utc)
         plan=ifs_plan(run)
@@ -528,6 +655,28 @@ def self_test():
     w,_,_=weights(72,active,skill=reports[:2],audit=audit)
     assert audit["status"]=="fallback" and w==weights(72,active)[0]
     assert paired_errors(("bad",{k:{**r,"n":[31]*15} for k in SKILL_REGIMES},{}),72,BASE_MODELS) is None
+    x={"n_by_model":{"graphcast":[32]*9+[0]*6},"index_mae_hpa":{"graphcast":[.5]*9+[None]*6}}
+    gc_reports=[(m,b,{k:x for k in SKILL_REGIMES}) for m,b,_ in reports]
+    gc_active={**active,"graphcast":fake}
+    assert graphcast_evidence(120,gc_reports)["rank"]==1
+    assert graphcast_evidence(240,gc_reports) is None
+    assert graphcast_evidence(120,gc_reports[:2]) is None
+    w,_,_=weights(120,gc_active,skill=gc_reports)
+    assert 0<w["graphcast"]<=.25 and abs(sum(w.values())-1)<1e-8
+    for lag,factor in ((6,.75),(12,.50)):
+        stale,_,_=weights(120,gc_active,skill=gc_reports,graphcast_age=lag)
+        assert abs(stale["graphcast"]-w["graphcast"]*factor)<1e-8
+    x2={**x,"index_mae_hpa":{"graphcast":[1.5]*9+[None]*6}}
+    second=[(m,b,{k:x2 for k in SKILL_REGIMES}) for m,b,_ in reports]
+    assert graphcast_evidence(120,second)["rank"]==2
+    assert weights(120,gc_active,skill=second)[0]["graphcast"]<=.18
+    with TemporaryDirectory() as td:
+        mf=Path(td)/"graphcast.json"
+        cycle=datetime(2026,12,24,0,tzinfo=timezone.utc)
+        mf.write_text(json.dumps({"run_utc":cycle.isoformat(),"source_url":graphcast_url(cycle)}))
+        src,plan=graphcast_plan(cycle+timedelta(hours=6),[120,168,240],gc_reports,mf)
+        assert src==cycle and plan=={120:126,168:174}
+        assert graphcast_plan(cycle+timedelta(hours=18),[120],gc_reports,mf)==(None,{})
     # A gap at an earlier lead must not hide a ready later lead.
     run=datetime(2026,12,5,0,tzinfo=timezone.utc)
     def fake_probe(model,cycle,lead,hints):
@@ -605,7 +754,12 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--self-test",action="store_true")
     parser.add_argument("--redraw-only",action="store_true")
+    parser.add_argument("--graphcast-native",nargs=3,metavar=("RUN","DIR","LEADS"))
     args=parser.parse_args()
+    if args.graphcast_native:
+        r,target,leads=args.graphcast_native
+        graphcast_native_export(utc(r),tuple(map(int,leads.split(","))),Path(target))
+        return
     if args.redraw_only:
         redraw_saved_maps()
         return
@@ -627,7 +781,7 @@ def main():
         for step in STEPS:
             k=str(step)
             current=run==previous and runs.get(k,old.get("run_utc"))==run.isoformat() and k in details
-            if not current or "graphcast" in details[k].get("weights",{}) or details[k].get("publication_status")=="provisional":
+            if not current or details[k].get("publication_status")=="provisional":
                 needed.append(step)
         if not needed:
             continue
