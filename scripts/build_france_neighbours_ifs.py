@@ -41,7 +41,8 @@ def extract(client,cycle,param,tmp,optional=False):
                     if not np.isfinite(values).all():raise ValueError("Incomplete IFS coverage")
                     out[step]=(values,str(key(g,"units","")),int(key(g,"startStep",-1)),str(key(g,"stepType","")))
                 finally:codes_release(g)
-        if set(out)!=set(STEPS):raise ValueError("Incomplete native forecast steps")
+        if not optional and set(out)!=set(STEPS):raise ValueError("Incomplete native forecast steps")
+        if optional and set(out)!=set(STEPS):print("Optional available steps",param,sorted(out),flush=True)
         return out
     except Exception as e:
         if not optional:raise
@@ -88,7 +89,8 @@ def main():
         P=intervals(convert(extract(client,cycle,"tp",tmp),"water"))
         S=intervals(optional(extract(client,cycle,"sf",tmp,True),"water"))
         C=optional(extract(client,cycle,"cape",tmp,True),"cape")
-        G=optional(extract(client,cycle,"10fg",tmp,True),"speed")
+        G=optional(extract(client,cycle,"10fg6",tmp,True),"speed")
+        if not G:G=optional(extract(client,cycle,"10fg",tmp,True),"speed")
         if not G:G=optional(extract(client,cycle,"10fg3",tmp,True),"speed")
     manifest={"schema":1,"model":"ifs","source":"ECMWF Open Data native 0.25 degree","run_utc":iso(cycle),"frames":[]}
     def clean(a):return [round(float(v),2) if np.isfinite(v) else None for v in a.reshape(-1)]
