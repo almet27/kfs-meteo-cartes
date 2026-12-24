@@ -1,0 +1,40 @@
+name: KFS - Atlas Copernicus France
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/build_france_copernicus_atlas.py
+      - .github/workflows/france-copernicus-atlas.yml
+permissions:
+  contents: write
+concurrency:
+  group: france-copernicus-atlas
+  cancel-in-progress: false
+jobs:
+  atlas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy scipy pillow rasterio
+      - run: |
+          python -m py_compile scripts/build_france_copernicus_atlas.py
+          python scripts/build_france_copernicus_atlas.py
+      - name: Publish new atlas separately
+        run: |
+          set -euo pipefail
+          test -s assets/atlas/france-regional-v2/manifest.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets/atlas/france-regional-v2/
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'KFS : relief Copernicus GLO-30 pour la France et pays voisins'
+          for attempt in 1 2 3 4 5; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 5
+          done
+          exit 1
