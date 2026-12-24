@@ -24,14 +24,36 @@ def get(g,k,default=None):
     except Exception:return default
 def iso(t):return t.isoformat().replace("+00:00","Z")
 def read(cycle,step):
-    q={"file":f"gfs.t{cycle.hour:02}z.pgrb2.0p25.f{step:03}","dir":f"/gfs.{cycle:%Y%m%d}/{cycle:%H}/atmos",
-       "subregion":"","leftlon":-9,"rightlon":13.5,"toplat":54.25,"bottomlat":39.5}
-    for v in ("TMP","UGRD","VGRD","GUST","APCP","PRATE","CRAIN","CSNOW","CFRZR","CICEP","CAPE","ASNOW"):q["var_"+v]="on"
-    for l in ("2_m_above_ground","10_m_above_ground","surface"):q["lev_"+l]="on"
-    url=BASE+"?"+urlencode(q)
-    with urlopen(Request(url,headers={"User-Agent":"KFS Meteo regional forecast grid"}),timeout=45) as r:
-        raw=r.read(8_000_001)
-    if len(raw)>8_000_000 or raw[:4]!=b"GRIB":raise ValueError("Invalid NOAA regional GRIB")
+    # NOAA's public AWS mirror serves the same native GRIB product. The NOMADS
+    # subsetting service was returning HTTP 500, so fetch only selected messages
+    # using verified byte offsets from the published inventory.
+    url=f"https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{cycle:%Y%m%d}/{cycle:%H}/atmos/gfs.t{cycle.hour:02}z.pgrb2.0p25.f{step:03}"
+    with urlopen(Request(url+".idx",headers={"User-Agent":"KFS Meteo regional forecast grid"}),timeout=30) as r:
+        inventory=r.read(800_001).decode("ascii")
+    if len(inventory)>800_000:raise ValueError("Oversized NOAA inventory")
+    records=[]
+    for line in inventory.splitlines():
+        p=line.split(":")
+        if len(p)>=6 and p[0].isdigit() and p[1].isdigit():records.append((int(p[1]),p[3],p[4],p[5]))
+    if len(records)<100 or any(records[i][0]>=records[i+1][0] for i in range(len(records)-1)):raise ValueError("Invalid NOAA inventory")
+    want={("TMP","2 m above ground"),("UGRD","10 m above ground"),("VGRD","10 m above ground"),("GUST","surface"),("PRATE","surface"),("APCP","surface"),("CRAIN","surface"),("CSNOW","surface"),("CFRZR","surface"),("CICEP","surface"),("CAPE","surface"),("ASNOW","surface")}
+    chosen=[]
+    for i,rec in enumerate(records[:-1]):
+        if (rec[1],rec[2]) not in want:continue
+        if rec[1]=="APCP" and f"{step-6}-{step} hour acc" not in rec[3]:continue
+        chosen.append((rec[0],records[i+1][0]-1))
+    if not 3<=len(chosen)<=22:raise ValueError("Unexpected selected messages")
+    def message(pair):
+        a,b=pair
+        if b-a+1>12_000_000:raise ValueError("Oversized GRIB message")
+        with urlopen(Request(url,headers={"Range":f"bytes={a}-{b}","User-Agent":"KFS Meteo regional forecast grid"}),timeout=45) as r:
+            if r.status!=206:raise ValueError("Range not honoured")
+            raw=r.read(b-a+2)
+        if len(raw)!=b-a+1 or raw[:4]!=b"GRIB":raise ValueError("Invalid NOAA GRIB message")
+        return raw
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        raw=b"".join(pool.map(message,chosen))
+    if len(raw)>100_000_000:raise ValueError("NOAA subset oversized")
     values={}; snow_interval=None
     with tempfile.TemporaryFile() as f:
         f.write(raw);f.seek(0)
