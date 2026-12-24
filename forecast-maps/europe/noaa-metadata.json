@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-23T22:09:51.100833+00:00",
+  "generated_utc": "2026-12-24T01:44:57.681573+00:00",
   "run_utc": "2026-12-23T18:00:00+00:00",
   "runs_utc": {
     "gfs": {
@@ -7,9 +7,9 @@
       "48": "2026-12-23T18:00:00+00:00",
       "72": "2026-12-23T18:00:00+00:00",
       "120": "2026-12-23T18:00:00+00:00",
-      "168": "2026-12-23T12:00:00+00:00",
-      "240": "2026-12-23T12:00:00+00:00",
-      "360": "2026-12-23T12:00:00+00:00"
+      "168": "2026-12-23T18:00:00+00:00",
+      "240": "2026-12-23T18:00:00+00:00",
+      "360": "2026-12-23T18:00:00+00:00"
     },
     "aigfs": {
       "24": "2026-12-23T18:00:00+00:00",
@@ -160,26 +160,30 @@
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 13050,
-        "wet_cells_total": 46295
+        "wet_cells_with_valid_phase": 14730,
+        "wet_cells_total": 48521
       },
       "240": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 18609,
-        "wet_cells_total": 51323
+        "wet_cells_with_valid_phase": 16408,
+        "wet_cells_total": 44186
       },
       "360": {
         "rain6h": "APCP_6h*(1-CPOFP_at_valid_time/100)",
         "snow6h": "APCP_6h*CPOFP_at_valid_time/100",
         "warning": "ESTIMATION. CPOFP est instantané en fin d'intervalle. Le champ snow6h contient les précipitations gelées (dont neige, potentiellement grésil), et non un cumul neige natif.",
-        "wet_cells_with_valid_phase": 18118,
-        "wet_cells_total": 46970
+        "wet_cells_with_valid_phase": 13804,
+        "wet_cells_total": 44841
       }
     }
   },
-  "errors": {},
+  "errors": {
+    "aigfs-h360-t850": "Range request not honored: server returned HTTP 302 (Content-Length: 720). This can happen when a network proxy or VPN strips the Range header. Try downloading the full file first, then subset locally:\n  full_file = Herbie(...).download()\n  Herbie(...).download(search=...)",
+    "aigfs-h360-z500_msl": "Range request not honored: server returned HTTP 302 (Content-Length: 720). This can happen when a network proxy or VPN strips the Range header. Try downloading the full file first, then subset locally:\n  full_file = Herbie(...).download()\n  Herbie(...).download(search=...)",
+    "aigfs-h360-wind10m": "Range request not honored: server returned HTTP 302 (Content-Length: 720). This can happen when a network proxy or VPN strips the Range header. Try downloading the full file first, then subset locally:\n  full_file = Herbie(...).download()\n  Herbie(...).download(search=...)"
+  },
   "z500_style": {
     "gfs": {
       "24": "kfs-z500-v9",
