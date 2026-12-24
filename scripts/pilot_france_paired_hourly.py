@@ -200,7 +200,7 @@ def extend_three_hour(run,icon_run,icon_geometry,last_hour):
             print("PAIRED3 missing",h,flush=True)
             continue
         name=f"paired3-{run:%Y%m%d%H}-h{h:03}.json"
-        data={"schema":1,"status":"pilot_not_operational","model_runs":{"gfs":iso(run),"icon_eu":iso(icon_run)},"valid_utc":iso(run+timedelta(hours=h)),"interval_start_utc":iso(run+timedelta(hours=h-3)),"interval_hours":3,"lon":LON.tolist(),"lat":LAT.tolist(),"spacing":.25,"fields":{"gfs_3h_mm":clean(a),"icon_3h_mm":clean(b),"gfs_phase_at_valid":clean(gp),"icon_ww_at_valid":clean(ww[0])},"metadata":{source:{k:m for k,(v,m) in rows.items()} for source,rows in (("gfs_end",g[h]),("gfs_start",g[h-3]),("icon_end",i[h]),("icon_start",i[h-3])}}
+        data={"schema":1,"status":"pilot_not_operational","model_runs":{"gfs":iso(run),"icon_eu":iso(icon_run)},"valid_utc":iso(run+timedelta(hours=h)),"interval_start_utc":iso(run+timedelta(hours=h-3)),"interval_hours":3,"lon":LON.tolist(),"lat":LAT.tolist(),"spacing":.25,"fields":{"gfs_3h_mm":clean(a),"icon_3h_mm":clean(b),"gfs_phase_at_valid":clean(gp),"icon_ww_at_valid":clean(ww[0])},"metadata":{source:{k:m for k,(v,m) in rows.items()} for source,rows in (("gfs_end",g[h]),("gfs_start",g[h-3]),("icon_end",i[h]),("icon_start",i[h-3]))}}
         stats={"gfs_3h_max_mm":float(a.max()),"icon_3h_max_mm":float(b.max()),"gfs_phase_codes":sorted(set(gp.astype(int).ravel().tolist())),"icon_ww_codes":sorted(set(ww[0].astype(int).ravel().tolist()))}
         pending.append((name,data))
         extended.append({"file":name,"valid_utc":data["valid_utc"],"interval_start_utc":data["interval_start_utc"],"statistics":stats})
