@@ -59,11 +59,11 @@ function kfsTemperatureTerrainModel(points, altitude, radius=62) {
       const d=(p.x-x)**2+(p.y-y)**2;if(d>r2)continue;
       const q=1/(d+100);w+=q;a+=q*p.cvBase;b+=q*p.cvTerrain;n++;
     }
-    if(n<5||!w||a<=0)return 0;
+    if(n<8||!w||a<=0)return 0;
     // Shrink at the boundaries of validated areas; no adjustment if local
     // withholding tests show no benefit.
     const gain=(a-b)/a;
-    const trust=Math.max(0,Math.min(1,(gain-.03)/.22));
+    const trust=Math.max(0,Math.min(1,(gain-.12)/.28));
     return trust*e.correction;
   }
   return {correction,stats};
