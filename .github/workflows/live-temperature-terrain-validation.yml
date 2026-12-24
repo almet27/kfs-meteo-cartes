@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - .github/workflows/live-temperature-terrain-validation.yml
+      - scripts/live_temperature_terrain.js
 permissions:
   contents: read
 jobs:
@@ -34,7 +35,7 @@ jobs:
           if(pts.length<100)throw Error('too few stations');
           console.log(JSON.stringify({actual:doc.observation_utc,stats:m.stats}));
           const alp=pts.filter(p=>p.x>470&&p.x<680&&p.y>300&&p.y<620);
-          const sample=alp.filter((_,i)=>i%Math.max(1,Math.floor(alp.length/30))===0);
+          const sample=alp.filter((_,i)=>i%Math.max(1,Math.floor(alp.length/100))===0);
           let old=0,newer=0,count=0,changed=0;
           for(const held of sample){
             const rest=pts.filter(p=>p!==held);
@@ -49,5 +50,5 @@ jobs:
           for(let x=470;x<680;x+=4)for(let y=300;y<620;y+=4){if(altitude(x,y)<500)continue;mountainCells++;const d=Math.abs(m.correction(x,y));if(d>.15)corrected++;maxDelta=Math.max(maxDelta,d);}
           const report={alpine_withheld:count,alpine_baseline_MAE:old/count,alpine_terrain_MAE:newer/count,alpine_stations_changed:changed,mountainCells,corrected,maxDelta};
           console.log(JSON.stringify(report));
-          if(count<15||!Number.isFinite(report.alpine_terrain_MAE)||report.alpine_terrain_MAE>report.alpine_baseline_MAE+.05)throw Error('terrain adjustment not validated on Alpine observations');
+          if(count<40||!Number.isFinite(report.alpine_terrain_MAE)||report.alpine_terrain_MAE>report.alpine_baseline_MAE)throw Error('terrain adjustment not validated on Alpine observations');
           JS
