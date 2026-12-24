@@ -124,6 +124,32 @@ def hourly(rows,h,kind,lead_offset=0):
             d=v-pv
             if np.min(d)>=-.15:candidates.append((s,np.maximum(d,0)))
     return max(candidates,key=lambda x:x[0])[1] if candidates else None
+def icon_hourly_snow(rows,h,offset):
+    end=h+offset
+    result=[]
+    for field in ("snow_gsp","snow_con"):
+        current=rows[h].get(field)
+        if current is None:return None
+        a,m=current
+        if m["stepType"]!="accum" or m["units"] not in ("kg m**-2","kg m-2","mm") or m["typeOfLevel"]!="surface":return None
+        start=step_hours(m["startStep"])
+        if start==end-1:d=a
+        else:
+            prev=rows.get(h-1,{}).get(field)
+            if prev is None:return None
+            b,p=prev
+            if start>=end-1 or p["stepType"]!="accum" or p["units"]!=m["units"] or step_hours(p["startStep"])!=start or step_hours(p["endStep"])!=end-1:return None
+            d=a-b
+        if not np.isfinite(d).all() or float(d.min())<-.15:return None
+        result.append(np.maximum(d,0))
+    return result[0]+result[1]
+def icon_gust_hour(items,end):
+    pair=items.get("vmax_10m")
+    if pair is None:return None
+    a,m=pair
+    if m["stepType"]!="max" or m["units"] not in ("m s**-1","m s-1","m/s") or m["typeOfLevel"]!="heightAboveGround" or m["level"]!=10 or step_hours(m["startStep"])!=end-1 or step_hours(m["endStep"])!=end:return None
+    if not np.isfinite(a).all() or float(a.min())<0 or float(a.max())>150:return None
+    return a*3.6
 def clean(a):return [round(float(v),3) if np.isfinite(v) else None for v in a.reshape(-1)]
 def phase_gfs(a):
     keys=("CRAIN","CSNOW","CFRZR","CICEP")
@@ -175,6 +201,14 @@ def main():
         if a is None or b is None or gp is None or ww is None or not np.isin(ww[0],np.arange(100)).all() or not np.isfinite(a).all() or not np.isfinite(b).all():continue
         name=f"paired-{run:%Y%m%d%H}-h{h:03}.json"
         data={"schema":1,"status":"pilot_not_operational","model_runs":{"gfs":iso(run),"icon_eu":iso(icon_run)},"valid_utc":iso(run+timedelta(hours=h)),"interval_start_utc":iso(run+timedelta(hours=h-1)),"lon":LON.tolist(),"lat":LAT.tolist(),"spacing":.25,"fields":{"gfs_hour_mm":clean(a),"icon_hour_mm":clean(b),"gfs_phase_at_valid":None if gp is None else clean(gp),"icon_ww_at_valid":None if ww is None else clean(ww[0])},"metadata":meta,"statistics":stats}
+        gust=icon_gust_hour(i[h],h+icon_lead_offset)
+        snow=icon_hourly_snow(i,h,icon_lead_offset)
+        if gust is not None:
+            data["fields"]["icon_gust1h_kmh"]=clean(gust)
+            stats["icon_gust1h_max_kmh"]=float(gust.max())
+        if snow is not None:
+            data["fields"]["icon_snow_water1h_mm"]=clean(snow)
+            stats["icon_snow_water1h_max_mm"]=float(snow.max())
         (OUT/name).write_text(json.dumps(data,separators=(",",":"),allow_nan=False))
         frames.append({"file":name,"valid_utc":data["valid_utc"],"statistics":stats})
     if len(frames)!=48:raise RuntimeError(f"Expected 48 paired hours, received {len(frames)}; existing manifest preserved")
