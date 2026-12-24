@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "status": "illustrative_model_maps",
-  "generated_utc": "2026-12-23T23:59:00.739754+00:00",
-  "source_generated_utc": "2026-12-23T23:52:08.564252+00:00",
+  "generated_utc": "2026-12-24T00:06:23.558268+00:00",
+  "source_generated_utc": "2026-12-24T00:01:09.488400+00:00",
   "charts_generated_utc": "2026-12-23T22:09:14.058017+00:00",
   "source": "ECMWF Open Data (CC BY 4.0), NOAA GFS si disponible",
   "not_weekly_anomalies": true,
@@ -2281,7 +2281,7 @@
       "step_h": 360,
       "path": "forecast-maps/tendance/tendance-carte-j15.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-j15.png",
-      "size_bytes": 716293,
+      "size_bytes": 715722,
       "run_utc": {
         "ifs": "2026-12-23T12:00:00+00:00",
         "aifs": "2026-12-23T12:00:00+00:00",
@@ -2292,7 +2292,6 @@
       "zone": "europe",
       "confidence_label": "Très limitée (indicative)",
       "marked_phenomena": [
-        "neige",
         "gel"
       ],
       "not_official_warning": true,
@@ -2300,15 +2299,8 @@
       "risk_status": "altitude_filtered_georeferenced",
       "risks": {
         "neige": {
-          "status": "marque",
-          "max": 7.9,
-          "unit": "mm équiv. eau/6h",
-          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 67 zones échantillonnées",
-          "mountain_signal": true,
-          "mountain_max": 8.9,
-          "lowland_sample_count": 39,
-          "highland_sample_count": 67,
-          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
+          "status": "indisponible",
+          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
         },
         "verglas": {
           "status": "indisponible",
@@ -2348,20 +2340,10 @@
       },
       "risk_markers": [
         {
-          "lon": 5.5,
-          "lat": 52.5,
-          "value": 7.9,
-          "kind": "neige",
-          "altitude_m": -5,
-          "terrain_context": "hors relief marqué"
-        },
-        {
-          "lon": 12.0,
-          "lat": 48.0,
-          "value": 6.6,
-          "kind": "neige",
-          "altitude_m": 485,
-          "terrain_context": "hors relief marqué"
+          "lon": 10.0,
+          "lat": 46.5,
+          "value": -20.04588928222654,
+          "kind": "gel"
         },
         {
           "lon": 6.75,
@@ -2370,34 +2352,16 @@
           "kind": "gel"
         },
         {
-          "lon": 6.5,
-          "lat": 47.75,
-          "value": 1.9,
-          "kind": "neige",
-          "altitude_m": 320,
-          "terrain_context": "hors relief marqué"
-        },
-        {
-          "lon": 11.75,
-          "lat": 43.75,
-          "value": 1.9,
-          "kind": "neige",
-          "altitude_m": 405,
-          "terrain_context": "hors relief marqué"
-        },
-        {
           "lon": 9.25,
           "lat": 41.75,
           "value": 89.7,
           "kind": "vent_fort"
         },
         {
-          "lon": 6.5,
-          "lat": 50.0,
-          "value": 1.7,
-          "kind": "neige",
-          "altitude_m": 287,
-          "terrain_context": "hors relief marqué"
+          "lon": 12.0,
+          "lat": 48.5,
+          "value": -8.045874023437477,
+          "kind": "gel"
         },
         {
           "lon": -8.25,
@@ -2416,6 +2380,24 @@
           "lat": 46.75,
           "value": 67.4,
           "kind": "vent_fort"
+        },
+        {
+          "lon": 10.5,
+          "lat": 44.25,
+          "value": -6.045874023437477,
+          "kind": "gel"
+        },
+        {
+          "lon": 7.0,
+          "lat": 48.0,
+          "value": 59.3,
+          "kind": "vent_fort"
+        },
+        {
+          "lon": -5.5,
+          "lat": 43.0,
+          "value": -5.795874023437477,
+          "kind": "gel"
         }
       ],
       "t850_shading": {
@@ -5325,7 +5307,7 @@
       "step_h": 360,
       "path": "forecast-maps/tendance/tendance-carte-france-j15.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-france-j15.png",
-      "size_bytes": 441805,
+      "size_bytes": 427505,
       "run_utc": {
         "ifs": "2026-12-23T12:00:00+00:00",
         "aifs": "2026-12-23T12:00:00+00:00",
@@ -5336,7 +5318,6 @@
       "zone": "france",
       "confidence_label": "Très limitée (indicative)",
       "marked_phenomena": [
-        "neige",
         "gel"
       ],
       "not_official_warning": true,
@@ -5344,15 +5325,8 @@
       "risk_status": "altitude_filtered_georeferenced",
       "risks": {
         "neige": {
-          "status": "marque",
-          "max": 2.8,
-          "unit": "mm équiv. eau/6h",
-          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 20 zones échantillonnées",
-          "mountain_signal": true,
-          "mountain_max": 7.3,
-          "lowland_sample_count": 13,
-          "highland_sample_count": 20,
-          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
+          "status": "indisponible",
+          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : <urlopen error _ssl.c:1001: The handshake operation timed out>"
         },
         "verglas": {
           "status": "indisponible",
@@ -5398,14 +5372,6 @@
           "kind": "gel"
         },
         {
-          "lon": 7.25,
-          "lat": 48.5,
-          "value": 2.8,
-          "kind": "neige",
-          "altitude_m": 371,
-          "terrain_context": "hors relief marqué"
-        },
-        {
           "lon": 9.25,
           "lat": 41.75,
           "value": 89.7,
@@ -5424,12 +5390,10 @@
           "kind": "vent_fort"
         },
         {
-          "lon": 6.0,
-          "lat": 47.0,
-          "value": 1.1,
-          "kind": "neige",
-          "altitude_m": 404,
-          "terrain_context": "hors relief marqué"
+          "lon": 7.0,
+          "lat": 48.0,
+          "value": 59.3,
+          "kind": "vent_fort"
         },
         {
           "lon": 0.0,
@@ -5444,12 +5408,10 @@
           "kind": "vent_fort"
         },
         {
-          "lon": 1.5,
+          "lon": 2.75,
           "lat": 45.5,
-          "value": 1.0,
-          "kind": "neige",
-          "altitude_m": 414,
-          "terrain_context": "hors relief marqué"
+          "value": -2.5458740234374773,
+          "kind": "gel"
         },
         {
           "lon": 2.75,
@@ -5489,9 +5451,9 @@
         "description": "Température à 850 hPa modélisée, pas température au sol"
       },
       "style": "kfs-editorial-lambert-consensus-v14",
-      "summary": "La circulation reste intermédiaire sur la France, avec air plus frais en altitude (+3.7 °C). Signaux possibles : rafales jusqu’à 90 km/h, neige hors relief.",
+      "summary": "La circulation reste intermédiaire sur la France, avec air plus frais en altitude (+3.7 °C). Signaux possibles : rafales jusqu’à 90 km/h, gel jusqu’à -17 °C.",
       "analysis": {
-        "summary": "La circulation reste intermédiaire sur la France, avec air plus frais en altitude (+3.7 °C). Signaux possibles : rafales jusqu’à 90 km/h, neige hors relief.",
+        "summary": "La circulation reste intermédiaire sur la France, avec air plus frais en altitude (+3.7 °C). Signaux possibles : rafales jusqu’à 90 km/h, gel jusqu’à -17 °C.",
         "method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel",
         "models": {
           "ifs": {
