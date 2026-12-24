@@ -1,0 +1,38 @@
+name: KFS - validation interpolation locale températures
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/live-temperature-local-validation.yml
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/workflows
+      - run: |
+          set -e
+          curl --fail --max-time 25 --retry 2 -sS 'https://kfs-meteo.fr/api/station-map/manifest.json' -o /tmp/stations.json
+          node <<'JS'
+          const doc=require('/tmp/stations.json');
+          if(Date.now()-Date.parse(doc.observation_utc)>90*60000||!Array.isArray(doc.web_points?.temperature))throw Error('stale measurements');
+          const pts=doc.web_points.temperature.filter(r=>r.slice(0,3).every(Number.isFinite)&&r[2]>=-55&&r[2]<=55).map(r=>({x:(r[0]+5.8)*46,y:(51.6-r[1])*65,v:r[2]})).filter(p=>p.x>=10&&p.x<=720&&p.y>=10&&p.y<=720);
+          const specs=[[16,1],[9,1],[4,1],[1,1],[.25,1],[4,1.25],[1,1.25],[.25,1.25]];
+          const stats=specs.map(([s,p])=>({smooth:s,power:p,n:0,abs:0,sq:0,alpineN:0,alpineAbs:0,coldN:0,coldAbs:0}));
+          for(const held of pts){
+            const near=pts.filter(p=>p!==held).map(p=>({p,d:(p.x-held.x)**2+(p.y-held.y)**2})).filter(q=>q.d<=62**2&&q.d>0.0001);
+            if(near.length<2||Math.min(...near.map(q=>q.d))>45**2)continue;
+            for(let i=0;i<specs.length;i++){
+              const [s,p]=specs[i];let sum=0,w=0;
+              for(const q of near){const k=1/(q.d+s)**p;sum+=q.p.v*k;w+=k;}
+              const e=sum/w-held.v,t=stats[i];t.n++;t.abs+=Math.abs(e);t.sq+=e*e;
+              if(held.x>470&&held.x<680&&held.y>300&&held.y<620){t.alpineN++;t.alpineAbs+=Math.abs(e);}
+              if(held.v<0){t.coldN++;t.coldAbs+=Math.abs(e);}
+            }
+          }
+          console.log(JSON.stringify({actual:doc.observation_utc,stations:pts.length,results:stats.map(t=>({smooth:t.smooth,power:t.power,n:t.n,MAE:t.abs/t.n,RMSE:Math.sqrt(t.sq/t.n),alpineN:t.alpineN,alpineMAE:t.alpineAbs/t.alpineN,coldN:t.coldN,coldMAE:t.coldAbs/t.coldN}))}));
+          JS
