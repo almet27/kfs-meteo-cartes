@@ -61,7 +61,8 @@ def gfs(run,h):
         try:
             v,m=decode(fetch(base,{"Range":f"bytes={a}-{b}"}),run,h,"nearest")
             key=name+"_"+str(step_hours(m["startStep"])) if name=="APCP" else name
-            results[key]=(v,m)
+            if key not in results or m["stepType"]=="instant" or name=="APCP":
+                results[key]=(v,m)
         except Exception as e:print("GFS optional",h,name,str(e)[:160],flush=True)
     return results
 def icon(run,h):
@@ -72,15 +73,16 @@ def icon(run,h):
             results[field]=(v,m)
         except Exception as e:print("ICON optional",h,field,str(e)[:150],flush=True)
     return results
-def hourly(rows,h,kind):
+def hourly(rows,h,kind,lead_offset=0):
+    end=h+lead_offset
     items=rows[h]
     candidates=[]
     for k,(v,m) in items.items():
         if not (k.startswith("APCP_") if kind=="gfs" else k=="tot_prec"):continue
         if m["stepType"]!="accum" or m["units"] not in ("kg m**-2","kg m-2","mm"):continue
         s=step_hours(m["startStep"])
-        if s==h-1:return np.maximum(v,0)
-        if s>=h-1:continue
+        if s==end-1:return np.maximum(v,0)
+        if s>=end-1:continue
         for pk,(pv,pm) in rows.get(h-1,{}).items():
             if not(pk.startswith("APCP_") if kind=="gfs" else pk=="tot_prec"):continue
             if pm["stepType"]!="accum" or pm["units"]!=m["units"] or step_hours(pm["startStep"])!=s:continue
@@ -93,26 +95,51 @@ def phase_gfs(a):
     if not all(k in a and a[k][1]["stepType"]=="instant" for k in keys):return None
     flags=np.stack([a[k][0]>.5 for k in keys]);n=flags.sum(0)
     return np.where(n==1,np.array([61,71,66,79])[flags.argmax(0)],np.where(n>1,100,-1))
+def find_icon_cycle(valid_start,valid_end):
+    now=datetime.now(UTC)
+    latest=now.replace(hour=now.hour//3*3,minute=0,second=0,microsecond=0)
+    for lag in range(7):
+        candidate=latest-timedelta(hours=3*lag)
+        first=int((valid_start-candidate).total_seconds()/3600)
+        last=int((valid_end-candidate).total_seconds()/3600)
+        if first<1 or last>48:continue
+        try:
+            listing=fetch(ICON_BASE+candidate.strftime("%H")+"/tot_prec/").decode("utf-8")
+            required=[icon_url(candidate,"tot_prec",h).rsplit("/",1)[1] for h in (first,last)]
+            if all(x in listing for x in required):
+                print("ICON cycle selected",iso(candidate),first,last,flush=True)
+                return candidate
+            # Report actual filenames, not stale previous dates.
+            names=re.findall(r"icon-eu_europe_regular-lat-lon_single-level_\d{10}_\d{3}_TOT_PREC\.grib2\.bz2",listing)
+            print("ICON cycle unavailable",iso(candidate),"real directory",names[:3],flush=True)
+        except Exception as e:print("ICON directory",iso(candidate),str(e)[:150],flush=True)
+    return None
 def main():
     run=datetime.fromisoformat(json.loads(Path("forecast-maps/france/neighbours-gfs/latest.json").read_text())["run_utc"].replace("Z","+00:00"))
     start=max(2,int((datetime.now(UTC)-run).total_seconds()//3600))
     hours=list(range(start-1,start+13))
     with ThreadPoolExecutor(max_workers=4) as pool:
         g=dict(zip(hours,pool.map(lambda h:gfs(run,h),hours)))
-        i=dict(zip(hours,pool.map(lambda h:icon(run,h),hours)))
+        icon_run=find_icon_cycle(run+timedelta(hours=hours[0]),run+timedelta(hours=hours[-1]))
+        if icon_run is None:
+            for h in hours[:2]:
+                print("GFS phase diagnostic",h,json.dumps({k:m for k,(v,m) in g[h].items()}),flush=True)
+            raise RuntimeError("No current ICON-EU source files for paired valid hours, GFS alone not KFS")
+        icon_lead_offset=int((run-icon_run).total_seconds()/3600)
+        i=dict(zip(hours,pool.map(lambda h:icon(icon_run,h+icon_lead_offset),hours)))
     OUT.mkdir(parents=True,exist_ok=True)
     frames=[]
     for h in hours[1:]:
-        a,b=hourly(g,h,"gfs"),hourly(i,h,"icon")
+        a,b=hourly(g,h,"gfs"),hourly(i,h,"icon",icon_lead_offset)
         gp=phase_gfs(g[h]); ww=i[h].get("ww")
         meta={source:{k:m for k,(v,m) in rows.items()} for source,rows in (("gfs",g[h]),("icon",i[h]))}
         stats={"gfs_hour_mm":None if a is None else float(a.max()),"icon_hour_mm":None if b is None else float(b.max()),"gfs_phase_codes":None if gp is None else sorted(set(gp.astype(int).ravel().tolist())),"icon_ww_codes":None if ww is None else sorted(set(ww[0].astype(int).ravel().tolist()))}
         print("PAIRED",h,json.dumps(stats),flush=True)
         if a is None or b is None:continue
         name=f"paired-{run:%Y%m%d%H}-h{h:03}.json"
-        data={"schema":1,"status":"pilot_not_operational","model_runs":{"gfs":iso(run),"icon_eu":iso(run)},"valid_utc":iso(run+timedelta(hours=h)),"interval_start_utc":iso(run+timedelta(hours=h-1)),"lon":LON.tolist(),"lat":LAT.tolist(),"spacing":.25,"fields":{"gfs_hour_mm":clean(a),"icon_hour_mm":clean(b),"gfs_phase_at_valid":None if gp is None else clean(gp),"icon_ww_at_valid":None if ww is None else clean(ww[0])},"metadata":meta,"statistics":stats}
+        data={"schema":1,"status":"pilot_not_operational","model_runs":{"gfs":iso(run),"icon_eu":iso(icon_run)},"valid_utc":iso(run+timedelta(hours=h)),"interval_start_utc":iso(run+timedelta(hours=h-1)),"lon":LON.tolist(),"lat":LAT.tolist(),"spacing":.25,"fields":{"gfs_hour_mm":clean(a),"icon_hour_mm":clean(b),"gfs_phase_at_valid":None if gp is None else clean(gp),"icon_ww_at_valid":None if ww is None else clean(ww[0])},"metadata":meta,"statistics":stats}
         (OUT/name).write_text(json.dumps(data,separators=(",",":"),allow_nan=False))
         frames.append({"file":name,"valid_utc":data["valid_utc"],"statistics":stats})
     if not frames:raise RuntimeError("No paired hourly amounts; see diagnostics")
-    (OUT/"latest.json").write_text(json.dumps({"schema":1,"status":"pilot_not_operational","run_utc":iso(run),"frames":frames},separators=(",",":"),allow_nan=False))
+    (OUT/"latest.json").write_text(json.dumps({"schema":1,"status":"pilot_not_operational","run_utc":iso(run),"icon_run_utc":iso(icon_run),"frames":frames},separators=(",",":"),allow_nan=False))
 if __name__=="__main__":main()
