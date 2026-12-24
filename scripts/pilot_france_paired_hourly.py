@@ -88,7 +88,7 @@ def icon_coord(run):
     for arr,m in ((x,xm),(y,ym)):
         unit=str(m["units"]).lower()
         if unit in ("rad","radian","radians"):arr[:]=np.rad2deg(arr)
-        elif unit not in ("deg","degree","degrees","degrees_north","degrees_east"):raise ValueError("Unknown ICON coord unit "+unit)
+        elif unit not in ("deg","degree","degrees","degrees_north","degrees_east","degree n","degree e"):raise ValueError("Unknown ICON coord unit "+unit)
     if np.max(np.abs(y))>90.01 or np.max(np.abs(x))>360.1:raise ValueError("Invalid coordinates")
     def xyz(lat,lon):
         lat,lon=np.deg2rad(lat),np.deg2rad(lon)
