@@ -127,7 +127,7 @@ def hourly(rows,h,kind,lead_offset=0):
 def clean(a):return [round(float(v),3) if np.isfinite(v) else None for v in a.reshape(-1)]
 def phase_gfs(a):
     keys=("CRAIN","CSNOW","CFRZR","CICEP")
-    if not all(k in a and a[k][1]["stepType"]=="instant" for k in keys):return None
+    if not all(k in a and a[k][1]["stepType"]=="instant" and np.isin(a[k][0],(0,1)).all() for k in keys):return None
     flags=np.stack([a[k][0]>.5 for k in keys]);n=flags.sum(0)
     return np.where(n==1,np.array([61,71,66,79])[flags.argmax(0)],np.where(n>1,100,-1))
 def find_icon_cycle(valid_start,valid_end):
@@ -154,7 +154,7 @@ def find_icon_cycle(valid_start,valid_end):
 def main():
     run=datetime.fromisoformat(json.loads(Path("forecast-maps/france/neighbours-gfs/latest.json").read_text())["run_utc"].replace("Z","+00:00"))
     start=max(2,int((datetime.now(UTC)-run).total_seconds()//3600))
-    hours=list(range(start-1,start+13))
+    hours=list(range(start-1,start+48))
     with ThreadPoolExecutor(max_workers=4) as pool:
         g=dict(zip(hours,pool.map(lambda h:gfs(run,h),hours)))
         icon_run,icon_geometry=find_icon_cycle(run+timedelta(hours=hours[0]),run+timedelta(hours=hours[-1]))
@@ -172,11 +172,11 @@ def main():
         meta={source:{k:m for k,(v,m) in rows.items()} for source,rows in (("gfs",g[h]),("icon",i[h]))}
         stats={"gfs_hour_mm":None if a is None else float(a.max()),"icon_hour_mm":None if b is None else float(b.max()),"gfs_phase_codes":None if gp is None else sorted(set(gp.astype(int).ravel().tolist())),"icon_ww_codes":None if ww is None else sorted(set(ww[0].astype(int).ravel().tolist()))}
         print("PAIRED",h,json.dumps(stats),flush=True)
-        if a is None or b is None:continue
+        if a is None or b is None or gp is None or ww is None or not np.isin(ww[0],np.arange(100)).all() or not np.isfinite(a).all() or not np.isfinite(b).all():continue
         name=f"paired-{run:%Y%m%d%H}-h{h:03}.json"
         data={"schema":1,"status":"pilot_not_operational","model_runs":{"gfs":iso(run),"icon_eu":iso(icon_run)},"valid_utc":iso(run+timedelta(hours=h)),"interval_start_utc":iso(run+timedelta(hours=h-1)),"lon":LON.tolist(),"lat":LAT.tolist(),"spacing":.25,"fields":{"gfs_hour_mm":clean(a),"icon_hour_mm":clean(b),"gfs_phase_at_valid":None if gp is None else clean(gp),"icon_ww_at_valid":None if ww is None else clean(ww[0])},"metadata":meta,"statistics":stats}
         (OUT/name).write_text(json.dumps(data,separators=(",",":"),allow_nan=False))
         frames.append({"file":name,"valid_utc":data["valid_utc"],"statistics":stats})
-    if not frames:raise RuntimeError("No paired hourly amounts; see diagnostics")
+    if len(frames)!=48:raise RuntimeError(f"Expected 48 paired hours, received {len(frames)}; existing manifest preserved")
     (OUT/"latest.json").write_text(json.dumps({"schema":1,"status":"pilot_not_operational","run_utc":iso(run),"icon_run_utc":iso(icon_run),"frames":frames},separators=(",",":"),allow_nan=False))
 if __name__=="__main__":main()
