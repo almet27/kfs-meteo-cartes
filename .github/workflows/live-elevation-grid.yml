@@ -1,0 +1,85 @@
+name: KFS - altitude numérique Live
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/live-elevation-grid.yml
+permissions:
+  contents: write
+concurrency:
+  group: live-elevation-grid
+  cancel-in-progress: false
+jobs:
+  grid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy pillow requests
+      - name: Generate immutable altitude grid
+        run: |
+          python - <<'PY'
+          import hashlib, io, json, math, pathlib
+          from concurrent.futures import ThreadPoolExecutor
+          import numpy as np
+          import requests
+          from PIL import Image
+          from requests.adapters import HTTPAdapter
+          from urllib3.util.retry import Retry
+          W,H,Z=732,736,8
+          n=256*(2**Z)
+          lon=(np.arange(W)+.5)*730/W/46-5.8
+          lat=51.6-(np.arange(H)+.5)*735/H/65
+          xx=(lon+180)/360*n-.5
+          yy=(1-np.arcsinh(np.tan(np.radians(lat)))/np.pi)*n/2-.5
+          ix=np.floor(xx).astype(int); iy=np.floor(yy).astype(int)
+          x0,x1=ix.min()//256,(ix.max()+1)//256
+          y0,y1=iy.min()//256,(iy.max()+1)//256
+          def tile(p):
+              x,y=p
+              s=requests.Session()
+              s.mount('https://',HTTPAdapter(max_retries=Retry(total=3,backoff_factor=.6,status_forcelist=[429,500,502,503,504])))
+              r=s.get(f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{Z}/{x}/{y}.png',timeout=25)
+              r.raise_for_status()
+              a=np.asarray(Image.open(io.BytesIO(r.content)).convert('RGB')).astype(np.float32)
+              assert a.shape==(256,256,3)
+              return x,y,a[:,:,0]*256+a[:,:,1]+a[:,:,2]/256-32768
+          a=np.empty(((y1-y0+1)*256,(x1-x0+1)*256),np.float32)
+          coords=[(x,y) for y in range(y0,y1+1) for x in range(x0,x1+1)]
+          with ThreadPoolExecutor(max_workers=8) as ex:
+              for x,y,z in ex.map(tile,coords):
+                  a[(y-y0)*256:(y-y0+1)*256,(x-x0)*256:(x-x0+1)*256]=z
+          fx=xx-ix; fy=yy-iy
+          ix-=x0*256; iy-=y0*256
+          z=(a[iy[:,None],ix]*(1-fx)+a[iy[:,None],ix+1]*fx)*(1-fy[:,None])+(a[iy[:,None]+1,ix]*(1-fx)+a[iy[:,None]+1,ix+1]*fx)*fy[:,None]
+          assert np.isfinite(z).all() and -10000<z.min()<0 and 3000<z.max()<5500
+          def sample(lon,lat):
+              x=round((lon+5.8)*46*W/730-.5)
+              y=round((51.6-lat)*65*H/735-.5)
+              return round(float(z[y,x]))
+          landmarks={'Paris':sample(2.3522,48.8566),'Chamonix':sample(6.8694,45.9237),'Mont Blanc':sample(6.8652,45.8326),'Bourth':sample(.807,48.77)}
+          assert 0<landmarks['Paris']<200 and 500<landmarks['Chamonix']<2000 and 2500<landmarks['Mont Blanc']<5000 and 100<landmarks['Bourth']<350,landmarks
+          data=np.rint(z).astype('<i2').tobytes()
+          out=pathlib.Path('assets/atlas/live-elevation-v1')
+          out.mkdir(parents=True,exist_ok=True)
+          (out/'elevation.bin').write_bytes(data)
+          meta=dict(schema=1,width=W,height=H,encoding='int16le metres',projection='x=(lon+5.8)*46; y=(51.6-lat)*65; pixel-center',viewbox=[0,0,730,735],source='Mapzen Terrain Tiles / Copernicus EU-DEM and source datasets',attribution='https://github.com/tilezen/joerd/blob/master/docs/attribution.md',tiles=len(coords),source_zoom=Z,sha256=hashlib.sha256(data).hexdigest(),bytes=len(data),landmarks=landmarks,min=int(z.min()),max=int(z.max()))
+          (out/'metadata.json').write_text(json.dumps(meta,indent=2)+'\n')
+          print(json.dumps(meta))
+          PY
+      - name: Commit validated grid
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets/atlas/live-elevation-v1/
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'KFS : grille altitude Live numérique validée'
+          for attempt in 1 2 3 4 5; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 5
+          done
+          exit 1
