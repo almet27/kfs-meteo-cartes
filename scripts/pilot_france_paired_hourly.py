@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Read-only pilot for paired hourly precipitation and phase over KFS France+neighbours.
+Amounts are exactly hourly accumulations. Phases describe model diagnostic at valid time,
+not all precipitation during the preceding hour. No production maps modified."""
+from datetime import datetime,timedelta,timezone
+from pathlib import Path
+from urllib.request import Request,urlopen
+from concurrent.futures import ThreadPoolExecutor
+from tempfile import TemporaryFile
+import bz2,json,re,numpy as np
+from scipy.interpolate import RegularGridInterpolator
+from eccodes import codes_grib_new_from_file,codes_get,codes_get_array,codes_release
+from build_france_neighbours_gfs import LON,LAT,iso,get
+from generate_icon_dwd_daily import url as icon_url,step_hours
+OUT=Path("forecast-maps/france/neighbours-hourly-pilot")
+UTC=timezone.utc
+UA={"User-Agent":"KFS Meteo paired native hourly pilot"}
+def fetch(url,headers={}):
+    with urlopen(Request(url,headers={**UA,**headers}),timeout=60) as r:
+        if "Range" in headers and r.status!=206:raise ValueError("range not honoured")
+        b=r.read(16_000_001)
+        if len(b)>16_000_000:raise ValueError("too large")
+        return b
+def decode(raw,run,h,method):
+    with TemporaryFile() as f:
+        f.write(raw);f.seek(0)
+        g=codes_grib_new_from_file(f)
+        if g is None:raise ValueError("GRIB expected")
+        try:
+            if int(get(g,"dataDate"))!=int(run.strftime("%Y%m%d")) or int(get(g,"dataTime"))!=run.hour*100 or step_hours(get(g,"endStep"))!=h:
+                raise ValueError("wrong run or lead")
+            lat=np.asarray(codes_get_array(g,"latitudes"));lon=(np.asarray(codes_get_array(g,"longitudes"))+180)%360-180
+            vals=np.asarray(codes_get_array(g,"values"),float)
+            mask=(lat>=39.1)&(lat<=54.65)&(lon>=-9.4)&(lon<=13.9)
+            x,y,z=lon[mask],lat[mask],vals[mask]
+            xs,ys=np.unique(x),np.unique(y)
+            if len(z)!=len(xs)*len(ys) or not np.isfinite(z).all() or np.max(np.abs(z))>1e6:raise ValueError("invalid native rectangle")
+            z=z[np.lexsort((x,y))].reshape(len(ys),len(xs))
+            out=RegularGridInterpolator((ys,xs),z,method=method,bounds_error=True)(np.stack(np.meshgrid(LAT,LON,indexing="ij"),axis=-1))
+            meta={k:get(g,k) for k in ("shortName","units","stepType","typeOfLevel","level","startStep","endStep","gridType","parameterNumber","parameterCategory")}
+            return out,meta
+        finally:codes_release(g)
+def gfs(run,h):
+    base=f"https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{run:%Y%m%d}/{run:%H}/atmos/gfs.t{run.hour:02}z.pgrb2.0p25.f{h:03d}"
+    rows=[p.split(":") for p in fetch(base+".idx").decode("ascii").splitlines()]
+    targets=[]
+    for i,p in enumerate(rows[:-1]):
+        if len(p)<6 or p[4]!="surface":continue
+        if p[3] not in ("APCP","CRAIN","CSNOW","CFRZR","CICEP","CAPE","GUST","ASNOW"):continue
+        if p[3]=="APCP" and not re.search(rf"(?:^| )([0-9]+)-{h} hour acc",p[5]):continue
+        targets.append((p[3],p[5],int(p[1]),int(rows[i+1][1])-1))
+    results={}
+    for name,interval,a,b in targets:
+        try:
+            v,m=decode(fetch(base,{"Range":f"bytes={a}-{b}"}),run,h,"nearest")
+            key=name+"_"+str(step_hours(m["startStep"])) if name=="APCP" else name
+            results[key]=(v,m)
+        except Exception as e:print("GFS optional",h,name,str(e)[:160],flush=True)
+    return results
+def icon(run,h):
+    results={}
+    for field in ("tot_prec","ww","vmax_10m","cape_ml","snow_gsp","snow_con"):
+        try:
+            v,m=decode(bz2.decompress(fetch(icon_url(run,field,h))),run,h,"nearest" if field=="ww" else "linear")
+            results[field]=(v,m)
+        except Exception as e:print("ICON optional",h,field,str(e)[:150],flush=True)
+    return results
+def hourly(rows,h,kind):
+    items=rows[h]
+    candidates=[]
+    for k,(v,m) in items.items():
+        if not (k.startswith("APCP_") if kind=="gfs" else k=="tot_prec"):continue
+        if m["stepType"]!="accum" or m["units"] not in ("kg m**-2","kg m-2","mm"):continue
+        s=step_hours(m["startStep"])
+        if s==h-1:return np.maximum(v,0)
+        if s>=h-1:continue
+        for pk,(pv,pm) in rows.get(h-1,{}).items():
+            if not(pk.startswith("APCP_") if kind=="gfs" else pk=="tot_prec"):continue
+            if pm["stepType"]!="accum" or pm["units"]!=m["units"] or step_hours(pm["startStep"])!=s:continue
+            d=v-pv
+            if np.min(d)>=-.15:candidates.append((s,np.maximum(d,0)))
+    return max(candidates,key=lambda x:x[0])[1] if candidates else None
+def clean(a):return [round(float(v),3) if np.isfinite(v) else None for v in a.reshape(-1)]
+def phase_gfs(a):
+    keys=("CRAIN","CSNOW","CFRZR","CICEP")
+    if not all(k in a and a[k][1]["stepType"]=="instant" for k in keys):return None
+    flags=np.stack([a[k][0]>.5 for k in keys]);n=flags.sum(0)
+    return np.where(n==1,np.array([61,71,66,79])[flags.argmax(0)],np.where(n>1,100,-1))
+def main():
+    run=datetime.fromisoformat(json.loads(Path("forecast-maps/france/neighbours-gfs/latest.json").read_text())["run_utc"].replace("Z","+00:00"))
+    start=max(2,int((datetime.now(UTC)-run).total_seconds()//3600))
+    hours=list(range(start-1,start+13))
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        g=dict(zip(hours,pool.map(lambda h:gfs(run,h),hours)))
+        i=dict(zip(hours,pool.map(lambda h:icon(run,h),hours)))
+    OUT.mkdir(parents=True,exist_ok=True)
+    frames=[]
+    for h in hours[1:]:
+        a,b=hourly(g,h,"gfs"),hourly(i,h,"icon")
+        gp=phase_gfs(g[h]); ww=i[h].get("ww")
+        meta={source:{k:m for k,(v,m) in rows.items()} for source,rows in (("gfs",g[h]),("icon",i[h]))}
+        stats={"gfs_hour_mm":None if a is None else float(a.max()),"icon_hour_mm":None if b is None else float(b.max()),"gfs_phase_codes":None if gp is None else sorted(set(gp.astype(int).ravel().tolist())),"icon_ww_codes":None if ww is None else sorted(set(ww[0].astype(int).ravel().tolist()))}
+        print("PAIRED",h,json.dumps(stats),flush=True)
+        if a is None or b is None:continue
+        name=f"paired-{run:%Y%m%d%H}-h{h:03}.json"
+        data={"schema":1,"status":"pilot_not_operational","model_runs":{"gfs":iso(run),"icon_eu":iso(run)},"valid_utc":iso(run+timedelta(hours=h)),"interval_start_utc":iso(run+timedelta(hours=h-1)),"lon":LON.tolist(),"lat":LAT.tolist(),"spacing":.25,"fields":{"gfs_hour_mm":clean(a),"icon_hour_mm":clean(b),"gfs_phase_at_valid":None if gp is None else clean(gp),"icon_ww_at_valid":None if ww is None else clean(ww[0])},"metadata":meta,"statistics":stats}
+        (OUT/name).write_text(json.dumps(data,separators=(",",":"),allow_nan=False))
+        frames.append({"file":name,"valid_utc":data["valid_utc"],"statistics":stats})
+    if not frames:raise RuntimeError("No paired hourly amounts; see diagnostics")
+    (OUT/"latest.json").write_text(json.dumps({"schema":1,"status":"pilot_not_operational","run_utc":iso(run),"frames":frames},separators=(",",":"),allow_nan=False))
+if __name__=="__main__":main()
