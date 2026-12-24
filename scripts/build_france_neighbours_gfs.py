@@ -26,7 +26,7 @@ def iso(t):return t.isoformat().replace("+00:00","Z")
 def read(cycle,step):
     q={"file":f"gfs.t{cycle.hour:02}z.pgrb2.0p25.f{step:03}","dir":f"/gfs.{cycle:%Y%m%d}/{cycle:%H}/atmos",
        "subregion":"","leftlon":-9,"rightlon":13.5,"toplat":54.25,"bottomlat":39.5}
-    for v in ("TMP","UGRD","VGRD","GUST","PRATE","CRAIN","CSNOW","CFRZR","CICEP","CAPE","ASNOW"):q["var_"+v]="on"
+    for v in ("TMP","UGRD","VGRD","GUST","APCP","PRATE","CRAIN","CSNOW","CFRZR","CICEP","CAPE","ASNOW"):q["var_"+v]="on"
     for l in ("2_m_above_ground","10_m_above_ground","surface"):q["lev_"+l]="on"
     url=BASE+"?"+urlencode(q)
     with urlopen(Request(url,headers={"User-Agent":"KFS Meteo regional forecast grid"}),timeout=45) as r:
@@ -44,7 +44,8 @@ def read(cycle,step):
                 if name in ("2t","t") and typ=="heightAboveGround" and level==2 and units=="K":key="t"
                 elif name in ("10u","u") and typ=="heightAboveGround" and level==10:key="u"
                 elif name in ("10v","v") and typ=="heightAboveGround" and level==10:key="v"
-                elif name in ("gust","10fg") and typ in ("surface","heightAboveGround"):key="gust"
+                elif name in ("gust","10fg") and typ in ("surface","heightAboveGround") and get(g,"stepType")=="instant":key="gust"
+                elif name in ("tp","apcp") and typ=="surface" and units in ("kg m**-2","kg m-2","mm") and get(g,"stepType")=="accum" and get(g,"startStep")==step-6:key="precip6h"
                 elif name in ("prate","prr") and typ=="surface" and units in ("kg m**-2 s**-1","kg m-2 s-1","kg m**-2 s-1"):key="rate"
                 elif name in ("crain","csnow","cfrzr","cicep") and typ=="surface":key=name
                 elif name=="cape" and typ=="surface" and units in ("J kg**-1","J kg-1"):key="cape"
@@ -69,6 +70,7 @@ def read(cycle,step):
     arr={"t2m":values["t"]-273.15,"wind":np.hypot(values["u"],values["v"])*3.6}
     if "gust" in values:arr["gust"]=values["gust"]*3.6
     if "cape" in values:arr["cape"]=values["cape"]
+    if "precip6h" in values:arr["precip6h"]=np.maximum(values["precip6h"],0)
     phase=None
     if "rate" in values:
         arr["precip"]=np.maximum(values["rate"]*3600,0)
@@ -82,6 +84,7 @@ def read(cycle,step):
     return {"schema":1,"model":"gfs","source":"NOAA GFS native subset","run_utc":iso(cycle),
       "valid_utc":iso(cycle+timedelta(hours=step)),"lead":step,"spacing":.25,"lon":LON.tolist(),"lat":LAT.tolist(),
       "fields":{k:clean(v) for k,v in arr.items()},"phase":clean(phase) if phase is not None else None,
+      "gust_period":{"start":step,"end":step,"type":"instant"} if "gust" in arr else None,
       "snow_start_utc":iso(cycle+timedelta(hours=snow_interval)) if "snow" in arr else None,
       "precipitation_method":"instantaneous PRATE in mm/h; categorical native rain/snow/freezing rain/ice pellets if present; never an hourly accumulation"}
 def main():
