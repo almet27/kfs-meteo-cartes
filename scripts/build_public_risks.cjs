@@ -248,7 +248,7 @@ async function kfsAddRemainingNativeEvidence(rows,date,hour,used,times,types){
    const values=ids.map(i=>r[i]?.[idx]);if(!values.every(v=>Number.isFinite(v)&&v>=0&&v<=300))continue;
    const amount=type==='vent'?Math.max(...values):values.reduce((a,b)=>a+b,0);if(amount>500)continue;
    const level=kfsAlertIntensity(type,amount,elevation);if(!Number.isInteger(level))continue;
-   const v={type,amount,level,lat,lon,elevation,models:['ARÔME natif horaire'],deterministic:true,partial:true};
+   const v={type,amount,level,lat,lon,elevation,models:['ARÔME natif horaire'],deterministic:true,partial:hour>0};
    kfsAlertRecordPoint(row,v);if(type==='vent')kfsAlertRecordWind(row,amount,lat,lon,elevation);
    const old=row.values[type];if(!old||level>old.level||(level===old.level&&amount>old.amount))row.values[type]=v;counts[type]++;
   }
@@ -261,6 +261,10 @@ async function kfsAddRemainingNativeEvidence(rows,date,hour,used,times,types){
 async function kfsAddDenseDaily(rows,date,used,times,types){
  const denseSources=[];
  if(date===kfsProbaDay(0)||!used.size)return denseSources;
+ // A complete future civil day can use the same altitude-validated native hourly
+ // ARÔME gusts as J0. This supports a departmental level only where the existing
+ // spatial extent test confirms the threshold at distinct grid positions.
+ if(types.includes('vent'))denseSources.push(...await kfsAddRemainingNativeEvidence(rows,date,0,used,times,['vent']));
  const baseline=Math.max(...[...times].map(Date.parse).filter(Number.isFinite));
  const bounds=rows.map(row=>({row,b:kfsProbaBBox([row.f])}));
  for(const source of await denseDaily(date,baseline).catch(e=>{console.warn('Dense evidence unavailable',String(e));return []})){
