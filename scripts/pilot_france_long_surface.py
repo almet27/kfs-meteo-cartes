@@ -93,10 +93,22 @@ def main():
         add("t2m",[it[h][0],gt,at[ah][0] if ah in at else None],["ifs","gfs","aifs"])
         add("wind",[np.hypot(iu[h][0],iv[h][0]),gw,np.hypot(au[ah][0],av[ah][0]) if ah in au and ah in av else None],["ifs","gfs","aifs"])
         asix=amt(ap,ah);sn1=amt(isnow,h);sn2=amt(asnow,ah)
-        joint=asix is not None and sn1 is not None and sn2 is not None and np.all(sn1<=pp+.15) and np.all(sn2<=asix+.15)
+        joint=asix is not None and sn1 is not None and sn2 is not None
         if joint:
-            add("precip6h",[pp,asix],["ifs","aifs"])
-            add("snow_water6h",[np.minimum(sn1,pp),np.minimum(sn2,asix)],["ifs","aifs"])
+            # AIFS and IFS may have independent packing or inconsistent precipitation
+            # components at individual cells. Screen each source, not a whole frame.
+            ok1=np.isfinite(pp)&np.isfinite(sn1)&(sn1>=0)&(pp>=0)&(sn1<=pp+.15)
+            ok2=np.isfinite(asix)&np.isfinite(sn2)&(sn2>=0)&(asix>=0)&(sn2<=asix+.15)
+            count=ok1.astype(int)+ok2.astype(int)
+            denom=np.maximum(count,1)
+            total=(np.where(ok1,pp,0)+np.where(ok2,asix,0))/denom
+            snow=(np.where(ok1,np.minimum(sn1,pp),0)+np.where(ok2,np.minimum(sn2,asix),0))/denom
+            if np.any(snow>total+1.e-9):raise ValueError("Invalid common balance")
+            fields["precip6h"]=clean(np.where(count>0,total,np.nan))
+            fields["snow_water6h"]=clean(np.where(count>0,snow,np.nan))
+            fields["snow_total_members"]=clean(count)
+            sources["precip6h"]=sources["snow_water6h"]=["ifs","aifs"]
+            print("JOINT MASS",iso(t),int((count==2).sum()),int((count==1).sum()),int((count==0).sum()),flush=True)
         else:
             add("precip6h",[pp,gp,asix],["ifs","gfs","aifs"])
         # Phase only if native valid-time fields match; never classify the whole 6h accumulation.
@@ -116,7 +128,7 @@ def main():
             if typ=="instant" and start==h and np.isfinite(v).all() and np.min(v)>=0:
                 fields["ifs_mucape"]=clean(v);sources["ifs_mucape"]=["ifs"]
         name=f"long-{ic:%Y%m%d%H}-h{h:03}.json"
-        data={"schema":1,"status":"pilot_not_operational","model_runs":{"ifs":iso(ic),"gfs":iso(gc),"aifs":iso(ac) if ac else None},"valid_utc":iso(t),"interval_start_utc":iso(t-timedelta(hours=6)),"lead":h,"interval_hours":6,"spacing":.25,"lon":LON.tolist(),"lat":LAT.tolist(),"fields":fields,"sources":sources,"method":"native fields; mean of listed models, exact matching timestamps; snow and total use identical IFS/AIFS samples and weights when snow is shown; phase at validity only"}
+        data={"schema":1,"status":"pilot_not_operational","model_runs":{"ifs":iso(ic),"gfs":iso(gc),"aifs":iso(ac) if ac else None},"valid_utc":iso(t),"interval_start_utc":iso(t-timedelta(hours=6)),"lead":h,"interval_hours":6,"spacing":.25,"lon":LON.tolist(),"lat":LAT.tolist(),"fields":fields,"sources":sources,"method":"native fields; mean of listed models, exact matching timestamps; snow and total use identical IFS/AIFS valid samples and weights per point; no data if neither member is mass-consistent; snow_total_members reports 0/1/2; phase at validity only"}
         pending.append((name,data));manifest.append({"file":name,"valid_utc":data["valid_utc"],"fields":sorted(fields),"sources":sources})
         print("LONG",data["valid_utc"],sorted(fields),flush=True)
     if len(manifest)<35 or not all(k in manifest[-1]["fields"] for k in ("t2m","wind","precip6h")):raise ValueError("Incomplete long-range validation")
