@@ -2,10 +2,10 @@
   "schema": 1,
   "model": "kfs",
   "label": "KFS (expérimental)",
-  "generated_utc": "2026-12-25T23:54:03.082426+00:00",
+  "generated_utc": "2026-12-25T23:54:29.335072+00:00",
   "publication_mode": "progressive",
-  "updated_steps": 1,
-  "finalized_steps": 1,
+  "updated_steps": 7,
+  "finalized_steps": 7,
   "run_utc": "2026-12-25T18:00:00+00:00",
   "step_hours": 24,
   "steps": [
@@ -94,12 +94,12 @@
       "24": "2026-12-25T18:00:00+00:00",
       "48": "2026-12-25T12:00:00+00:00",
       "72": "2026-12-25T12:00:00+00:00",
-      "96": "2026-12-25T12:00:00+00:00",
-      "120": "2026-12-25T12:00:00+00:00",
-      "144": "2026-12-25T12:00:00+00:00",
-      "168": "2026-12-25T12:00:00+00:00",
-      "192": "2026-12-25T12:00:00+00:00",
-      "216": "2026-12-25T12:00:00+00:00",
+      "96": "2026-12-25T18:00:00+00:00",
+      "120": "2026-12-25T18:00:00+00:00",
+      "144": "2026-12-25T18:00:00+00:00",
+      "168": "2026-12-25T18:00:00+00:00",
+      "192": "2026-12-25T18:00:00+00:00",
+      "216": "2026-12-25T18:00:00+00:00",
       "240": "2026-12-25T12:00:00+00:00",
       "264": "2026-12-25T12:00:00+00:00",
       "288": "2026-12-25T12:00:00+00:00",
@@ -354,17 +354,16 @@
       "ifs_resolution_deg": 0.5
     },
     "96": {
-      "generated_utc": "2026-12-25T18:13:50.443768+00:00",
+      "generated_utc": "2026-12-25T23:54:23.923445+00:00",
       "publication_status": "final",
-      "valid_utc": "2026-12-29T12:00:00+00:00",
+      "valid_utc": "2026-12-29T18:00:00+00:00",
       "weights": {
-        "ifs": 0.29647430407043557,
-        "aifs-single": 0.33110708511390685,
-        "gfs": 0.28241861081565767,
-        "graphcast": 0.09
+        "ifs": 0.2656474493706285,
+        "aifs-single": 0.39602485094442447,
+        "gfs": 0.33832769968494714
       },
       "bonus_model": null,
-      "normalized_spread": 0.384,
+      "normalized_spread": 0.366,
       "skill": {
         "status": "adaptive",
         "months": [
@@ -407,53 +406,30 @@
           "gfs": 0.29354314564031914
         },
         "convergence_component": {
-          "ifs": 0.33963874798036814,
-          "aifs-single": 0.3403832654617909,
-          "gfs": 0.3199779865578411
-        },
-        "graphcast": {
-          "rank": 2,
-          "months": [
-            "2026-11",
-            "2026-10",
-            "2026-09"
-          ],
-          "mean_mae_hpa": {
-            "ifs": 4.3406666666666665,
-            "aifs-single": 3.2658888888888886,
-            "gfs": 4.486888888888889,
-            "graphcast": 3.485888888888889
-          },
-          "months_beating_base_mean": 3,
-          "cap": 0.18,
-          "age_hours": 12,
-          "age_factor": 0.5,
-          "proposed_weight": 0.26130667946090563,
-          "effective_weight": 0.09,
-          "method": "adaptive"
+          "ifs": 0.33757961844581713,
+          "aifs-single": 0.3401625783748742,
+          "gfs": 0.3222578031793088
         }
       },
       "runs_utc": {
         "ifs": "2026-12-25T12:00:00+00:00",
-        "aifs-single": "2026-12-25T12:00:00+00:00",
-        "gfs": "2026-12-25T12:00:00+00:00",
-        "graphcast": "2026-12-25T00:00:00+00:00"
+        "aifs-single": "2026-12-25T18:00:00+00:00",
+        "gfs": "2026-12-25T18:00:00+00:00"
       },
-      "ifs_age_hours": 0,
-      "ifs_resolution_deg": 0.5
+      "ifs_age_hours": 6,
+      "ifs_resolution_deg": 0.25
     },
     "120": {
-      "generated_utc": "2026-12-25T18:24:18.104605+00:00",
+      "generated_utc": "2026-12-25T23:54:23.923445+00:00",
       "publication_status": "final",
-      "valid_utc": "2026-12-30T12:00:00+00:00",
+      "valid_utc": "2026-12-30T18:00:00+00:00",
       "weights": {
-        "ifs": 0.29233178839655244,
-        "aifs-single": 0.30645863585655864,
-        "gfs": 0.27620957574688887,
-        "graphcast": 0.125
+        "ifs": 0.27353300000899916,
+        "aifs-single": 0.38212327398812795,
+        "gfs": 0.34434372600287294
       },
       "bonus_model": null,
-      "normalized_spread": 0.46,
+      "normalized_spread": 0.54,
       "skill": {
         "status": "adaptive",
         "months": [
@@ -496,53 +472,30 @@
           "gfs": 0.3188650785558226
         },
         "convergence_component": {
-          "ifs": 0.34126860208860066,
-          "aifs-single": 0.33811475546504577,
-          "gfs": 0.3206166424463536
-        },
-        "graphcast": {
-          "rank": 1,
-          "months": [
-            "2026-11",
-            "2026-10",
-            "2026-09"
-          ],
-          "mean_mae_hpa": {
-            "ifs": 5.840222222222223,
-            "aifs-single": 4.954777777777777,
-            "gfs": 6.464666666666666,
-            "graphcast": 4.5408888888888885
-          },
-          "months_beating_base_mean": 3,
-          "cap": 0.25,
-          "age_hours": 12,
-          "age_factor": 0.5,
-          "proposed_weight": 0.2668585210724696,
-          "effective_weight": 0.125,
-          "method": "adaptive"
+          "ifs": 0.34198036041338065,
+          "aifs-single": 0.33788981126587603,
+          "gfs": 0.32012982832074344
         }
       },
       "runs_utc": {
         "ifs": "2026-12-25T12:00:00+00:00",
-        "aifs-single": "2026-12-25T12:00:00+00:00",
-        "gfs": "2026-12-25T12:00:00+00:00",
-        "graphcast": "2026-12-25T00:00:00+00:00"
+        "aifs-single": "2026-12-25T18:00:00+00:00",
+        "gfs": "2026-12-25T18:00:00+00:00"
       },
-      "ifs_age_hours": 0,
-      "ifs_resolution_deg": 0.5
+      "ifs_age_hours": 6,
+      "ifs_resolution_deg": 0.25
     },
     "144": {
-      "generated_utc": "2026-12-25T18:28:34.207737+00:00",
+      "generated_utc": "2026-12-25T23:54:23.923445+00:00",
       "publication_status": "final",
-      "valid_utc": "2026-12-31T12:00:00+00:00",
+      "valid_utc": "2026-12-31T18:00:00+00:00",
       "weights": {
-        "ifs": 0.31440521770326957,
-        "aifs-single": 0.3074948157891086,
-        "gfs": 0.2880999665076219,
-        "graphcast": 0.09
+        "ifs": 0.28414574324846026,
+        "aifs-single": 0.36873672738329594,
+        "gfs": 0.3471175293682437
       },
       "bonus_model": null,
-      "normalized_spread": 0.566,
+      "normalized_spread": 0.767,
       "skill": {
         "status": "adaptive",
         "months": [
@@ -585,53 +538,30 @@
           "gfs": 0.3159184889159938
         },
         "convergence_component": {
-          "ifs": 0.3425419460124622,
-          "aifs-single": 0.3338105807884441,
-          "gfs": 0.32364747319909376
-        },
-        "graphcast": {
-          "rank": 2,
-          "months": [
-            "2026-11",
-            "2026-10",
-            "2026-09"
-          ],
-          "mean_mae_hpa": {
-            "ifs": 6.563555555555555,
-            "aifs-single": 6.861777777777778,
-            "gfs": 7.933777777777777,
-            "graphcast": 6.6498888888888885
-          },
-          "months_beating_base_mean": 2,
-          "cap": 0.18,
-          "age_hours": 12,
-          "age_factor": 0.5,
-          "proposed_weight": 0.2566259764062846,
-          "effective_weight": 0.09,
-          "method": "adaptive"
+          "ifs": 0.3454496017170125,
+          "aifs-single": 0.3284459385507181,
+          "gfs": 0.3261044597322695
         }
       },
       "runs_utc": {
         "ifs": "2026-12-25T12:00:00+00:00",
-        "aifs-single": "2026-12-25T12:00:00+00:00",
-        "gfs": "2026-12-25T12:00:00+00:00",
-        "graphcast": "2026-12-25T00:00:00+00:00"
+        "aifs-single": "2026-12-25T18:00:00+00:00",
+        "gfs": "2026-12-25T18:00:00+00:00"
       },
-      "ifs_age_hours": 0,
-      "ifs_resolution_deg": 0.5
+      "ifs_age_hours": 6,
+      "ifs_resolution_deg": 0.25
     },
     "168": {
-      "generated_utc": "2026-12-25T18:38:32.232463+00:00",
+      "generated_utc": "2026-12-25T23:54:23.923445+00:00",
       "publication_status": "final",
-      "valid_utc": "2027-01-01T12:00:00+00:00",
+      "valid_utc": "2027-01-01T18:00:00+00:00",
       "weights": {
-        "ifs": 0.3030829283593637,
-        "aifs-single": 0.3026879213461864,
-        "gfs": 0.26922915029444994,
-        "graphcast": 0.125
+        "ifs": 0.28514235969420293,
+        "aifs-single": 0.37717363859560316,
+        "gfs": 0.33768400171019397
       },
       "bonus_model": null,
-      "normalized_spread": 0.78,
+      "normalized_spread": 0.986,
       "skill": {
         "status": "adaptive",
         "months": [
@@ -674,53 +604,30 @@
           "gfs": 0.29509451627343053
         },
         "convergence_component": {
-          "ifs": 0.3470110891689638,
-          "aifs-single": 0.3228933370330113,
-          "gfs": 0.3300955737980248
-        },
-        "graphcast": {
-          "rank": 1,
-          "months": [
-            "2026-11",
-            "2026-10",
-            "2026-09"
-          ],
-          "mean_mae_hpa": {
-            "ifs": 10.027666666666667,
-            "aifs-single": 10.177666666666665,
-            "gfs": 12.938888888888888,
-            "graphcast": 9.750222222222222
-          },
-          "months_beating_base_mean": 3,
-          "cap": 0.25,
-          "age_hours": 12,
-          "age_factor": 0.5,
-          "proposed_weight": 0.262118804955449,
-          "effective_weight": 0.125,
-          "method": "adaptive"
+          "ifs": 0.3510599547606651,
+          "aifs-single": 0.31542749685452226,
+          "gfs": 0.33351254838481276
         }
       },
       "runs_utc": {
         "ifs": "2026-12-25T12:00:00+00:00",
-        "aifs-single": "2026-12-25T12:00:00+00:00",
-        "gfs": "2026-12-25T12:00:00+00:00",
-        "graphcast": "2026-12-25T00:00:00+00:00"
+        "aifs-single": "2026-12-25T18:00:00+00:00",
+        "gfs": "2026-12-25T18:00:00+00:00"
       },
-      "ifs_age_hours": 0,
-      "ifs_resolution_deg": 0.5
+      "ifs_age_hours": 6,
+      "ifs_resolution_deg": 0.25
     },
     "192": {
-      "generated_utc": "2026-12-25T18:43:52.448115+00:00",
+      "generated_utc": "2026-12-25T23:54:23.923445+00:00",
       "publication_status": "final",
-      "valid_utc": "2027-01-02T12:00:00+00:00",
+      "valid_utc": "2027-01-02T18:00:00+00:00",
       "weights": {
-        "ifs": 0.3022823208572799,
-        "aifs-single": 0.3216458618756111,
-        "gfs": 0.28607181726710895,
-        "graphcast": 0.09
+        "ifs": 0.2704296848878792,
+        "aifs-single": 0.38736093362824814,
+        "gfs": 0.3422093814838726
       },
       "bonus_model": "ifs",
-      "normalized_spread": 0.869,
+      "normalized_spread": 0.832,
       "skill": {
         "status": "adaptive",
         "months": [
@@ -763,53 +670,30 @@
           "gfs": 0.30514265699562826
         },
         "convergence_component": {
-          "ifs": 0.3464805783440914,
-          "aifs-single": 0.3173006560977743,
-          "gfs": 0.33621876555813435
-        },
-        "graphcast": {
-          "rank": 2,
-          "months": [
-            "2026-11",
-            "2026-10",
-            "2026-09"
-          ],
-          "mean_mae_hpa": {
-            "ifs": 14.836222222222224,
-            "aifs-single": 12.712777777777779,
-            "gfs": 16.659333333333333,
-            "graphcast": 13.275555555555556
-          },
-          "months_beating_base_mean": 3,
-          "cap": 0.18,
-          "age_hours": 12,
-          "age_factor": 0.5,
-          "proposed_weight": 0.2609664548398849,
-          "effective_weight": 0.09,
-          "method": "adaptive"
+          "ifs": 0.3393755833393267,
+          "aifs-single": 0.3266672616232011,
+          "gfs": 0.3339571550374723
         }
       },
       "runs_utc": {
         "ifs": "2026-12-25T12:00:00+00:00",
-        "aifs-single": "2026-12-25T12:00:00+00:00",
-        "gfs": "2026-12-25T12:00:00+00:00",
-        "graphcast": "2026-12-25T00:00:00+00:00"
+        "aifs-single": "2026-12-25T18:00:00+00:00",
+        "gfs": "2026-12-25T18:00:00+00:00"
       },
-      "ifs_age_hours": 0,
-      "ifs_resolution_deg": 0.5
+      "ifs_age_hours": 6,
+      "ifs_resolution_deg": 0.25
     },
     "216": {
-      "generated_utc": "2026-12-25T18:48:45.342609+00:00",
+      "generated_utc": "2026-12-25T23:54:23.923445+00:00",
       "publication_status": "final",
-      "valid_utc": "2027-01-03T12:00:00+00:00",
+      "valid_utc": "2027-01-03T18:00:00+00:00",
       "weights": {
-        "ifs": 0.31064446043775523,
-        "aifs-single": 0.3144356241220704,
-        "gfs": 0.28491991544017453,
-        "graphcast": 0.09
+        "ifs": 0.2765513510147047,
+        "aifs-single": 0.38079542734633604,
+        "gfs": 0.34265322163895934
       },
       "bonus_model": "ifs",
-      "normalized_spread": 0.958,
+      "normalized_spread": 0.869,
       "skill": {
         "status": "adaptive",
         "months": [
@@ -852,40 +736,18 @@
           "gfs": 0.29757543160584776
         },
         "convergence_component": {
-          "ifs": 0.3434590029558477,
-          "aifs-single": 0.320648735555484,
-          "gfs": 0.33589226148866824
-        },
-        "graphcast": {
-          "rank": 2,
-          "months": [
-            "2026-11",
-            "2026-10",
-            "2026-09"
-          ],
-          "mean_mae_hpa": {
-            "ifs": 14.232888888888889,
-            "aifs-single": 14.407333333333334,
-            "gfs": 17.325,
-            "graphcast": 14.255444444444443
-          },
-          "months_beating_base_mean": 2,
-          "cap": 0.18,
-          "age_hours": 12,
-          "age_factor": 0.5,
-          "proposed_weight": 0.2569605924526065,
-          "effective_weight": 0.09,
-          "method": "adaptive"
+          "ifs": 0.3246848933233627,
+          "aifs-single": 0.3362558843130594,
+          "gfs": 0.339059222363578
         }
       },
       "runs_utc": {
         "ifs": "2026-12-25T12:00:00+00:00",
-        "aifs-single": "2026-12-25T12:00:00+00:00",
-        "gfs": "2026-12-25T12:00:00+00:00",
-        "graphcast": "2026-12-25T00:00:00+00:00"
+        "aifs-single": "2026-12-25T18:00:00+00:00",
+        "gfs": "2026-12-25T18:00:00+00:00"
       },
-      "ifs_age_hours": 0,
-      "ifs_resolution_deg": 0.5
+      "ifs_age_hours": 6,
+      "ifs_resolution_deg": 0.25
     },
     "240": {
       "generated_utc": "2026-12-25T18:58:43.371090+00:00",
