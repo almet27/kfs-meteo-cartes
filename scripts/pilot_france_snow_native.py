@@ -80,16 +80,23 @@ def main():
         if not (np.isfinite(a).all() and np.isfinite(b).all()) or min(float(a.min()),float(b.min()))<-.15:raise ValueError("Invalid snowfall water values")
         a=np.maximum(a,0);b=np.maximum(b,0);t=i_run+timedelta(hours=h)
         total=window(ip,h,duration)
-        # Never clamp snow to total: reject any inconsistent source window.
-        if total is None or other_total is None or not np.isfinite(total).all() or not np.isfinite(other_total).all() or np.min(other_total)<-.15 or np.any(a>total+.15) or np.any(b>other_total+.15):
+        if total is None or other_total is None or not np.isfinite(total).all() or not np.isfinite(other_total).all() or np.min(other_total)<-.15:
             print("JOINT window rejected",duration,other,iso(t),flush=True);return
         other_total=np.maximum(other_total,0)
-        # Correct only native GRIB packing overshoots <=0.15 mm, per source.
-        # Larger differences reject the window: no clipping of divergent blends.
-        meta["packing_adjustment_max_mm"]=round(float(max(np.max(a-total),np.max(b-other_total),0)),3)
-        a=np.minimum(a,total);b=np.minimum(b,other_total)
+        # One inconsistent source is excluded from BOTH amounts at that point;
+        # minor native packing overshoot only is corrected within each model.
+        ok1=(a<=total+.15)
+        ok2=(b<=other_total+.15)
+        count=ok1.astype(int)+ok2.astype(int)
+        denom=np.maximum(count,1)
+        joint_snow=(np.where(ok1,np.minimum(a,total),0)+np.where(ok2,np.minimum(b,other_total),0))/denom
+        joint_total=(np.where(ok1,total,0)+np.where(ok2,other_total,0))/denom
+        if np.any(joint_snow>joint_total+1.e-9):raise ValueError("Invalid common balance")
+        meta["joint_member_counts"]=[int((count==v).sum()) for v in (0,1,2)]
+        print("JOINT MASS",duration,iso(t),meta["joint_member_counts"],flush=True)
+        a=np.where(ok1,np.minimum(a,total),a);b=np.where(ok2,np.minimum(b,other_total),b)
         name=f"snow{duration}-{i_run:%Y%m%d%H}-{other}-h{h:03}.json"
-        data={"schema":1,"status":"pilot_not_operational","model_runs":{"ifs":iso(i_run),other:iso(other_run)},"valid_utc":iso(t),"interval_start_utc":iso(t-timedelta(hours=duration)),"interval_hours":duration,"spacing":.25,"lon":LON.tolist(),"lat":LAT.tolist(),"fields":{"ifs_snow_water_mm":clean(a),"other_snow_water_mm":clean(b),"ifs_precip_mm":clean(total),"other_precip_mm":clean(other_total)}}
+        data={"schema":1,"status":"pilot_not_operational","model_runs":{"ifs":iso(i_run),other:iso(other_run)},"valid_utc":iso(t),"interval_start_utc":iso(t-timedelta(hours=duration)),"interval_hours":duration,"spacing":.25,"lon":LON.tolist(),"lat":LAT.tolist(),"fields":{"ifs_snow_water_mm":clean(a),"other_snow_water_mm":clean(b),"ifs_precip_mm":clean(total),"other_precip_mm":clean(other_total),"joint_snow_mm":clean(np.where(count>0,joint_snow,np.nan)),"joint_precip_mm":clean(np.where(count>0,joint_total,np.nan)),"snow_total_members":clean(count)}}
         # IFS valid-time categorical phase is only a risk indicator, not a phase accumulation.
         if h in iph:
             vals,units,step,typ=iph[h]
