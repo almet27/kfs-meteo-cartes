@@ -1,0 +1,48 @@
+name: KFS - pilote neige native France
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['KFS - pilote précipitations horaires appariées']
+    types: [completed]
+    branches: [main]
+  push:
+    paths:
+      - scripts/pilot_france_snow_native.py
+      - .github/workflows/france-snow-native-pilot.yml
+permissions:
+  contents: write
+concurrency:
+  group: france-snow-native-pilot
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libeccodes-dev
+          pip install eccodes numpy scipy ecmwf-opendata
+      - run: |
+          python -m py_compile scripts/pilot_france_snow_native.py
+          python scripts/pilot_france_snow_native.py
+      - name: Save separate pilot
+        run: |
+          set -euo pipefail
+          test -s forecast-maps/france/neighbours-snow-pilot/latest.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add forecast-maps/france/neighbours-snow-pilot/
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'KFS : pilote neige native 3h et 6h'
+          for attempt in 1 2 3 4 5; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 5
+          done
+          exit 1
