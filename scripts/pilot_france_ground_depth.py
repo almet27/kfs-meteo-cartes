@@ -35,6 +35,15 @@ def gfs_depth(run,h):
     if m["units"]!="m" or m["stepType"]!="instant" or step_hours(m["endStep"])!=h or m["typeOfLevel"]!="surface" or m["parameterCategory"]!=1 or m["parameterNumber"]!=11:raise ValueError("Unexpected SNOD metadata "+str(m))
     return np.where(np.isfinite(v)&(v>=0)&(v<=30),100*v,np.nan)
 
+def gfs_land(run,h):
+    base=f"https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{run:%Y%m%d}/{run:%H}/atmos/gfs.t{run.hour:02}z.pgrb2.0p25.f{h:03d}"
+    rows=[p.split(":") for p in fetch(base+".idx").decode("ascii").splitlines()]
+    targets=[(int(p[1]),int(rows[i+1][1])-1) for i,p in enumerate(rows[:-1]) if len(p)>=6 and p[3]=="LAND" and p[4]=="surface"]
+    if len(targets)!=1:raise ValueError("GFS native land mask absent")
+    a,b=targets[0];v,m=decode(fetch(base,{"Range":f"bytes={a}-{b}"}),run,h,"nearest")
+    if m["stepType"]!="instant" or step_hours(m["endStep"])!=h or not np.isin(v,[0,1]).all():raise ValueError("GFS land mask invalid")
+    return v.astype(bool)
+
 def main():
     now=datetime.now(UTC)
     gc=stamp(json.loads(Path("forecast-maps/france/neighbours-gfs/latest.json").read_text())["run_utc"])
@@ -44,6 +53,8 @@ def main():
     offset=int((ic-gc).total_seconds()/3600)
     if offset%3:raise ValueError("Depth run alignment")
     leads=[h for h in list(range(3,145,3))+list(range(150,361,6)) if 3<=h+offset<=384 and ic+timedelta(hours=h)>=now-timedelta(hours=3)]
+    land=gfs_land(gc,leads[0]+offset)
+    if int(land.sum())<3000:raise ValueError("Land mask insufficient")
     ef.STEPS=leads
     with TemporaryDirectory() as td:
         tmp=Path(td)
@@ -57,11 +68,12 @@ def main():
     for h in leads:
         if g[h] is None:continue
         a=ifs_depth(swe[h],rho[h],h);b=g[h]
-        good=np.isfinite(a)&np.isfinite(b)
-        if good.mean()<.98:raise ValueError("Insufficient joint depth")
+        good=land&np.isfinite(a)&np.isfinite(b)
+        if good.sum()/land.sum()<.98:raise ValueError(f"Insufficient joint land depth at {h}: {good.sum()}/{land.sum()}")
+        a=np.where(land,a,np.nan);b=np.where(land,b,np.nan)
         out=np.where(good,(a+b)/2,np.nan)
         t=ic+timedelta(hours=h);name=f"depth-{ic:%Y%m%d%H}-h{h:03}.json"
-        d={"schema":1,"model_runs":{"ifs":iso(ic),"gfs":iso(gc)},"valid_utc":iso(t),"lead":h,"spacing":.25,"lon":LON.tolist(),"lat":LAT.tolist(),"units":"cm","method":"native GFS SNOD physical depth + IFS SWE/native snow density; mean 50/50; valid-time ground depth; no snowfall accumulation","fields":{"ifs_depth_cm":clean(a),"gfs_depth_cm":clean(b),"depth_cm":clean(out)}}
+        d={"schema":1,"model_runs":{"ifs":iso(ic),"gfs":iso(gc)},"valid_utc":iso(t),"lead":h,"spacing":.25,"lon":LON.tolist(),"lat":LAT.tolist(),"units":"cm","method":"native GFS SNOD physical depth + IFS SWE/native snow density; mean 50/50; valid-time ground depth on native GFS land mask; sea is not applicable; no snowfall accumulation","fields":{"ifs_depth_cm":clean(a),"gfs_depth_cm":clean(b),"depth_cm":clean(out),"land_mask":clean(land.astype(int))}}
         frames.append({"valid_utc":d["valid_utc"],"file":name})
         pending.append((name,d))
         print("DEPTH",d["valid_utc"],int(good.sum()),float(np.nanmax(out)),flush=True)
