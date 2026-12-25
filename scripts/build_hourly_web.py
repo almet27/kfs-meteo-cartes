@@ -90,10 +90,49 @@ def build(name,code,pts):
     doc={"schema":1,"model":name,"provider":"Open-Meteo","fetched_utc":now.isoformat(),"points":pts,"elevations":elevations,"times":[t+"Z" for t in times],"rows":rows,"fields":FIELDS,"grid_degrees":.58}
     tmp=OUT/(name+".tmp");tmp.write_text(json.dumps(doc,separators=(",",":"),allow_nan=False));tmp.replace(OUT/(name+".json"))
     print(name,len(pts),len(good),"hours", {f:sum(r[i][FIELDS.index(f)] is not None for r in rows for i in good) for f in STORM_FIELDS},flush=True)
+# Small mountain snow-line bulletin: no full additional grid, retain prior snapshot on quota.
+SNOWLINE_MASSIFS=[("Alpes",6.5,45.4,4800),("Pyrénées",1.3,42.7,3400),("Jura",6.2,46.6,1720),("Vosges",7.0,47.9,1424),("Massif central",2.7,45.2,1885),("Corse",9.1,42.3,2700)]
+def snowline_snapshot(icon,gfs,now):
+    if not isinstance(icon,list): icon=[]
+    if not isinstance(gfs,list): gfs=[]
+    if len(icon)!=len(SNOWLINE_MASSIFS) and len(gfs)!=len(SNOWLINE_MASSIFS): raise ValueError("Snowline source unavailable")
+    result=[]
+    for i,(name,lon,lat,summit) in enumerate(SNOWLINE_MASSIFS):
+        series={}
+        for docs,field,source,offset in [(gfs,"freezing_level_height","gfs",300),(icon,"snowfall_height","icon",0)]:
+            if len(docs)!=len(SNOWLINE_MASSIFS): continue
+            doc=docs[i];h=doc.get("hourly",{});units=doc.get("hourly_units",{})
+            f=field if field in h else field+"_gfs_seamless";p="precipitation" if "precipitation" in h else "precipitation_gfs_seamless"
+            if units.get(f)!="m" or units.get(p)!="mm": continue
+            for t,v,rain in zip(h.get("time",[]),h.get(f,[]),h.get(p,[])):
+                if not numeric(v) or not -500<=v<=6500 or not numeric(rain): continue
+                stamp=t+"Z"
+                # Direct ICON snow line supersedes the global estimate, including dry hours.
+                series.pop(stamp,None)
+                alt=max(0,v-offset)
+                if rain>=.1 and alt<summit:
+                    series[stamp]=[int(math.floor(alt/100+.5)*100),source]
+        result.append({"name":name,"lon":lon,"lat":lat,"values":series})
+    return {"schema":1,"fetched_utc":now.isoformat(),"massifs":result}
+def build_snowline():
+    now=datetime.now(timezone.utc)
+    def read(endpoint,model,fields):
+        check_quota()
+        q=urlencode({"latitude":",".join(str(p[2]) for p in SNOWLINE_MASSIFS),"longitude":",".join(str(p[1]) for p in SNOWLINE_MASSIFS),"hourly":fields,"models":model,"forecast_days":7,"timezone":"GMT","cell_selection":"land"})
+        try:return get("https://api.open-meteo.com/v1/"+endpoint+"?"+q)
+        except HTTPError as e: record_quota(e);raise
+    icon=read("dwd-icon","icon_eu","snowfall_height,precipitation")
+    gfs=read("forecast","gfs_seamless","freezing_level_height,precipitation")
+    doc=snowline_snapshot(icon,gfs,now)
+    tmp=OUT/"snowline.tmp";tmp.write_text(json.dumps(doc,separators=(",",":"),allow_nan=False));tmp.replace(OUT/"snowline.json")
+    print("snowline",len(doc["massifs"]),"massifs",flush=True)
+
 def main():
     OUT.mkdir(parents=True,exist_ok=True);pts=points();ok=0
     for name,code in MODELS.items():
         try:build(name,code,pts);ok+=1
         except Exception as e:print(name,"unavailable:",str(e)[:180],flush=True)
+    try:build_snowline()
+    except Exception as e:print("snowline unavailable:",str(e)[:180],flush=True)
     if not ok:raise RuntimeError("No fresh models; previous files retained")
 if __name__=="__main__":main()
