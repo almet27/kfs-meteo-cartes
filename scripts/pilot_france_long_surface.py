@@ -92,7 +92,13 @@ def main():
         ah=int((t-ac).total_seconds()/3600) if ac else -1
         add("t2m",[it[h][0],gt,at[ah][0] if ah in at else None],["ifs","gfs","aifs"])
         add("wind",[np.hypot(iu[h][0],iv[h][0]),gw,np.hypot(au[ah][0],av[ah][0]) if ah in au and ah in av else None],["ifs","gfs","aifs"])
-        add("precip6h",[pp,gp,amt(ap,ah)],["ifs","gfs","aifs"])
+        asix=amt(ap,ah);sn1=amt(isnow,h);sn2=amt(asnow,ah)
+        joint=asix is not None and sn1 is not None and sn2 is not None and np.all(sn1<=pp+.15) and np.all(sn2<=asix+.15)
+        if joint:
+            add("precip6h",[pp,asix],["ifs","aifs"])
+            add("snow_water6h",[np.minimum(sn1,pp),np.minimum(sn2,asix)],["ifs","aifs"])
+        else:
+            add("precip6h",[pp,gp,asix],["ifs","gfs","aifs"])
         # Phase only if native valid-time fields match; never classify the whole 6h accumulation.
         phase=gd.get("phase")
         if h in ips and isinstance(phase,list) and len(phase)==len(LON)*len(LAT) and all(v is not None for v in phase):
@@ -101,7 +107,6 @@ def main():
                 a=ifs_phase(ipt);b=np.asarray(phase).reshape(a.shape)
                 if np.isin(b,[-1,61,66,68,71,100]).all():
                     fields["phase_at_valid"]=clean(np.where((a==b)&(a>0),a,-1));sources["phase_at_valid"]=["ifs","gfs"]
-        add("snow_water6h",[amt(isnow,h),amt(asnow,ah)],["ifs","aifs"])
         if h in ig:
             v,start,typ=ig[h]
             if typ=="max" and start==h-6 and np.isfinite(v).all() and np.min(v)>=0:
@@ -111,7 +116,7 @@ def main():
             if typ=="instant" and start==h and np.isfinite(v).all() and np.min(v)>=0:
                 fields["ifs_mucape"]=clean(v);sources["ifs_mucape"]=["ifs"]
         name=f"long-{ic:%Y%m%d%H}-h{h:03}.json"
-        data={"schema":1,"status":"pilot_not_operational","model_runs":{"ifs":iso(ic),"gfs":iso(gc),"aifs":iso(ac) if ac else None},"valid_utc":iso(t),"interval_start_utc":iso(t-timedelta(hours=6)),"lead":h,"interval_hours":6,"spacing":.25,"lon":LON.tolist(),"lat":LAT.tolist(),"fields":fields,"sources":sources,"method":"native fields; mean of listed models, exact matching timestamps; phase at validity only"}
+        data={"schema":1,"status":"pilot_not_operational","model_runs":{"ifs":iso(ic),"gfs":iso(gc),"aifs":iso(ac) if ac else None},"valid_utc":iso(t),"interval_start_utc":iso(t-timedelta(hours=6)),"lead":h,"interval_hours":6,"spacing":.25,"lon":LON.tolist(),"lat":LAT.tolist(),"fields":fields,"sources":sources,"method":"native fields; mean of listed models, exact matching timestamps; snow and total use identical IFS/AIFS samples and weights when snow is shown; phase at validity only"}
         pending.append((name,data));manifest.append({"file":name,"valid_utc":data["valid_utc"],"fields":sorted(fields),"sources":sources})
         print("LONG",data["valid_utc"],sorted(fields),flush=True)
     if len(manifest)<35 or not all(k in manifest[-1]["fields"] for k in ("t2m","wind","precip6h")):raise ValueError("Incomplete long-range validation")
