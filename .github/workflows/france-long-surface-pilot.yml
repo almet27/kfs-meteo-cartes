@@ -1,0 +1,48 @@
+name: KFS - pilote France longue échéance
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['KFS - GFS natif contexte France']
+    types: [completed]
+    branches: [main]
+  push:
+    paths:
+      - scripts/pilot_france_long_surface.py
+      - .github/workflows/france-long-surface-pilot.yml
+permissions:
+  contents: write
+concurrency:
+  group: france-long-surface-pilot
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libeccodes-dev
+          pip install eccodes numpy ecmwf-opendata
+      - run: |
+          python -m py_compile scripts/pilot_france_long_surface.py
+          python scripts/pilot_france_long_surface.py
+      - name: Save separate pilot
+        run: |
+          set -euo pipefail
+          test -s forecast-maps/france/neighbours-long-pilot/latest.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add forecast-maps/france/neighbours-long-pilot/
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'KFS : pilote France longue échéance 6h'
+          for attempt in 1 2 3 4 5; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 5
+          done
+          exit 1
