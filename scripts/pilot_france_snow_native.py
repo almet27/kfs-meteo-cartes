@@ -24,11 +24,11 @@ def amount(d,h,duration):
     return np.maximum(b,0)
 def icon_snow(run,h,geometry):
     idx,n,uuid,gridnum=geometry;values=[];meta=[]
-    for field in ("snow_gsp","snow_con"):
+    for field in ("snow_gsp","snow_con","tot_prec"):
         v,m=icon_raw(run,field,h)
         if len(v)!=n or m["uuidOfHGrid"]!=uuid or m["numberOfGridUsed"]!=gridnum or m["units"] not in ("kg m**-2","kg m-2","mm") or m["stepType"]!="accum" or m["typeOfLevel"]!="surface" or step_hours(m["startStep"])!=0 or step_hours(m["endStep"])!=h:raise ValueError("ICON SWE metadata incompatible")
         values.append(v[idx]);meta.append(m)
-    return sum(values),meta
+    return values[0]+values[1],meta[:2],values[2],meta[2]
 def main():
     now=datetime.now(UTC)
     source=json.loads(Path("forecast-maps/france/neighbours-hourly-pilot/latest3h.json").read_text())
@@ -43,8 +43,10 @@ def main():
     with TemporaryDirectory() as td:
         tmp=Path(td)
         im=ifs.convert(ifs.extract(client,i_run,"sf",tmp),"water")
+        ip=ifs.convert(ifs.extract(client,i_run,"tp",tmp),"water")
+        iph=ifs.extract(client,i_run,"ptype",tmp,True)
         # AIFS native snow water equivalent is available at six-hour intervals only.
-        aifs_run=None;am={}
+        aifs_run=None;am={};ap={}
         try:
             ac=Client(source="ecmwf",model="aifs-single",resol="0p25",maximum_retries=1,retry_after=5)
             aifs_run=ifs.utc(ac.latest(stream="oper",type="fc",step=144,param="sf"))
@@ -52,8 +54,10 @@ def main():
             va=[int((i_run+timedelta(hours=h)-aifs_run).total_seconds()/3600) for h in ends if h%6==0]
             va=[v for v in va if 6<=v<=144 and v%6==0]
             ifs.STEPS=sorted(set(va+[v-6 for v in va if v>6]))
-            if ifs.STEPS:am=ifs.convert(ifs.extract(ac,aifs_run,"sf",tmp),"water")
-        except Exception as e:print("AIFS optional not available",str(e)[:250],flush=True);am={};aifs_run=None
+            if ifs.STEPS:
+                am=ifs.convert(ifs.extract(ac,aifs_run,"sf",tmp),"water")
+                ap=ifs.convert(ifs.extract(ac,aifs_run,"tp",tmp),"water")
+        except Exception as e:print("AIFS optional not available",str(e)[:250],flush=True);am={};ap={};aifs_run=None
     offset=int((i_run-icon_run).total_seconds()/3600)
     if offset%3:raise ValueError("Snow cycles not aligned to 3 hours")
     ie=[h for h in ends if h+offset>=3 and i_run+timedelta(hours=h)<=ic_last]
@@ -66,19 +70,40 @@ def main():
             except Exception as e:print("ICON snow unavailable",h,str(e)[:140],flush=True);return None
         with ThreadPoolExecutor(max_workers=4) as pool:native=dict(zip(steps,pool.map(read,steps)))
     pending=[];frames=[]
-    def add(h,duration,b,a,other,other_run,meta):
+    def window(rows,h,duration):
+        a=amount(rows,h,duration)
+        if a is None and duration==6:
+            x,y=amount(rows,h,3),amount(rows,h-3,3)
+            if x is not None and y is not None:a=x+y
+        return a
+    def add(h,duration,b,a,other,other_run,meta,other_total):
         if not (np.isfinite(a).all() and np.isfinite(b).all()) or min(float(a.min()),float(b.min()))<-.15:raise ValueError("Invalid snowfall water values")
         a=np.maximum(a,0);b=np.maximum(b,0);t=i_run+timedelta(hours=h)
+        total=window(ip,h,duration)
+        # Never clamp snow to total: reject any inconsistent source window.
+        if total is None or other_total is None or not np.isfinite(total).all() or not np.isfinite(other_total).all() or np.min(other_total)<-.15 or np.any(a>total+.15) or np.any(b>other_total+.15):
+            print("JOINT window rejected",duration,other,iso(t),flush=True);return
+        other_total=np.maximum(other_total,0)
+        # Correct only native GRIB packing overshoots <=0.15 mm, per source.
+        # Larger differences reject the window: no clipping of divergent blends.
+        meta["packing_adjustment_max_mm"]=round(float(max(np.max(a-total),np.max(b-other_total),0)),3)
+        a=np.minimum(a,total);b=np.minimum(b,other_total)
         name=f"snow{duration}-{i_run:%Y%m%d%H}-{other}-h{h:03}.json"
-        data={"schema":1,"status":"pilot_not_operational","model_runs":{"ifs":iso(i_run),other:iso(other_run)},"valid_utc":iso(t),"interval_start_utc":iso(t-timedelta(hours=duration)),"interval_hours":duration,"spacing":.25,"lon":LON.tolist(),"lat":LAT.tolist(),"fields":{"ifs_snow_water_mm":clean(a),"other_snow_water_mm":clean(b)},"method":"native snowfall water equivalent in mm, not snow cover depth","metadata":meta}
-        pending.append((name,data));frames.append({"file":name,"valid_utc":data["valid_utc"],"interval_start_utc":data["interval_start_utc"],"interval_hours":duration,"other_model":other})
+        data={"schema":1,"status":"pilot_not_operational","model_runs":{"ifs":iso(i_run),other:iso(other_run)},"valid_utc":iso(t),"interval_start_utc":iso(t-timedelta(hours=duration)),"interval_hours":duration,"spacing":.25,"lon":LON.tolist(),"lat":LAT.tolist(),"fields":{"ifs_snow_water_mm":clean(a),"other_snow_water_mm":clean(b),"ifs_precip_mm":clean(total),"other_precip_mm":clean(other_total)}}
+        # IFS valid-time categorical phase is only a risk indicator, not a phase accumulation.
+        if h in iph:
+            vals,units,step,typ=iph[h]
+            if typ=="instant" and step==h and np.isin(vals,[0,1,3,5,6,7,8,12]).all():
+                data["fields"]["ifs_phase_at_valid"]=clean(np.select([vals==1,np.isin(vals,[3,12]),np.isin(vals,[5,6]),np.isin(vals,[7,8])],[61,66,71,68],default=-1))
+        data.update({"method":"native snowfall water equivalent in mm, not snow cover depth; paired native total and snow using identical windows and 50/50 weights","metadata":meta})
+        pending.append((name,data));frames.append({"file":name,"valid_utc":data["valid_utc"],"interval_start_utc":data["interval_start_utc"],"interval_hours":duration,"other_model":other,"joint_precip":True})
         print("SNOW VERIFIED",duration,other,data["valid_utc"],float(a.max()),float(b.max()),flush=True)
     for h in ends:
         a=amount(im,h,3)
         ih=h+offset
         if a is not None and h in ie and native.get(ih) and native.get(ih-3):
             b=native[ih][0]-native[ih-3][0]
-            add(h,3,b,a,"icon-eu",icon_run,{"icon_end":native[ih][1],"icon_start":native[ih-3][1],"ifs_start_step":im[h][1],"ifs_end_step":h})
+            add(h,3,b,a,"icon-eu",icon_run,{"icon_end":native[ih][1],"icon_start":native[ih-3][1],"ifs_start_step":im[h][1],"ifs_end_step":h,"icon_total_end":native[ih][3],"icon_total_start":native[ih-3][3]},native[ih][2]-native[ih-3][2])
         if h%6:continue
         # IFS may expose a 3h accumulation rather than a since-start total. Sum exact adjacent windows.
         a=amount(im,h,6)
@@ -88,11 +113,11 @@ def main():
         if a is None:continue
         if h in ie and native.get(ih) and native.get(ih-6):
             b=native[ih][0]-native[ih-6][0]
-            add(h,6,b,a,"icon-eu",icon_run,{"icon_end":native[ih][1],"icon_start":native[ih-6][1],"ifs_end_step":h})
+            add(h,6,b,a,"icon-eu",icon_run,{"icon_end":native[ih][1],"icon_start":native[ih-6][1],"ifs_end_step":h,"icon_total_end":native[ih][3],"icon_total_start":native[ih-6][3]},native[ih][2]-native[ih-6][2])
         elif aifs_run:
             ah=int((i_run+timedelta(hours=h)-aifs_run).total_seconds()/3600)
             b=amount(am,ah,6)
-            if b is not None:add(h,6,b,a,"aifs",aifs_run,{"aifs_start_step":am[ah][1],"aifs_end_step":ah,"ifs_end_step":h})
+            if b is not None:add(h,6,b,a,"aifs",aifs_run,{"aifs_start_step":am[ah][1],"aifs_end_step":ah,"ifs_end_step":h},amount(ap,ah,6))
     if not any(f["interval_hours"]==3 for f in frames) or not any(f["interval_hours"]==6 for f in frames):raise ValueError("No compatible three and six hour snow data")
     OUT.mkdir(parents=True,exist_ok=True)
     for name,data in pending:(OUT/name).write_text(json.dumps(data,separators=(",",":"),allow_nan=False))
