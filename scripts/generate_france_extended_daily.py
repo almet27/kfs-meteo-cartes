@@ -44,6 +44,7 @@ def fetch_batch(model,points_):
     # Si le modèle ne produit pas weather_code, on conserve les cartes numériques.
     code_available=True
     snow_available=True
+    depth_available=(model=="ifs")
     error=None
     for attempt in range(4):
         qs=urlencode({"latitude":",".join(str(p[0]) for p in points_),
@@ -51,7 +52,8 @@ def fetch_batch(model,points_):
                       "models":SOURCE[model],
                       "daily":",".join([x[0] for x in FIELDS.values()]+
                                        (["weather_code"] if code_available else [])+
-                                       (["snowfall_sum"] if snow_available else [])),
+                                       (["snowfall_sum"] if snow_available else [])+
+                                       (["snow_depth_max"] if depth_available else [])),
                       "forecast_days":7,"timezone":"Europe/Paris"})
         url="https://api.open-meteo.com/v1/forecast?"+qs
         try:
@@ -64,6 +66,10 @@ def fetch_batch(model,points_):
         except (HTTPError,URLError,TimeoutError,ValueError) as exc:
             record_quota(exc)
             error=exc
+            if isinstance(exc,HTTPError) and exc.code==400 and depth_available:
+                depth_available=False
+                print("KFS_J5_DEPTH_UNSUPPORTED",model,flush=True)
+                continue
             if isinstance(exc,HTTPError) and exc.code==400 and code_available:
                 code_available=False
                 print("KFS_J5_WMO_UNSUPPORTED",model,flush=True)
@@ -81,7 +87,7 @@ def fetch_all(model,coords,window,offline=False):
     for i in range(0,len(coords),18):
         chunk=coords[i:i+18]
         ident={"model":SOURCE[model],"window":window,"coords":chunk,
-               "fields":[x[0] for x in FIELDS.values()]+["weather_code","snowfall_sum"],"days":7}
+               "fields":[x[0] for x in FIELDS.values()]+["weather_code","snowfall_sum"]+(["snow_depth_max"] if model=="ifs" else []),"days":7}
         if offline:
             with gzip.open(cache_key("global-daily-v1",ident),"rt",encoding="utf-8") as fp:
                 result=json.load(fp)
@@ -212,9 +218,29 @@ def main():
                 if len(samples)>=len(coords)*.8:
                     snow_days[target]=samples
             if snow_days:
-                snow_models[model]={'generated_utc':data_window+':00+00:00','days':snow_days,'coverage_points':len(coords)}
+                previous=snow_models.get(model,{})
+                snow_models[model]={**previous,'generated_utc':data_window+':00+00:00','days':snow_days,'coverage_points':len(coords)}
                 snow_changed=True
                 print('KFS_J5_SNOW_OK',model,len(snow_days),flush=True)
+            if model=='ifs':
+                depth_days={}
+                for n in range(6):
+                    target=(date+timedelta(days=n)).isoformat()
+                    samples=[]
+                    for (lat,lon),record in zip(coords,records):
+                        daily=record.get('daily',{})
+                        try:
+                            value=daily['snow_depth_max'][daily['time'].index(target)]
+                        except (ValueError,IndexError,KeyError,TypeError):
+                            continue
+                        if record.get('daily_units',{}).get('snow_depth_max')=='m' and isinstance(value,(int,float)) and not isinstance(value,bool) and math.isfinite(value) and value>=0:
+                            samples.append([lon,lat,round(value*100,2)])
+                    if len(samples)>=len(coords)*.8:
+                        depth_days[target]=samples
+                if depth_days:
+                    snow_models.setdefault(model,{}).update(depth_days=depth_days,depth_generated_utc=data_window+':00+00:00',depth_coverage_points=len(coords),depth_unit='cm',depth_statistic='daily_max')
+                    snow_changed=True
+                    print('KFS_J5_DEPTH_OK',model,len(depth_days),flush=True)
             with TemporaryDirectory() as tmp:
                 OUT=Path(tmp)
                 maps={}
