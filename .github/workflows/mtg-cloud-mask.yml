@@ -2,11 +2,16 @@ name: KFS - MTG FCI Cloud Mask experimental
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - scripts/collect_mtg_cloud_mask.py
       - .github/workflows/mtg-cloud-mask.yml
+  workflow_run:
+    workflows: ['KFS - températures Live légères']
+    types: [completed]
+    branches: [main]
   schedule:
-    - cron: '4,14,24,34,44,54 * * * *'
+    - cron: '4,34 * * * *'
 permissions:
   contents: write
 concurrency:
@@ -14,10 +19,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   collect:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
