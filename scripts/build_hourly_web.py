@@ -96,7 +96,7 @@ def snowline_snapshot(icon,gfs,now):
     if not isinstance(icon,list): icon=[]
     if not isinstance(gfs,list): gfs=[]
     if len(icon)!=len(SNOWLINE_MASSIFS) and len(gfs)!=len(SNOWLINE_MASSIFS): raise ValueError("Snowline source unavailable")
-    result=[]
+    result=[];valid_hours=0
     for i,(name,lon,lat,summit) in enumerate(SNOWLINE_MASSIFS):
         series={}
         for docs,field,source,offset in [(gfs,"freezing_level_height","gfs",300),(icon,"snowfall_height","icon",0)]:
@@ -106,6 +106,7 @@ def snowline_snapshot(icon,gfs,now):
             if units.get(f)!="m" or units.get(p)!="mm": continue
             for t,v,rain in zip(h.get("time",[]),h.get(f,[]),h.get(p,[])):
                 if not numeric(v) or not -500<=v<=6500 or not numeric(rain): continue
+                valid_hours+=1
                 stamp=t+"Z"
                 # Direct ICON snow line supersedes the global estimate, including dry hours.
                 series.pop(stamp,None)
@@ -113,6 +114,7 @@ def snowline_snapshot(icon,gfs,now):
                 if rain>=.1 and alt<summit:
                     series[stamp]=[int(math.floor(alt/100+.5)*100),source]
         result.append({"name":name,"lon":lon,"lat":lat,"values":series})
+    if valid_hours<24*len(SNOWLINE_MASSIFS): raise ValueError("Snowline source incomplete or invalid")
     return {"schema":1,"fetched_utc":now.isoformat(),"massifs":result}
 def build_snowline():
     now=datetime.now(timezone.utc)
@@ -121,18 +123,35 @@ def build_snowline():
         q=urlencode({"latitude":",".join(str(p[2]) for p in SNOWLINE_MASSIFS),"longitude":",".join(str(p[1]) for p in SNOWLINE_MASSIFS),"hourly":fields,"models":model,"forecast_days":7,"timezone":"GMT","cell_selection":"land"})
         try:return get("https://api.open-meteo.com/v1/"+endpoint+"?"+q)
         except HTTPError as e: record_quota(e);raise
-    icon=read("dwd-icon","icon_eu","snowfall_height,precipitation")
-    gfs=read("forecast","gfs_seamless","freezing_level_height,precipitation")
+    # Fetch the small mountain bulletin first and preserve a usable model if the other fails.
+    icon=[];gfs=[]
+    try: icon=read("dwd-icon","icon_eu","snowfall_height,precipitation")
+    except Exception as e: print("snowline ICON unavailable:",str(e)[:180],flush=True)
+    try: gfs=read("forecast","gfs_seamless","freezing_level_height,precipitation")
+    except Exception as e: print("snowline GFS unavailable:",str(e)[:180],flush=True)
     doc=snowline_snapshot(icon,gfs,now)
     tmp=OUT/"snowline.tmp";tmp.write_text(json.dumps(doc,separators=(",",":"),allow_nan=False));tmp.replace(OUT/"snowline.json")
     print("snowline",len(doc["massifs"]),"massifs",flush=True)
 
 def main():
-    OUT.mkdir(parents=True,exist_ok=True);pts=points();ok=0
+    OUT.mkdir(parents=True,exist_ok=True);ok=0
+    # The six mountain sites need only two small requests; full hourly grid failures must not block their publication.
+    try:
+        cached=json.loads((OUT/"snowline.json").read_text())
+        age=(datetime.now(timezone.utc)-parse(cached["fetched_utc"])).total_seconds()
+        fresh=cached.get("schema")==1 and len(cached.get("massifs",[]))==len(SNOWLINE_MASSIFS) and 0<=age<7200
+    except (OSError,ValueError,TypeError,KeyError):fresh=False
+    try:
+        if not fresh: build_snowline()
+        else: print("snowline already fresh",flush=True)
+        ok+=1
+    except Exception as e:print("snowline unavailable:",str(e)[:180],flush=True)
+    try: pts=points()
+    except Exception as e:
+        if not ok:raise
+        print("hourly grid unavailable:",str(e)[:180],flush=True);return
     for name,code in MODELS.items():
         try:build(name,code,pts);ok+=1
         except Exception as e:print(name,"unavailable:",str(e)[:180],flush=True)
-    try:build_snowline()
-    except Exception as e:print("snowline unavailable:",str(e)[:180],flush=True)
     if not ok:raise RuntimeError("No fresh models; previous files retained")
 if __name__=="__main__":main()
