@@ -58,9 +58,30 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           export GIT_INDEX_FILE="$(mktemp -u)"
-          git read-tree --empty
+          if [[ -n "$old" ]]; then git read-tree "$old^{tree}"; else git read-tree --empty; fi
           blob="$(git hash-object -w satellite-cloud/latest.json)"
           git update-index --add --cacheinfo 100644,"$blob",latest.json
+          python - <<'PY'
+          import json, datetime, subprocess, re
+          from pathlib import Path
+          UTC=datetime.timezone.utc
+          now=datetime.datetime.now(UTC)
+          d=json.loads(Path('satellite-cloud/latest.json').read_text())
+          stamp=datetime.datetime.fromisoformat(d['observation_utc'].replace('Z','+00:00'))
+          rounded=(stamp+datetime.timedelta(minutes=30)).replace(minute=0,second=0,microsecond=0)
+          if abs((stamp-rounded).total_seconds())<=1200:
+              name='hourly/'+rounded.strftime('%Y%m%dT%H00')+'.json'
+              prev=subprocess.run(['git','show',':'+name],capture_output=True,text=True)
+              older=json.loads(prev.stdout) if prev.returncode==0 else None
+              previous_stamp=datetime.datetime.fromisoformat(older['observation_utc'].replace('Z','+00:00')) if older else None
+              if previous_stamp is None or abs((stamp-rounded).total_seconds())<abs((previous_stamp-rounded).total_seconds()):
+                  blob=subprocess.check_output(['git','hash-object','-w','satellite-cloud/latest.json'],text=True).strip()
+                  subprocess.run(['git','update-index','--add','--cacheinfo','100644,'+blob+','+name],check=True)
+          for name in subprocess.check_output(['git','ls-files','hourly/'],text=True).splitlines():
+              if not re.fullmatch(r'hourly/\d{8}T\d{2}00\.json',name): continue
+              t=datetime.datetime.strptime(name[7:20],'%Y%m%dT%H%M').replace(tzinfo=UTC)
+              if now-t>datetime.timedelta(hours=12): subprocess.run(['git','update-index','--force-remove',name],check=True)
+          PY
           tree="$(git write-tree)"
           commit="$(echo 'MTG FCI CLM latest validated observation' | git commit-tree "$tree")"
           git push --force-with-lease="refs/heads/kfs-live-cloud-snapshot:$old" origin "$commit:refs/heads/kfs-live-cloud-snapshot"
