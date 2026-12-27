@@ -1,662 +1,44 @@
 {
   "schema_version": 1,
-  "generated_utc": "2026-12-27T15:19:51.286912+00:00",
-  "source_run_utc": "2026-12-27T06:00:00+00:00",
+  "generated_utc": "2026-12-27T20:06:33.902321+00:00",
+  "source_run_utc": "2026-12-27T12:00:00+00:00",
   "source": "NOAA GFS / AIGFS / NCEP NOMADS",
   "models": {
     "gfs": {
       "72": {
-        "run_utc": "2026-12-27T06:00:00+00:00",
-        "valid_utc": "2026-12-30T06:00:00+00:00",
+        "run_utc": "2026-12-27T12:00:00+00:00",
+        "valid_utc": "2026-12-30T12:00:00+00:00",
         "fields": {
           "t850": {
             "france": {
               "region": "France et alentours",
-              "mean": 2.01,
-              "min": -5.76,
-              "max": 7.95,
+              "mean": 1.36,
+              "min": -4.38,
+              "max": 8.45,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": -2.37,
-              "min": -15.34,
-              "max": 7.8,
-              "grid_points": 10769,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "europe": {
-              "region": "Europe occidentale",
-              "mean": -0.29,
-              "min": -11.32,
-              "max": 7.95,
-              "grid_points": 7521,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "groenland": {
-              "region": "Groenland et environs",
-              "mean": -19.26,
-              "min": -40.14,
-              "max": -4.36,
-              "grid_points": 14685,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            }
-          },
-          "msl": {
-            "france": {
-              "region": "France et alentours",
-              "mean": 1015.14,
-              "min": 1001.05,
-              "max": 1027.94,
-              "grid_points": 2223,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "atlantique": {
-              "region": "Atlantique nord-est",
-              "mean": 1021.32,
-              "min": 977.1,
-              "max": 1039.04,
-              "grid_points": 10769,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "europe": {
-              "region": "Europe occidentale",
-              "mean": 1008.09,
-              "min": 969.07,
-              "max": 1030.04,
-              "grid_points": 7521,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "groenland": {
-              "region": "Groenland et environs",
-              "mean": 1023.53,
-              "min": 987.0,
-              "max": 1059.7,
-              "grid_points": 14685,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            }
-          },
-          "z500": {
-            "france": {
-              "region": "France et alentours",
-              "mean": 558.96,
-              "min": 533.39,
-              "max": 572.76,
-              "grid_points": 2223,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "atlantique": {
-              "region": "Atlantique nord-est",
-              "mean": 553.39,
-              "min": 501.96,
-              "max": 585.9,
-              "grid_points": 10769,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "europe": {
-              "region": "Europe occidentale",
-              "mean": 546.07,
-              "min": 498.75,
-              "max": 572.76,
-              "grid_points": 7521,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "groenland": {
-              "region": "Groenland et environs",
-              "mean": 522.23,
-              "min": 511.54,
-              "max": 546.18,
-              "grid_points": 14685,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            }
-          },
-          "u850": {
-            "france": {
-              "region": "France et alentours",
-              "mean": 11.19,
-              "min": -3.25,
-              "max": 28.05,
-              "grid_points": 2223,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "atlantique": {
-              "region": "Atlantique nord-est",
-              "mean": 11.3,
-              "min": -18.43,
-              "max": 30.28,
-              "grid_points": 10769,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "europe": {
-              "region": "Europe occidentale",
-              "mean": 12.86,
-              "min": -8.16,
-              "max": 29.3,
-              "grid_points": 7521,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "groenland": {
-              "region": "Groenland et environs",
-              "mean": 1.43,
-              "min": -17.86,
-              "max": 24.91,
-              "grid_points": 14685,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            }
-          },
-          "v850": {
-            "france": {
-              "region": "France et alentours",
-              "mean": 4.13,
-              "min": -5.23,
-              "max": 13.15,
-              "grid_points": 2223,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "atlantique": {
-              "region": "Atlantique nord-est",
-              "mean": -8.33,
-              "min": -28.43,
-              "max": 11.48,
-              "grid_points": 10769,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "europe": {
-              "region": "Europe occidentale",
-              "mean": 3.23,
-              "min": -17.99,
-              "max": 18.49,
-              "grid_points": 7521,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "groenland": {
-              "region": "Groenland et environs",
-              "mean": -4.68,
-              "min": -29.22,
-              "max": 12.35,
-              "grid_points": 14685,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            }
-          }
-        },
-        "flow_850": {
-          "france": {
-            "u_mean_ms": 11.19,
-            "v_mean_ms": 4.13,
-            "vector_speed_ms": 11.9,
-            "from_deg": 250,
-            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
-          },
-          "europe": {
-            "u_mean_ms": 12.86,
-            "v_mean_ms": 3.23,
-            "vector_speed_ms": 13.3,
-            "from_deg": 256,
-            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
-          },
-          "atlantique": {
-            "u_mean_ms": 11.3,
-            "v_mean_ms": -8.33,
-            "vector_speed_ms": 14.0,
-            "from_deg": 306,
-            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
-          },
-          "groenland": {
-            "u_mean_ms": 1.43,
-            "v_mean_ms": -4.68,
-            "vector_speed_ms": 4.9,
-            "from_deg": 343,
-            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
-          }
-        }
-      },
-      "168": {
-        "run_utc": "2026-12-27T06:00:00+00:00",
-        "valid_utc": "2027-01-03T06:00:00+00:00",
-        "fields": {
-          "t850": {
-            "france": {
-              "region": "France et alentours",
-              "mean": 2.5,
-              "min": -3.97,
-              "max": 9.35,
-              "grid_points": 2223,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "atlantique": {
-              "region": "Atlantique nord-est",
-              "mean": 0.17,
-              "min": -12.56,
-              "max": 10.79,
-              "grid_points": 10769,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "europe": {
-              "region": "Europe occidentale",
-              "mean": 0.24,
-              "min": -11.84,
-              "max": 10.58,
-              "grid_points": 7521,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "groenland": {
-              "region": "Groenland et environs",
-              "mean": -18.58,
-              "min": -42.28,
-              "max": -3.44,
-              "grid_points": 14685,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            }
-          },
-          "msl": {
-            "france": {
-              "region": "France et alentours",
-              "mean": 1012.02,
-              "min": 1000.6,
-              "max": 1024.61,
-              "grid_points": 2223,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "atlantique": {
-              "region": "Atlantique nord-est",
-              "mean": 1009.95,
-              "min": 991.46,
-              "max": 1028.85,
-              "grid_points": 10769,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "europe": {
-              "region": "Europe occidentale",
-              "mean": 1005.7,
-              "min": 989.5,
-              "max": 1026.19,
-              "grid_points": 7521,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "groenland": {
-              "region": "Groenland et environs",
-              "mean": 1016.4,
-              "min": 991.46,
-              "max": 1042.07,
-              "grid_points": 14685,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            }
-          },
-          "z500": {
-            "france": {
-              "region": "France et alentours",
-              "mean": 558.28,
-              "min": 538.47,
-              "max": 576.87,
-              "grid_points": 2223,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "atlantique": {
-              "region": "Atlantique nord-est",
-              "mean": 549.61,
-              "min": 517.22,
-              "max": 582.96,
-              "grid_points": 10769,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "europe": {
-              "region": "Europe occidentale",
-              "mean": 547.1,
-              "min": 522.62,
-              "max": 579.31,
-              "grid_points": 7521,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "groenland": {
-              "region": "Groenland et environs",
-              "mean": 516.27,
-              "min": 500.56,
-              "max": 527.73,
-              "grid_points": 14685,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            }
-          },
-          "u850": {
-            "france": {
-              "region": "France et alentours",
-              "mean": 14.84,
-              "min": -4.55,
-              "max": 28.54,
-              "grid_points": 2223,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "atlantique": {
-              "region": "Atlantique nord-est",
-              "mean": 10.05,
-              "min": -16.81,
-              "max": 34.22,
-              "grid_points": 10769,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "europe": {
-              "region": "Europe occidentale",
-              "mean": 10.89,
-              "min": -18.33,
-              "max": 31.25,
-              "grid_points": 7521,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "groenland": {
-              "region": "Groenland et environs",
-              "mean": 0.46,
-              "min": -17.43,
-              "max": 15.56,
-              "grid_points": 14685,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            }
-          },
-          "v850": {
-            "france": {
-              "region": "France et alentours",
-              "mean": -3.14,
-              "min": -24.17,
-              "max": 8.46,
-              "grid_points": 2223,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "atlantique": {
-              "region": "Atlantique nord-est",
-              "mean": -0.06,
-              "min": -17.18,
-              "max": 11.29,
-              "grid_points": 10769,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "europe": {
-              "region": "Europe occidentale",
-              "mean": -0.82,
-              "min": -24.17,
-              "max": 19.13,
-              "grid_points": 7521,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "groenland": {
-              "region": "Groenland et environs",
-              "mean": -0.96,
-              "min": -21.66,
-              "max": 13.95,
-              "grid_points": 14685,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            }
-          }
-        },
-        "flow_850": {
-          "france": {
-            "u_mean_ms": 14.84,
-            "v_mean_ms": -3.14,
-            "vector_speed_ms": 15.2,
-            "from_deg": 282,
-            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
-          },
-          "europe": {
-            "u_mean_ms": 10.89,
-            "v_mean_ms": -0.82,
-            "vector_speed_ms": 10.9,
-            "from_deg": 274,
-            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
-          },
-          "atlantique": {
-            "u_mean_ms": 10.05,
-            "v_mean_ms": -0.06,
-            "vector_speed_ms": 10.1,
-            "from_deg": 270,
-            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
-          },
-          "groenland": {
-            "u_mean_ms": 0.46,
-            "v_mean_ms": -0.96,
-            "vector_speed_ms": 1.1,
-            "from_deg": 334,
-            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
-          }
-        }
-      },
-      "240": {
-        "run_utc": "2026-12-27T06:00:00+00:00",
-        "valid_utc": "2027-01-06T06:00:00+00:00",
-        "fields": {
-          "t850": {
-            "france": {
-              "region": "France et alentours",
-              "mean": -2.35,
-              "min": -13.61,
-              "max": 5.66,
-              "grid_points": 2223,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "atlantique": {
-              "region": "Atlantique nord-est",
-              "mean": 3.67,
-              "min": -15.87,
-              "max": 11.18,
-              "grid_points": 10769,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "europe": {
-              "region": "Europe occidentale",
-              "mean": -2.55,
-              "min": -15.05,
-              "max": 7.91,
-              "grid_points": 7521,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "groenland": {
-              "region": "Groenland et environs",
-              "mean": -15.64,
-              "min": -29.62,
-              "max": -3.97,
-              "grid_points": 14685,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            }
-          },
-          "msl": {
-            "france": {
-              "region": "France et alentours",
-              "mean": 1030.26,
-              "min": 1019.05,
-              "max": 1041.92,
-              "grid_points": 2223,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "atlantique": {
-              "region": "Atlantique nord-est",
-              "mean": 1018.22,
-              "min": 994.53,
-              "max": 1037.02,
-              "grid_points": 10769,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "europe": {
-              "region": "Europe occidentale",
-              "mean": 1024.01,
-              "min": 1008.13,
-              "max": 1041.92,
-              "grid_points": 7521,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "groenland": {
-              "region": "Groenland et environs",
-              "mean": 1026.94,
-              "min": 1003.99,
-              "max": 1055.8,
-              "grid_points": 14685,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            }
-          },
-          "z500": {
-            "france": {
-              "region": "France et alentours",
-              "mean": 560.91,
-              "min": 542.32,
-              "max": 580.72,
-              "grid_points": 2223,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "atlantique": {
-              "region": "Atlantique nord-est",
-              "mean": 563.45,
-              "min": 521.76,
-              "max": 588.01,
-              "grid_points": 10769,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "europe": {
-              "region": "Europe occidentale",
-              "mean": 552.75,
-              "min": 526.67,
-              "max": 585.77,
-              "grid_points": 7521,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "groenland": {
-              "region": "Groenland et environs",
-              "mean": 532.24,
-              "min": 509.83,
-              "max": 549.29,
-              "grid_points": 14685,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            }
-          },
-          "u850": {
-            "france": {
-              "region": "France et alentours",
-              "mean": 7.54,
-              "min": -7.96,
-              "max": 25.29,
-              "grid_points": 2223,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "atlantique": {
-              "region": "Atlantique nord-est",
-              "mean": 6.49,
-              "min": -24.05,
-              "max": 26.78,
-              "grid_points": 10769,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "europe": {
-              "region": "Europe occidentale",
-              "mean": 7.92,
-              "min": -16.23,
-              "max": 25.29,
-              "grid_points": 7521,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "groenland": {
-              "region": "Groenland et environs",
-              "mean": -2.32,
-              "min": -39.16,
-              "max": 18.21,
-              "grid_points": 14685,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            }
-          },
-          "v850": {
-            "france": {
-              "region": "France et alentours",
-              "mean": -4.68,
-              "min": -28.93,
-              "max": 11.73,
-              "grid_points": 2223,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "atlantique": {
-              "region": "Atlantique nord-est",
-              "mean": 7.13,
-              "min": -15.93,
-              "max": 37.85,
-              "grid_points": 10769,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "europe": {
-              "region": "Europe occidentale",
-              "mean": -5.1,
-              "min": -31.29,
-              "max": 13.79,
-              "grid_points": 7521,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "groenland": {
-              "region": "Groenland et environs",
-              "mean": -0.09,
-              "min": -18.18,
-              "max": 19.52,
-              "grid_points": 14685,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            }
-          }
-        },
-        "flow_850": {
-          "france": {
-            "u_mean_ms": 7.54,
-            "v_mean_ms": -4.68,
-            "vector_speed_ms": 8.9,
-            "from_deg": 302,
-            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
-          },
-          "europe": {
-            "u_mean_ms": 7.92,
-            "v_mean_ms": -5.1,
-            "vector_speed_ms": 9.4,
-            "from_deg": 303,
-            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
-          },
-          "atlantique": {
-            "u_mean_ms": 6.49,
-            "v_mean_ms": 7.13,
-            "vector_speed_ms": 9.6,
-            "from_deg": 222,
-            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
-          },
-          "groenland": {
-            "u_mean_ms": -2.32,
-            "v_mean_ms": -0.09,
-            "vector_speed_ms": 2.3,
-            "from_deg": 88,
-            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
-          }
-        }
-      },
-      "360": {
-        "run_utc": "2026-12-27T06:00:00+00:00",
-        "valid_utc": "2027-01-11T06:00:00+00:00",
-        "fields": {
-          "t850": {
-            "france": {
-              "region": "France et alentours",
-              "mean": -0.24,
-              "min": -18.31,
-              "max": 8.7,
-              "grid_points": 2223,
-              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
-            },
-            "atlantique": {
-              "region": "Atlantique nord-est",
-              "mean": -2.06,
-              "min": -18.13,
-              "max": 10.14,
+              "mean": -2.21,
+              "min": -14.52,
+              "max": 7.61,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
               "mean": -0.81,
-              "min": -19.37,
-              "max": 9.42,
+              "min": -6.46,
+              "max": 8.45,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": -17.3,
-              "min": -34.89,
-              "max": -4.83,
+              "mean": -19.76,
+              "min": -38.82,
+              "max": -4.24,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -664,33 +46,33 @@
           "msl": {
             "france": {
               "region": "France et alentours",
-              "mean": 1031.61,
-              "min": 1022.22,
-              "max": 1040.95,
+              "mean": 1012.99,
+              "min": 1002.25,
+              "max": 1021.3,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 1015.6,
-              "min": 981.64,
-              "max": 1028.16,
+              "mean": 1023.81,
+              "min": 981.05,
+              "max": 1040.44,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": 1028.61,
-              "min": 1009.13,
-              "max": 1044.35,
+              "mean": 1006.29,
+              "min": 978.92,
+              "max": 1023.78,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": 997.34,
-              "min": 977.66,
-              "max": 1019.8,
+              "mean": 1025.72,
+              "min": 993.72,
+              "max": 1060.02,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -698,33 +80,33 @@
           "z500": {
             "france": {
               "region": "France et alentours",
-              "mean": 564.59,
-              "min": 544.63,
-              "max": 576.55,
+              "mean": 554.46,
+              "min": 529.36,
+              "max": 571.3,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 549.11,
-              "min": 493.71,
-              "max": 580.42,
+              "mean": 556.22,
+              "min": 507.69,
+              "max": 588.04,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": 560.78,
-              "min": 531.78,
-              "max": 579.89,
+              "mean": 542.94,
+              "min": 502.99,
+              "max": 571.66,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": 504.53,
-              "min": 489.14,
-              "max": 532.13,
+              "mean": 523.34,
+              "min": 514.41,
+              "max": 543.11,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -732,33 +114,33 @@
           "u850": {
             "france": {
               "region": "France et alentours",
-              "mean": -1.03,
-              "min": -10.41,
-              "max": 13.55,
+              "mean": 12.63,
+              "min": -2.42,
+              "max": 26.46,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 7.51,
-              "min": -23.15,
-              "max": 30.03,
+              "mean": 10.05,
+              "min": -9.8,
+              "max": 26.66,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": 2.74,
-              "min": -18.01,
-              "max": 25.12,
+              "mean": 13.0,
+              "min": -2.42,
+              "max": 29.15,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": 4.15,
-              "min": -22.04,
-              "max": 30.08,
+              "mean": 0.64,
+              "min": -14.91,
+              "max": 18.85,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -766,33 +148,33 @@
           "v850": {
             "france": {
               "region": "France et alentours",
-              "mean": -3.83,
-              "min": -23.36,
-              "max": 5.53,
+              "mean": 2.84,
+              "min": -6.46,
+              "max": 15.39,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 3.63,
-              "min": -16.92,
-              "max": 22.7,
+              "mean": -7.25,
+              "min": -27.32,
+              "max": 14.38,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": 0.51,
-              "min": -23.36,
-              "max": 27.66,
+              "mean": 3.13,
+              "min": -14.34,
+              "max": 19.63,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": 0.71,
-              "min": -16.91,
-              "max": 16.61,
+              "mean": -3.75,
+              "min": -26.53,
+              "max": 13.58,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -800,31 +182,649 @@
         },
         "flow_850": {
           "france": {
-            "u_mean_ms": -1.03,
-            "v_mean_ms": -3.83,
-            "vector_speed_ms": 4.0,
-            "from_deg": 15,
+            "u_mean_ms": 12.63,
+            "v_mean_ms": 2.84,
+            "vector_speed_ms": 12.9,
+            "from_deg": 257,
             "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
           },
           "europe": {
-            "u_mean_ms": 2.74,
-            "v_mean_ms": 0.51,
-            "vector_speed_ms": 2.8,
-            "from_deg": 259,
+            "u_mean_ms": 13.0,
+            "v_mean_ms": 3.13,
+            "vector_speed_ms": 13.4,
+            "from_deg": 256,
             "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
           },
           "atlantique": {
-            "u_mean_ms": 7.51,
-            "v_mean_ms": 3.63,
-            "vector_speed_ms": 8.3,
-            "from_deg": 244,
+            "u_mean_ms": 10.05,
+            "v_mean_ms": -7.25,
+            "vector_speed_ms": 12.4,
+            "from_deg": 306,
             "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
           },
           "groenland": {
-            "u_mean_ms": 4.15,
-            "v_mean_ms": 0.71,
-            "vector_speed_ms": 4.2,
-            "from_deg": 260,
+            "u_mean_ms": 0.64,
+            "v_mean_ms": -3.75,
+            "vector_speed_ms": 3.8,
+            "from_deg": 350,
+            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
+          }
+        }
+      },
+      "168": {
+        "run_utc": "2026-12-27T12:00:00+00:00",
+        "valid_utc": "2027-01-03T12:00:00+00:00",
+        "fields": {
+          "t850": {
+            "france": {
+              "region": "France et alentours",
+              "mean": 0.47,
+              "min": -5.64,
+              "max": 10.31,
+              "grid_points": 2223,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "atlantique": {
+              "region": "Atlantique nord-est",
+              "mean": 0.06,
+              "min": -11.14,
+              "max": 10.7,
+              "grid_points": 10769,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "europe": {
+              "region": "Europe occidentale",
+              "mean": -1.17,
+              "min": -7.59,
+              "max": 10.31,
+              "grid_points": 7521,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "groenland": {
+              "region": "Groenland et environs",
+              "mean": -19.93,
+              "min": -40.04,
+              "max": -4.25,
+              "grid_points": 14685,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            }
+          },
+          "msl": {
+            "france": {
+              "region": "France et alentours",
+              "mean": 1016.49,
+              "min": 1004.66,
+              "max": 1025.99,
+              "grid_points": 2223,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "atlantique": {
+              "region": "Atlantique nord-est",
+              "mean": 1012.7,
+              "min": 991.11,
+              "max": 1032.96,
+              "grid_points": 10769,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "europe": {
+              "region": "Europe occidentale",
+              "mean": 1010.35,
+              "min": 987.15,
+              "max": 1030.05,
+              "grid_points": 7521,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "groenland": {
+              "region": "Groenland et environs",
+              "mean": 1020.47,
+              "min": 994.48,
+              "max": 1054.53,
+              "grid_points": 14685,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            }
+          },
+          "z500": {
+            "france": {
+              "region": "France et alentours",
+              "mean": 558.31,
+              "min": 529.83,
+              "max": 579.27,
+              "grid_points": 2223,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "atlantique": {
+              "region": "Atlantique nord-est",
+              "mean": 551.06,
+              "min": 515.53,
+              "max": 585.9,
+              "grid_points": 10769,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "europe": {
+              "region": "Europe occidentale",
+              "mean": 546.0,
+              "min": 520.3,
+              "max": 582.72,
+              "grid_points": 7521,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "groenland": {
+              "region": "Groenland et environs",
+              "mean": 518.63,
+              "min": 508.29,
+              "max": 532.65,
+              "grid_points": 14685,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            }
+          },
+          "u850": {
+            "france": {
+              "region": "France et alentours",
+              "mean": 10.88,
+              "min": -11.13,
+              "max": 27.4,
+              "grid_points": 2223,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "atlantique": {
+              "region": "Atlantique nord-est",
+              "mean": 8.69,
+              "min": -32.87,
+              "max": 27.36,
+              "grid_points": 10769,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "europe": {
+              "region": "Europe occidentale",
+              "mean": 8.42,
+              "min": -16.03,
+              "max": 32.19,
+              "grid_points": 7521,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "groenland": {
+              "region": "Groenland et environs",
+              "mean": -1.4,
+              "min": -32.87,
+              "max": 13.83,
+              "grid_points": 14685,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            }
+          },
+          "v850": {
+            "france": {
+              "region": "France et alentours",
+              "mean": -4.07,
+              "min": -25.64,
+              "max": 14.55,
+              "grid_points": 2223,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "atlantique": {
+              "region": "Atlantique nord-est",
+              "mean": 3.57,
+              "min": -17.06,
+              "max": 18.6,
+              "grid_points": 10769,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "europe": {
+              "region": "Europe occidentale",
+              "mean": -4.66,
+              "min": -25.64,
+              "max": 15.09,
+              "grid_points": 7521,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "groenland": {
+              "region": "Groenland et environs",
+              "mean": -2.0,
+              "min": -19.59,
+              "max": 13.22,
+              "grid_points": 14685,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            }
+          }
+        },
+        "flow_850": {
+          "france": {
+            "u_mean_ms": 10.88,
+            "v_mean_ms": -4.07,
+            "vector_speed_ms": 11.6,
+            "from_deg": 291,
+            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
+          },
+          "europe": {
+            "u_mean_ms": 8.42,
+            "v_mean_ms": -4.66,
+            "vector_speed_ms": 9.6,
+            "from_deg": 299,
+            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
+          },
+          "atlantique": {
+            "u_mean_ms": 8.69,
+            "v_mean_ms": 3.57,
+            "vector_speed_ms": 9.4,
+            "from_deg": 248,
+            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
+          },
+          "groenland": {
+            "u_mean_ms": -1.4,
+            "v_mean_ms": -2.0,
+            "vector_speed_ms": 2.4,
+            "from_deg": 35,
+            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
+          }
+        }
+      },
+      "240": {
+        "run_utc": "2026-12-27T12:00:00+00:00",
+        "valid_utc": "2027-01-06T12:00:00+00:00",
+        "fields": {
+          "t850": {
+            "france": {
+              "region": "France et alentours",
+              "mean": 5.33,
+              "min": -2.29,
+              "max": 14.64,
+              "grid_points": 2223,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "atlantique": {
+              "region": "Atlantique nord-est",
+              "mean": 2.35,
+              "min": -13.82,
+              "max": 13.31,
+              "grid_points": 10769,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "europe": {
+              "region": "Europe occidentale",
+              "mean": 1.5,
+              "min": -8.01,
+              "max": 14.64,
+              "grid_points": 7521,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "groenland": {
+              "region": "Groenland et environs",
+              "mean": -17.47,
+              "min": -40.17,
+              "max": -5.1,
+              "grid_points": 14685,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            }
+          },
+          "msl": {
+            "france": {
+              "region": "France et alentours",
+              "mean": 1023.72,
+              "min": 1008.54,
+              "max": 1034.19,
+              "grid_points": 2223,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "atlantique": {
+              "region": "Atlantique nord-est",
+              "mean": 1014.13,
+              "min": 978.04,
+              "max": 1035.07,
+              "grid_points": 10769,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "europe": {
+              "region": "Europe occidentale",
+              "mean": 1016.43,
+              "min": 997.21,
+              "max": 1034.57,
+              "grid_points": 7521,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "groenland": {
+              "region": "Groenland et environs",
+              "mean": 1029.56,
+              "min": 1011.69,
+              "max": 1074.08,
+              "grid_points": 14685,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            }
+          },
+          "z500": {
+            "france": {
+              "region": "France et alentours",
+              "mean": 573.52,
+              "min": 545.27,
+              "max": 589.15,
+              "grid_points": 2223,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "atlantique": {
+              "region": "Atlantique nord-est",
+              "mean": 557.88,
+              "min": 521.71,
+              "max": 589.59,
+              "grid_points": 10769,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "europe": {
+              "region": "Europe occidentale",
+              "mean": 558.16,
+              "min": 519.33,
+              "max": 589.43,
+              "grid_points": 7521,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "groenland": {
+              "region": "Groenland et environs",
+              "mean": 530.37,
+              "min": 518.74,
+              "max": 539.53,
+              "grid_points": 14685,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            }
+          },
+          "u850": {
+            "france": {
+              "region": "France et alentours",
+              "mean": 13.64,
+              "min": -1.7,
+              "max": 28.71,
+              "grid_points": 2223,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "atlantique": {
+              "region": "Atlantique nord-est",
+              "mean": 4.51,
+              "min": -33.12,
+              "max": 28.54,
+              "grid_points": 10769,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "europe": {
+              "region": "Europe occidentale",
+              "mean": 11.83,
+              "min": -6.08,
+              "max": 32.65,
+              "grid_points": 7521,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "groenland": {
+              "region": "Groenland et environs",
+              "mean": -1.48,
+              "min": -20.59,
+              "max": 15.58,
+              "grid_points": 14685,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            }
+          },
+          "v850": {
+            "france": {
+              "region": "France et alentours",
+              "mean": -7.39,
+              "min": -27.65,
+              "max": 11.38,
+              "grid_points": 2223,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "atlantique": {
+              "region": "Atlantique nord-est",
+              "mean": 8.22,
+              "min": -12.68,
+              "max": 41.77,
+              "grid_points": 10769,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "europe": {
+              "region": "Europe occidentale",
+              "mean": -5.52,
+              "min": -27.65,
+              "max": 13.58,
+              "grid_points": 7521,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "groenland": {
+              "region": "Groenland et environs",
+              "mean": -0.91,
+              "min": -22.47,
+              "max": 12.26,
+              "grid_points": 14685,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            }
+          }
+        },
+        "flow_850": {
+          "france": {
+            "u_mean_ms": 13.64,
+            "v_mean_ms": -7.39,
+            "vector_speed_ms": 15.5,
+            "from_deg": 298,
+            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
+          },
+          "europe": {
+            "u_mean_ms": 11.83,
+            "v_mean_ms": -5.52,
+            "vector_speed_ms": 13.1,
+            "from_deg": 295,
+            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
+          },
+          "atlantique": {
+            "u_mean_ms": 4.51,
+            "v_mean_ms": 8.22,
+            "vector_speed_ms": 9.4,
+            "from_deg": 209,
+            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
+          },
+          "groenland": {
+            "u_mean_ms": -1.48,
+            "v_mean_ms": -0.91,
+            "vector_speed_ms": 1.7,
+            "from_deg": 58,
+            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
+          }
+        }
+      },
+      "360": {
+        "run_utc": "2026-12-27T12:00:00+00:00",
+        "valid_utc": "2027-01-11T12:00:00+00:00",
+        "fields": {
+          "t850": {
+            "france": {
+              "region": "France et alentours",
+              "mean": 5.52,
+              "min": -2.41,
+              "max": 12.63,
+              "grid_points": 2223,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "atlantique": {
+              "region": "Atlantique nord-est",
+              "mean": 1.32,
+              "min": -8.36,
+              "max": 13.47,
+              "grid_points": 10769,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "europe": {
+              "region": "Europe occidentale",
+              "mean": 1.99,
+              "min": -8.17,
+              "max": 12.73,
+              "grid_points": 7521,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "groenland": {
+              "region": "Groenland et environs",
+              "mean": -12.7,
+              "min": -34.94,
+              "max": -2.62,
+              "grid_points": 14685,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            }
+          },
+          "msl": {
+            "france": {
+              "region": "France et alentours",
+              "mean": 1024.68,
+              "min": 1015.89,
+              "max": 1028.69,
+              "grid_points": 2223,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "atlantique": {
+              "region": "Atlantique nord-est",
+              "mean": 1015.41,
+              "min": 997.53,
+              "max": 1028.11,
+              "grid_points": 10769,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "europe": {
+              "region": "Europe occidentale",
+              "mean": 1020.75,
+              "min": 999.38,
+              "max": 1028.69,
+              "grid_points": 7521,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "groenland": {
+              "region": "Groenland et environs",
+              "mean": 1001.91,
+              "min": 982.58,
+              "max": 1019.33,
+              "grid_points": 14685,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            }
+          },
+          "z500": {
+            "france": {
+              "region": "France et alentours",
+              "mean": 569.57,
+              "min": 553.83,
+              "max": 583.45,
+              "grid_points": 2223,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "atlantique": {
+              "region": "Atlantique nord-est",
+              "mean": 557.0,
+              "min": 527.34,
+              "max": 586.81,
+              "grid_points": 10769,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "europe": {
+              "region": "Europe occidentale",
+              "mean": 559.8,
+              "min": 526.39,
+              "max": 584.57,
+              "grid_points": 7521,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "groenland": {
+              "region": "Groenland et environs",
+              "mean": 516.69,
+              "min": 479.05,
+              "max": 538.86,
+              "grid_points": 14685,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            }
+          },
+          "u850": {
+            "france": {
+              "region": "France et alentours",
+              "mean": 6.4,
+              "min": -3.43,
+              "max": 17.27,
+              "grid_points": 2223,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "atlantique": {
+              "region": "Atlantique nord-est",
+              "mean": 6.58,
+              "min": -15.67,
+              "max": 31.37,
+              "grid_points": 10769,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "europe": {
+              "region": "Europe occidentale",
+              "mean": 7.26,
+              "min": -14.45,
+              "max": 23.29,
+              "grid_points": 7521,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "groenland": {
+              "region": "Groenland et environs",
+              "mean": 2.66,
+              "min": -10.77,
+              "max": 25.56,
+              "grid_points": 14685,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            }
+          },
+          "v850": {
+            "france": {
+              "region": "France et alentours",
+              "mean": -0.47,
+              "min": -17.92,
+              "max": 10.9,
+              "grid_points": 2223,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "atlantique": {
+              "region": "Atlantique nord-est",
+              "mean": 1.83,
+              "min": -16.57,
+              "max": 26.03,
+              "grid_points": 10769,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "europe": {
+              "region": "Europe occidentale",
+              "mean": 1.55,
+              "min": -17.92,
+              "max": 21.95,
+              "grid_points": 7521,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            },
+            "groenland": {
+              "region": "Groenland et environs",
+              "mean": 4.78,
+              "min": -10.69,
+              "max": 17.41,
+              "grid_points": 14685,
+              "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
+            }
+          }
+        },
+        "flow_850": {
+          "france": {
+            "u_mean_ms": 6.4,
+            "v_mean_ms": -0.47,
+            "vector_speed_ms": 6.4,
+            "from_deg": 274,
+            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
+          },
+          "europe": {
+            "u_mean_ms": 7.26,
+            "v_mean_ms": 1.55,
+            "vector_speed_ms": 7.4,
+            "from_deg": 258,
+            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
+          },
+          "atlantique": {
+            "u_mean_ms": 6.58,
+            "v_mean_ms": 1.83,
+            "vector_speed_ms": 6.8,
+            "from_deg": 254,
+            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
+          },
+          "groenland": {
+            "u_mean_ms": 2.66,
+            "v_mean_ms": 4.78,
+            "vector_speed_ms": 5.5,
+            "from_deg": 209,
             "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
           }
         }
@@ -832,39 +832,39 @@
     },
     "aigfs": {
       "72": {
-        "run_utc": "2026-12-27T06:00:00+00:00",
-        "valid_utc": "2026-12-30T06:00:00+00:00",
+        "run_utc": "2026-12-27T12:00:00+00:00",
+        "valid_utc": "2026-12-30T12:00:00+00:00",
         "fields": {
           "t850": {
             "france": {
               "region": "France et alentours",
-              "mean": 3.66,
-              "min": -5.67,
-              "max": 11.27,
+              "mean": 2.63,
+              "min": -3.18,
+              "max": 10.89,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": -2.56,
-              "min": -13.83,
-              "max": 8.24,
+              "mean": -2.25,
+              "min": -13.99,
+              "max": 8.31,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": 0.78,
-              "min": -9.71,
-              "max": 11.27,
+              "mean": 0.17,
+              "min": -5.7,
+              "max": 10.89,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": -18.82,
-              "min": -36.68,
-              "max": -4.21,
+              "mean": -19.28,
+              "min": -37.38,
+              "max": -3.86,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -872,33 +872,33 @@
           "msl": {
             "france": {
               "region": "France et alentours",
-              "mean": 1014.2,
-              "min": 1000.42,
-              "max": 1025.02,
+              "mean": 1011.28,
+              "min": 999.64,
+              "max": 1021.29,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 1019.88,
-              "min": 979.35,
-              "max": 1038.98,
+              "mean": 1022.39,
+              "min": 981.26,
+              "max": 1039.74,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": 1007.62,
-              "min": 978.68,
-              "max": 1027.93,
+              "mean": 1005.14,
+              "min": 978.92,
+              "max": 1023.48,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": 1022.44,
-              "min": 985.75,
-              "max": 1052.0,
+              "mean": 1025.2,
+              "min": 991.53,
+              "max": 1055.94,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -906,33 +906,33 @@
           "z500": {
             "france": {
               "region": "France et alentours",
-              "mean": 560.05,
-              "min": 535.67,
-              "max": 573.79,
+              "mean": 555.08,
+              "min": 530.93,
+              "max": 572.01,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 551.47,
-              "min": 503.83,
-              "max": 585.38,
+              "mean": 554.45,
+              "min": 507.25,
+              "max": 586.75,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": 547.42,
-              "min": 503.87,
-              "max": 573.79,
+              "mean": 543.65,
+              "min": 504.89,
+              "max": 572.24,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": 521.82,
-              "min": 510.11,
-              "max": 547.6,
+              "mean": 523.37,
+              "min": 514.11,
+              "max": 544.93,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -940,33 +940,33 @@
           "u850": {
             "france": {
               "region": "France et alentours",
-              "mean": 11.17,
-              "min": -3.21,
-              "max": 22.28,
+              "mean": 12.88,
+              "min": -2.77,
+              "max": 21.95,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 11.53,
-              "min": -12.43,
-              "max": 23.86,
+              "mean": 10.21,
+              "min": -9.97,
+              "max": 23.67,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": 12.62,
-              "min": -3.21,
+              "mean": 13.21,
+              "min": -2.77,
               "max": 24.59,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": 1.28,
-              "min": -22.08,
-              "max": 26.42,
+              "mean": 0.55,
+              "min": -23.55,
+              "max": 21.74,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -974,33 +974,33 @@
           "v850": {
             "france": {
               "region": "France et alentours",
-              "mean": 4.85,
-              "min": -2.38,
-              "max": 14.37,
+              "mean": 4.67,
+              "min": -4.15,
+              "max": 17.85,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": -8.55,
-              "min": -18.47,
-              "max": 7.46,
+              "mean": -8.16,
+              "min": -19.43,
+              "max": 9.79,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": 3.6,
-              "min": -6.3,
-              "max": 14.37,
+              "mean": 3.75,
+              "min": -7.12,
+              "max": 18.06,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": -4.55,
-              "min": -53.63,
-              "max": 13.75,
+              "mean": -4.07,
+              "min": -42.35,
+              "max": 16.91,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -1008,69 +1008,69 @@
         },
         "flow_850": {
           "france": {
-            "u_mean_ms": 11.17,
-            "v_mean_ms": 4.85,
-            "vector_speed_ms": 12.2,
-            "from_deg": 247,
+            "u_mean_ms": 12.88,
+            "v_mean_ms": 4.67,
+            "vector_speed_ms": 13.7,
+            "from_deg": 250,
             "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
           },
           "europe": {
-            "u_mean_ms": 12.62,
-            "v_mean_ms": 3.6,
-            "vector_speed_ms": 13.1,
+            "u_mean_ms": 13.21,
+            "v_mean_ms": 3.75,
+            "vector_speed_ms": 13.7,
             "from_deg": 254,
             "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
           },
           "atlantique": {
-            "u_mean_ms": 11.53,
-            "v_mean_ms": -8.55,
-            "vector_speed_ms": 14.4,
-            "from_deg": 307,
+            "u_mean_ms": 10.21,
+            "v_mean_ms": -8.16,
+            "vector_speed_ms": 13.1,
+            "from_deg": 309,
             "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
           },
           "groenland": {
-            "u_mean_ms": 1.28,
-            "v_mean_ms": -4.55,
-            "vector_speed_ms": 4.7,
-            "from_deg": 344,
+            "u_mean_ms": 0.55,
+            "v_mean_ms": -4.07,
+            "vector_speed_ms": 4.1,
+            "from_deg": 352,
             "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
           }
         }
       },
       "168": {
-        "run_utc": "2026-12-27T06:00:00+00:00",
-        "valid_utc": "2027-01-03T06:00:00+00:00",
+        "run_utc": "2026-12-27T12:00:00+00:00",
+        "valid_utc": "2027-01-03T12:00:00+00:00",
         "fields": {
           "t850": {
             "france": {
               "region": "France et alentours",
-              "mean": -4.16,
-              "min": -14.48,
-              "max": 2.13,
+              "mean": -4.03,
+              "min": -8.29,
+              "max": 2.73,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 1.45,
-              "min": -13.91,
-              "max": 11.72,
+              "mean": 0.62,
+              "min": -13.77,
+              "max": 11.13,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": -4.71,
-              "min": -14.66,
-              "max": 6.43,
+              "mean": -4.58,
+              "min": -9.34,
+              "max": 7.77,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": -16.31,
-              "min": -38.69,
-              "max": -4.3,
+              "mean": -17.58,
+              "min": -40.37,
+              "max": -3.65,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -1078,33 +1078,33 @@
           "msl": {
             "france": {
               "region": "France et alentours",
-              "mean": 1015.58,
-              "min": 1005.02,
-              "max": 1022.44,
+              "mean": 1018.64,
+              "min": 1005.6,
+              "max": 1024.48,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 1015.88,
-              "min": 1005.4,
-              "max": 1027.13,
+              "mean": 1017.03,
+              "min": 1001.58,
+              "max": 1028.28,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": 1012.15,
-              "min": 997.29,
-              "max": 1022.48,
+              "mean": 1014.63,
+              "min": 1000.2,
+              "max": 1024.48,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": 1021.68,
-              "min": 996.56,
-              "max": 1052.53,
+              "mean": 1020.35,
+              "min": 994.63,
+              "max": 1054.74,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -1112,33 +1112,33 @@
           "z500": {
             "france": {
               "region": "France et alentours",
-              "mean": 540.48,
-              "min": 529.78,
-              "max": 564.24,
+              "mean": 543.56,
+              "min": 531.38,
+              "max": 569.34,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 557.56,
-              "min": 523.6,
-              "max": 582.11,
+              "mean": 556.23,
+              "min": 522.66,
+              "max": 583.03,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": 536.34,
-              "min": 518.98,
-              "max": 572.51,
+              "mean": 538.82,
+              "min": 519.14,
+              "max": 575.21,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": 525.75,
-              "min": 514.75,
-              "max": 541.72,
+              "mean": 521.81,
+              "min": 511.66,
+              "max": 540.61,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -1146,33 +1146,33 @@
           "u850": {
             "france": {
               "region": "France et alentours",
-              "mean": 5.07,
-              "min": -6.25,
-              "max": 21.19,
+              "mean": 6.04,
+              "min": -1.89,
+              "max": 21.09,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 6.12,
-              "min": -16.72,
-              "max": 25.85,
+              "mean": 5.65,
+              "min": -24.73,
+              "max": 22.9,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": 5.2,
-              "min": -9.12,
-              "max": 24.75,
+              "mean": 5.13,
+              "min": -28.52,
+              "max": 21.09,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": -0.34,
-              "min": -39.21,
-              "max": 13.62,
+              "mean": -1.45,
+              "min": -33.96,
+              "max": 12.84,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -1180,33 +1180,33 @@
           "v850": {
             "france": {
               "region": "France et alentours",
-              "mean": -7.16,
-              "min": -24.36,
-              "max": 3.49,
+              "mean": -6.71,
+              "min": -23.92,
+              "max": 2.63,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 1.82,
-              "min": -11.52,
-              "max": 14.34,
+              "mean": 2.79,
+              "min": -11.16,
+              "max": 19.69,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": -5.6,
-              "min": -24.36,
-              "max": 5.98,
+              "mean": -4.95,
+              "min": -23.92,
+              "max": 10.51,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": 1.44,
-              "min": -16.34,
-              "max": 22.93,
+              "mean": 1.56,
+              "min": -15.45,
+              "max": 23.75,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -1214,69 +1214,69 @@
         },
         "flow_850": {
           "france": {
-            "u_mean_ms": 5.07,
-            "v_mean_ms": -7.16,
-            "vector_speed_ms": 8.8,
-            "from_deg": 325,
+            "u_mean_ms": 6.04,
+            "v_mean_ms": -6.71,
+            "vector_speed_ms": 9.0,
+            "from_deg": 318,
             "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
           },
           "europe": {
-            "u_mean_ms": 5.2,
-            "v_mean_ms": -5.6,
-            "vector_speed_ms": 7.6,
-            "from_deg": 317,
+            "u_mean_ms": 5.13,
+            "v_mean_ms": -4.95,
+            "vector_speed_ms": 7.1,
+            "from_deg": 314,
             "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
           },
           "atlantique": {
-            "u_mean_ms": 6.12,
-            "v_mean_ms": 1.82,
-            "vector_speed_ms": 6.4,
-            "from_deg": 253,
+            "u_mean_ms": 5.65,
+            "v_mean_ms": 2.79,
+            "vector_speed_ms": 6.3,
+            "from_deg": 244,
             "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
           },
           "groenland": {
-            "u_mean_ms": -0.34,
-            "v_mean_ms": 1.44,
-            "vector_speed_ms": 1.5,
-            "from_deg": 167,
+            "u_mean_ms": -1.45,
+            "v_mean_ms": 1.56,
+            "vector_speed_ms": 2.1,
+            "from_deg": 137,
             "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
           }
         }
       },
       "240": {
-        "run_utc": "2026-12-27T06:00:00+00:00",
-        "valid_utc": "2027-01-06T06:00:00+00:00",
+        "run_utc": "2026-12-27T12:00:00+00:00",
+        "valid_utc": "2027-01-06T12:00:00+00:00",
         "fields": {
           "t850": {
             "france": {
               "region": "France et alentours",
-              "mean": -2.57,
-              "min": -19.0,
-              "max": 7.52,
+              "mean": 4.39,
+              "min": -4.36,
+              "max": 9.09,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 4.39,
-              "min": -9.85,
-              "max": 11.69,
+              "mean": 2.01,
+              "min": -12.46,
+              "max": 10.9,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": -1.64,
-              "min": -19.0,
-              "max": 9.93,
+              "mean": 0.33,
+              "min": -10.82,
+              "max": 9.35,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": -13.76,
-              "min": -37.74,
-              "max": 5.66,
+              "mean": -15.06,
+              "min": -32.67,
+              "max": -3.98,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -1284,33 +1284,33 @@
           "msl": {
             "france": {
               "region": "France et alentours",
-              "mean": 1032.58,
-              "min": 1021.05,
-              "max": 1042.63,
+              "mean": 1020.78,
+              "min": 1008.34,
+              "max": 1031.12,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 1014.42,
-              "min": 995.45,
-              "max": 1034.88,
+              "mean": 1014.6,
+              "min": 999.37,
+              "max": 1034.95,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": 1027.23,
-              "min": 1008.16,
-              "max": 1042.63,
+              "mean": 1017.95,
+              "min": 989.01,
+              "max": 1033.6,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": 1018.67,
-              "min": 1001.48,
-              "max": 1059.21,
+              "mean": 1021.39,
+              "min": 1005.37,
+              "max": 1051.56,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -1318,33 +1318,33 @@
           "z500": {
             "france": {
               "region": "France et alentours",
-              "mean": 563.0,
-              "min": 542.08,
-              "max": 581.18,
+              "mean": 565.41,
+              "min": 549.27,
+              "max": 582.05,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 560.04,
-              "min": 525.5,
-              "max": 588.78,
+              "mean": 556.12,
+              "min": 520.09,
+              "max": 585.92,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": 557.87,
-              "min": 528.27,
-              "max": 587.12,
+              "mean": 555.13,
+              "min": 530.19,
+              "max": 584.23,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": 529.4,
-              "min": 515.33,
-              "max": 556.69,
+              "mean": 526.29,
+              "min": 516.92,
+              "max": 540.68,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -1352,33 +1352,33 @@
           "u850": {
             "france": {
               "region": "France et alentours",
-              "mean": 2.93,
-              "min": -12.29,
-              "max": 19.99,
+              "mean": 13.28,
+              "min": -2.01,
+              "max": 25.74,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 8.25,
-              "min": -21.32,
-              "max": 20.75,
+              "mean": 7.54,
+              "min": -12.3,
+              "max": 18.56,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": 4.92,
-              "min": -19.73,
-              "max": 19.99,
+              "mean": 9.34,
+              "min": -21.18,
+              "max": 28.85,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": -0.77,
-              "min": -28.51,
-              "max": 16.16,
+              "mean": -1.7,
+              "min": -24.66,
+              "max": 18.82,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -1386,33 +1386,33 @@
           "v850": {
             "france": {
               "region": "France et alentours",
-              "mean": -4.27,
-              "min": -34.27,
-              "max": 10.4,
+              "mean": -2.63,
+              "min": -18.43,
+              "max": 18.42,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 8.63,
-              "min": -19.11,
-              "max": 35.14,
+              "mean": 6.27,
+              "min": -21.05,
+              "max": 21.6,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": -5.07,
-              "min": -34.27,
-              "max": 14.51,
+              "mean": -0.08,
+              "min": -18.43,
+              "max": 30.36,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": -1.26,
-              "min": -30.1,
-              "max": 15.8,
+              "mean": -0.04,
+              "min": -21.61,
+              "max": 22.21,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -1420,69 +1420,69 @@
         },
         "flow_850": {
           "france": {
-            "u_mean_ms": 2.93,
-            "v_mean_ms": -4.27,
-            "vector_speed_ms": 5.2,
-            "from_deg": 326,
+            "u_mean_ms": 13.28,
+            "v_mean_ms": -2.63,
+            "vector_speed_ms": 13.5,
+            "from_deg": 281,
             "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
           },
           "europe": {
-            "u_mean_ms": 4.92,
-            "v_mean_ms": -5.07,
-            "vector_speed_ms": 7.1,
-            "from_deg": 316,
+            "u_mean_ms": 9.34,
+            "v_mean_ms": -0.08,
+            "vector_speed_ms": 9.3,
+            "from_deg": 270,
             "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
           },
           "atlantique": {
-            "u_mean_ms": 8.25,
-            "v_mean_ms": 8.63,
-            "vector_speed_ms": 11.9,
-            "from_deg": 224,
+            "u_mean_ms": 7.54,
+            "v_mean_ms": 6.27,
+            "vector_speed_ms": 9.8,
+            "from_deg": 230,
             "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
           },
           "groenland": {
-            "u_mean_ms": -0.77,
-            "v_mean_ms": -1.26,
-            "vector_speed_ms": 1.5,
-            "from_deg": 31,
+            "u_mean_ms": -1.7,
+            "v_mean_ms": -0.04,
+            "vector_speed_ms": 1.7,
+            "from_deg": 89,
             "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
           }
         }
       },
       "360": {
-        "run_utc": "2026-12-27T06:00:00+00:00",
-        "valid_utc": "2027-01-11T06:00:00+00:00",
+        "run_utc": "2026-12-27T12:00:00+00:00",
+        "valid_utc": "2027-01-11T12:00:00+00:00",
         "fields": {
           "t850": {
             "france": {
               "region": "France et alentours",
-              "mean": 1.03,
-              "min": -7.18,
-              "max": 6.01,
+              "mean": 7.02,
+              "min": -0.08,
+              "max": 13.39,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": -0.5,
-              "min": -10.93,
-              "max": 10.76,
+              "mean": 2.56,
+              "min": -11.67,
+              "max": 13.42,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": -0.07,
-              "min": -7.18,
-              "max": 7.01,
+              "mean": 3.75,
+              "min": -5.6,
+              "max": 15.3,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": -14.63,
-              "min": -32.05,
-              "max": 1.79,
+              "mean": -16.22,
+              "min": -34.04,
+              "max": -2.7,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -1490,33 +1490,33 @@
           "msl": {
             "france": {
               "region": "France et alentours",
-              "mean": 989.52,
-              "min": 972.88,
-              "max": 1010.14,
+              "mean": 1037.34,
+              "min": 1030.37,
+              "max": 1041.89,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 1011.55,
-              "min": 987.88,
-              "max": 1028.97,
+              "mean": 1020.09,
+              "min": 995.4,
+              "max": 1036.5,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": 991.06,
-              "min": 972.45,
-              "max": 1015.84,
+              "mean": 1031.79,
+              "min": 997.61,
+              "max": 1041.89,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": 1008.49,
-              "min": 991.17,
-              "max": 1027.47,
+              "mean": 1007.66,
+              "min": 995.14,
+              "max": 1027.62,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -1524,33 +1524,33 @@
           "z500": {
             "france": {
               "region": "France et alentours",
-              "mean": 531.01,
-              "min": 515.9,
-              "max": 551.3,
+              "mean": 583.5,
+              "min": 570.72,
+              "max": 591.57,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 549.38,
-              "min": 511.5,
-              "max": 583.56,
+              "mean": 560.75,
+              "min": 513.33,
+              "max": 590.26,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": 529.99,
-              "min": 514.0,
-              "max": 558.52,
+              "mean": 572.85,
+              "min": 527.24,
+              "max": 591.65,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": 518.32,
-              "min": 487.14,
-              "max": 538.91,
+              "mean": 514.82,
+              "min": 486.15,
+              "max": 553.75,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -1558,33 +1558,33 @@
           "u850": {
             "france": {
               "region": "France et alentours",
-              "mean": 15.62,
-              "min": -9.57,
-              "max": 39.3,
+              "mean": 3.85,
+              "min": -6.18,
+              "max": 18.06,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": 11.29,
-              "min": -14.71,
-              "max": 27.63,
+              "mean": 6.85,
+              "min": -10.07,
+              "max": 19.86,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": 7.42,
-              "min": -26.18,
-              "max": 39.3,
+              "mean": 10.73,
+              "min": -7.16,
+              "max": 39.24,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": 3.12,
-              "min": -8.76,
-              "max": 20.99,
+              "mean": 3.24,
+              "min": -10.07,
+              "max": 18.3,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -1592,33 +1592,33 @@
           "v850": {
             "france": {
               "region": "France et alentours",
-              "mean": 0.91,
-              "min": -23.36,
-              "max": 26.32,
+              "mean": -2.74,
+              "min": -9.96,
+              "max": 2.75,
               "grid_points": 2223,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "atlantique": {
               "region": "Atlantique nord-est",
-              "mean": -3.63,
-              "min": -19.52,
-              "max": 21.78,
+              "mean": 9.73,
+              "min": -10.2,
+              "max": 21.17,
               "grid_points": 10769,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "europe": {
               "region": "Europe occidentale",
-              "mean": 1.83,
-              "min": -23.36,
-              "max": 29.24,
+              "mean": -3.58,
+              "min": -17.13,
+              "max": 6.71,
               "grid_points": 7521,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             },
             "groenland": {
               "region": "Groenland et environs",
-              "mean": -0.66,
-              "min": -43.87,
-              "max": 23.84,
+              "mean": 3.57,
+              "min": -15.03,
+              "max": 19.96,
               "grid_points": 14685,
               "note": "Moyenne spatiale sur une boîte géographique incluant potentiellement la mer."
             }
@@ -1626,31 +1626,31 @@
         },
         "flow_850": {
           "france": {
-            "u_mean_ms": 15.62,
-            "v_mean_ms": 0.91,
-            "vector_speed_ms": 15.6,
-            "from_deg": 267,
+            "u_mean_ms": 3.85,
+            "v_mean_ms": -2.74,
+            "vector_speed_ms": 4.7,
+            "from_deg": 305,
             "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
           },
           "europe": {
-            "u_mean_ms": 7.42,
-            "v_mean_ms": 1.83,
-            "vector_speed_ms": 7.6,
-            "from_deg": 256,
-            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
-          },
-          "atlantique": {
-            "u_mean_ms": 11.29,
-            "v_mean_ms": -3.63,
-            "vector_speed_ms": 11.9,
+            "u_mean_ms": 10.73,
+            "v_mean_ms": -3.58,
+            "vector_speed_ms": 11.3,
             "from_deg": 288,
             "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
           },
+          "atlantique": {
+            "u_mean_ms": 6.85,
+            "v_mean_ms": 9.73,
+            "vector_speed_ms": 11.9,
+            "from_deg": 215,
+            "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
+          },
           "groenland": {
-            "u_mean_ms": 3.12,
-            "v_mean_ms": -0.66,
-            "vector_speed_ms": 3.2,
-            "from_deg": 282,
+            "u_mean_ms": 3.24,
+            "v_mean_ms": 3.57,
+            "vector_speed_ms": 4.8,
+            "from_deg": 222,
             "note": "Vecteur moyen vent 850 hPa, pas un vent au sol ni une trajectoire réelle d'advection."
           }
         }
