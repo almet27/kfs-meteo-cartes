@@ -40,7 +40,10 @@ def archive_worker(index):
     try:
         return index,bounded_product(product,name),None
     except (ProductDeadline,Exception) as exc:
-        return index,None,type(exc).__name__
+        # Only report our own decoder diagnostics; do not write remote URLs or credentials.
+        message=str(exc)
+        detail=message if isinstance(exc,ValueError) and message.startswith(("Produit LFL :", "Produit LFL trop", "Données EUMETSAT :", "Corps NetCDF trop")) else ""
+        return index,None,type(exc).__name__+(": "+detail[:200] if detail else "")
 
 def archive_results(tasks,workers,deadline):
     global _ARCHIVE_TASKS

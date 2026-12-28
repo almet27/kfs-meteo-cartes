@@ -45,7 +45,10 @@ jobs:
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          started=$SECONDS
           while IFS= read -r day; do
+            # Keep enough time to finish and publish the next date safely.
+            if (( SECONDS - started >= 3000 )); then break; fi
             test -n "$day" || continue
             if ! timeout 1100 python foudre-li/grid_2026.py collect "$day"; then
               echo "::warning::Grid collection deferred for $day"

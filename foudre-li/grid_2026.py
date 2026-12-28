@@ -165,7 +165,7 @@ def selftest():
 if __name__=="__main__":
     action=sys.argv[1]
     if action=="test": selftest()
-    elif action=="plan": print("\n".join(plan()[:3]))
+    elif action=="plan": print("\n".join(plan()[:8]))
     elif action=="collect": collect_day(sys.argv[2])
     elif action=="aggregate": aggregate()
     else: raise ValueError("Unknown action")
