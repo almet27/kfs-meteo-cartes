@@ -2,10 +2,10 @@
   "schema": 1,
   "model": "kfs",
   "label": "KFS (expérimental)",
-  "generated_utc": "2026-12-28T11:55:19.983288+00:00",
+  "generated_utc": "2026-12-28T12:02:56.516337+00:00",
   "publication_mode": "progressive",
-  "updated_steps": 13,
-  "finalized_steps": 13,
+  "updated_steps": 14,
+  "finalized_steps": 14,
   "run_utc": "2026-12-28T06:00:00+00:00",
   "step_hours": 24,
   "steps": [
@@ -92,7 +92,7 @@
   "runs_utc": {
     "kfs": {
       "24": "2026-12-28T06:00:00+00:00",
-      "48": "2026-12-28T00:00:00+00:00",
+      "48": "2026-12-28T06:00:00+00:00",
       "72": "2026-12-28T00:00:00+00:00",
       "96": "2026-12-28T06:00:00+00:00",
       "120": "2026-12-28T06:00:00+00:00",
@@ -176,17 +176,16 @@
       "ifs_resolution_deg": 0.5
     },
     "48": {
-      "generated_utc": "2026-12-28T06:04:25.312310+00:00",
+      "generated_utc": "2026-12-28T12:02:53.836103+00:00",
       "publication_status": "final",
-      "valid_utc": "2026-12-30T00:00:00+00:00",
+      "valid_utc": "2026-12-30T06:00:00+00:00",
       "weights": {
-        "ifs": 0.3036753631672378,
-        "aifs-single": 0.3347794831028343,
-        "gfs": 0.2715451537299279,
-        "graphcast": 0.09
+        "ifs": 0.3337984707994225,
+        "aifs-single": 0.3678815100737346,
+        "gfs": 0.2983200191268429
       },
       "bonus_model": null,
-      "normalized_spread": 0.284,
+      "normalized_spread": 0.266,
       "skill": {
         "status": "adaptive",
         "months": [
@@ -229,37 +228,15 @@
           "gfs": 0.27961877826379533
         },
         "convergence_component": {
-          "ifs": 0.3401414339556154,
-          "aifs-single": 0.34092158009904483,
-          "gfs": 0.3189369859453397
-        },
-        "graphcast": {
-          "rank": 2,
-          "months": [
-            "2026-11",
-            "2026-10",
-            "2026-09"
-          ],
-          "mean_mae_hpa": {
-            "ifs": 1.574888888888889,
-            "aifs-single": 1.2857777777777777,
-            "gfs": 1.9714444444444446,
-            "graphcast": 1.3937777777777776
-          },
-          "months_beating_base_mean": 3,
-          "cap": 0.18,
-          "age_hours": 12,
-          "age_factor": 0.5,
-          "proposed_weight": 0.26062638867020316,
-          "effective_weight": 0.09,
-          "method": "adaptive"
+          "ifs": 0.3405878364843885,
+          "aifs-single": 0.34088142111148534,
+          "gfs": 0.31853074240412627
         }
       },
       "runs_utc": {
-        "ifs": "2026-12-28T00:00:00+00:00",
-        "aifs-single": "2026-12-28T00:00:00+00:00",
-        "gfs": "2026-12-28T00:00:00+00:00",
-        "graphcast": "2026-12-27T12:00:00+00:00"
+        "ifs": "2026-12-28T06:00:00+00:00",
+        "aifs-single": "2026-12-28T06:00:00+00:00",
+        "gfs": "2026-12-28T06:00:00+00:00"
       },
       "ifs_age_hours": 0,
       "ifs_resolution_deg": 0.5
