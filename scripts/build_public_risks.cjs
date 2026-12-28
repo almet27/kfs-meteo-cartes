@@ -258,9 +258,33 @@ async function kfsAddRemainingNativeEvidence(rows,date,hour,used,times,types){
  return Object.entries(counts).filter(([,n])=>n>0).map(([type,n])=>({model:'ARÔME natif horaire',type,points:n,spacing_deg:d.grid_degrees,generated_utc:d.fetched_utc,window_start_hour:hour,window_end_hour:24,...(type==='vent'?{elevation_source:d.elevation_source,max_elevation_m:400}:{})}));
 }
 
+// Same daily snowfall catalogue and coordinate-mean as the 6-day snow map.
+// Snowfall catalogue values are already centimetres; no second water conversion.
+let kfsSnowDailyFiles;
+async function kfsAddDailySnowEvidence(rows,date,used,times,types){
+ if(!types.includes('neige_chutes')||date===kfsProbaDay(0))return [];
+ const [snow,daily]=await (kfsSnowDailyFiles??=Promise.all(['forecast-maps/france/daily-extended/snow-daily.json','forecast-maps/france/daily-extended/latest.json'].map(p=>fs.readFile(p,'utf8').then(JSON.parse).catch(()=>null))));
+ if(snow?.schema!==1||snow.unit!=='cm'||snow.timezone!=='Europe/Paris'||daily?.schema!==1)return [];
+ const fresh=t=>Number.isFinite(Date.parse(t))&&Date.now()-Date.parse(t)>=-300000&&Date.now()-Date.parse(t)<=36*3600000;
+ const sources=['ifs','gfs'].flatMap(key=>{const m=snow.models?.[key],a=m?.days?.[date];if(!fresh(m?.generated_utc)||!Array.isArray(a)||m.coverage_points<150)return [];const pts=a.filter(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)&&p[2]>=0&&p[0]>=-6&&p[0]<=10&&p[1]>=41&&p[1]<=52);return pts.length>=m.coverage_points*.8?[{key,m,pts}]:[];});
+ if(!sources.length)return [];
+ const all=new Map(),elev=new Map(),bounds=rows.map(row=>({row,b:kfsProbaBBox([row.f])}));
+ for(const src of sources){const m=daily.models?.[src.key];if(fresh(m?.generated_utc))for(const p of m.risk_elevations||[])if(Array.isArray(p)&&p.length===3&&p.every(Number.isFinite))elev.set(p.slice(0,2).join(':'),p[2]);for(const p of src.pts){const key=p.slice(0,2).join(':');if(!all.has(key))all.set(key,{p,values:[]});all.get(key).values.push(p[2]);}}
+ if(all.size<120)return [];
+ const names=sources.map(s=>s.key==='ifs'?'ECMWF IFS':'GFS');let n=0;
+ for(const [key,{p,values}] of all){const [lon,lat]=p,elevation=elev.get(key);if(!kfsAlertPlainElevation(elevation))continue;const target=deptAt(bounds,lat,lon);if(!target)continue;const amount=values.reduce((a,b)=>a+b,0)/values.length,level=KFS_ALERT_THRESHOLDS.neige_chutes.reduce((n,t)=>n+(amount>=t),0),row=target.row,v={type:'neige_chutes',amount,level,lat,lon,elevation,models:names,deterministic:true,partial:false};
+  kfsAlertRecordPoint(row,v);const old=row.values.neige_chutes,oldCm=old?.deterministic?old.amount:old?.amount*.7;
+  if(!old||level>old.level||level===old.level&&(!old.deterministic||amount>oldCm))row.values.neige_chutes=v;n++;
+ }
+ if(!n)return [];
+ for(const src of sources){used.add(src.key==='ifs'?'ECMWF IFS':'GFS');times.add(src.m.generated_utc);}
+ return [{model:names.join(' + '),type:'neige_chutes',unit:'cm',points:n,spacing_deg:.38,generated_utc:sources.map(s=>s.m.generated_utc).sort().at(-1)}];
+}
+
 async function kfsAddDenseDaily(rows,date,used,times,types){
  const denseSources=[];
  if(date===kfsProbaDay(0)||!used.size)return denseSources;
+ denseSources.push(...await kfsAddDailySnowEvidence(rows,date,used,times,types));
  // A complete future civil day can use the same altitude-validated native hourly
  // ARÔME gusts as J0. This supports a departmental level only where the existing
  // spatial extent test confirms the threshold at distinct grid positions.
