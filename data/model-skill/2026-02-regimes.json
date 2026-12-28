@@ -1,22 +1,37 @@
 {
   "schema": 1,
   "period": "2026-02",
-  "generated_utc": "2026-11-22T16:38:27.143688+00:00",
+  "generated_utc": "2026-12-28T18:25:21.971379+00:00",
   "territory": "Europe occidentale et Atlantique Nord, 8 centres de pression",
   "reference": "Réanalyse ERA5 pression au niveau marin (pas Z500)",
-  "source": "Open-Meteo IFS HRES 9km, Dynamical AIFS/GFS, ERA5",
+  "source": "Open-Meteo IFS, Dynamical.org AIFS/GFS/AIFS ENS, ERA5",
   "method": "Prévisions 00 UTC vs ERA5, J+1 à J+15, échéance 00/06/12/18 UTC, mêmes 8 positions pour les modèles disponibles; balanced accuracy seulement si classes suffisamment représentées",
   "notes": [
     "Scores de régimes de surface indicatifs, pas des indices scientifiques officiels de blocage 500 hPa ou jet 300 hPa.",
     "La balanced accuracy exige au minimum 4 occurrences, 4 absences et 2 dates de runs distinctes pour chaque classe. Les autres résultats sont null (non évaluables).",
     "MAE hPa des gradients barométriques diffusée même quand les événements sont trop rares pour produire un score.",
-    "Échantillons horaires issus des mêmes runs : ils ne sont pas statistiquement indépendants."
+    "Échantillons horaires issus des mêmes runs : ils ne sont pas statistiquement indépendants.",
+    "AIFS ENS Control (membre 0) est distinct du modèle AIFS Single ; ses effectifs sont indépendants des quatre modèles de base.",
+    "ICON Global : J+1 à J+7 uniquement ; effectifs propres, J+7 parfois partiel (180 h max)."
   ],
   "models": {
     "ifs": "ecmwf_ifs",
     "aifs": "ecmwf-aifs-single-forecast",
-    "gfs": "noaa-gfs-forecast"
+    "gfs": "noaa-gfs-forecast",
+    "aifs_control": "ecmwf-aifs-ens-forecast"
   },
+  "aifs_control_run_dates": [
+    "2026-02-01",
+    "2026-02-05",
+    "2026-02-09",
+    "2026-02-13",
+    "2026-02-17",
+    "2026-02-21",
+    "2026-02-25"
+  ],
+  "icon_run_dates": [],
+  "icon_attempted_utc": null,
+  "aifs_control_attempted_utc": "2026-12-28T18:25:21.971405+00:00",
   "points": {
     "greenland": [
       63.0,
@@ -60,6 +75,12 @@
     "2026-02-21",
     "2026-02-25"
   ],
+  "coverage": {
+    "status": "complete",
+    "verified_run_count": 7,
+    "expected_run_count": 7,
+    "reference_cutoff": "2026-12-23"
+  },
   "regimes": {
     "blocage_atlantique": {
       "title": "Configuration de hautes pressions nord-atlantiques",
@@ -123,6 +144,23 @@
           null,
           null,
           null
+        ],
+        "aifs_control": [
+          72.2,
+          78.8,
+          null,
+          null,
+          66.7,
+          56.2,
+          null,
+          null,
+          78.6,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ]
       },
       "index_mae_hpa": {
@@ -176,6 +214,23 @@
           19.961,
           23.806,
           22.597
+        ],
+        "aifs_control": [
+          1.123,
+          1.932,
+          1.895,
+          2.333,
+          5.487,
+          6.14,
+          9.289,
+          12.004,
+          8.966,
+          9.915,
+          13.619,
+          17.666,
+          19.045,
+          15.591,
+          11.82
         ]
       },
       "confusion": {
@@ -454,6 +509,168 @@
             "fp": 1,
             "fn": 0
           }
+        ],
+        "aifs_control": [
+          {
+            "tp": 4,
+            "tn": 19,
+            "fp": 0,
+            "fn": 5
+          },
+          {
+            "tp": 5,
+            "tn": 19,
+            "fp": 1,
+            "fn": 3
+          },
+          {
+            "tp": 4,
+            "tn": 24,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 4,
+            "tn": 24,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 3,
+            "tn": 19,
+            "fp": 0,
+            "fn": 6
+          },
+          {
+            "tp": 1,
+            "tn": 20,
+            "fp": 0,
+            "fn": 7
+          },
+          {
+            "tp": 4,
+            "tn": 20,
+            "fp": 4,
+            "fn": 0
+          },
+          {
+            "tp": 4,
+            "tn": 21,
+            "fp": 3,
+            "fn": 0
+          },
+          {
+            "tp": 4,
+            "tn": 21,
+            "fp": 0,
+            "fn": 3
+          },
+          {
+            "tp": 4,
+            "tn": 24,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 25,
+            "fp": 3,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 24,
+            "fp": 4,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 21,
+            "fp": 4,
+            "fn": 3
+          },
+          {
+            "tp": 0,
+            "tn": 25,
+            "fp": 3,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 7,
+            "fp": 0,
+            "fn": 0
+          }
+        ]
+      },
+      "n_by_model": {
+        "ifs": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          7
+        ],
+        "aifs": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          7
+        ],
+        "gfs": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          7
+        ],
+        "aifs_control": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          7
         ]
       },
       "n": [
@@ -604,6 +821,23 @@
           null,
           null,
           null
+        ],
+        "aifs_control": [
+          null,
+          91.7,
+          78.6,
+          null,
+          null,
+          null,
+          50.0,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ]
       },
       "index_mae_hpa": {
@@ -657,6 +891,23 @@
           13.998,
           17.419,
           14.32
+        ],
+        "aifs_control": [
+          1.246,
+          3.212,
+          3.724,
+          5.343,
+          7.534,
+          13.036,
+          10.214,
+          10.599,
+          14.574,
+          13.559,
+          11.055,
+          11.174,
+          12.094,
+          13.884,
+          11.617
         ]
       },
       "confusion": {
@@ -935,6 +1186,168 @@
             "fp": 1,
             "fn": 0
           }
+        ],
+        "aifs_control": [
+          {
+            "tp": 4,
+            "tn": 24,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 5,
+            "tn": 22,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "tp": 4,
+            "tn": 21,
+            "fp": 0,
+            "fn": 3
+          },
+          {
+            "tp": 0,
+            "tn": 27,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "tp": 0,
+            "tn": 28,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 26,
+            "fp": 0,
+            "fn": 2
+          },
+          {
+            "tp": 0,
+            "tn": 24,
+            "fp": 0,
+            "fn": 4
+          },
+          {
+            "tp": 0,
+            "tn": 27,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "tp": 0,
+            "tn": 28,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 28,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 25,
+            "fp": 0,
+            "fn": 3
+          },
+          {
+            "tp": 0,
+            "tn": 23,
+            "fp": 4,
+            "fn": 1
+          },
+          {
+            "tp": 0,
+            "tn": 24,
+            "fp": 4,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 26,
+            "fp": 2,
+            "fn": 0
+          },
+          {
+            "tp": 0,
+            "tn": 6,
+            "fp": 0,
+            "fn": 1
+          }
+        ]
+      },
+      "n_by_model": {
+        "ifs": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          7
+        ],
+        "aifs": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          7
+        ],
+        "gfs": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          7
+        ],
+        "aifs_control": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          7
         ]
       },
       "n": [
@@ -1083,6 +1496,23 @@
           31.7,
           21.4,
           null
+        ],
+        "aifs_control": [
+          100.0,
+          100.0,
+          92.3,
+          100.0,
+          97.2,
+          96.2,
+          65.6,
+          50.6,
+          57.1,
+          68.7,
+          59.6,
+          67.9,
+          43.3,
+          35.7,
+          null
         ]
       },
       "index_mae_hpa": {
@@ -1136,6 +1566,23 @@
           30.817,
           29.104,
           23.971
+        ],
+        "aifs_control": [
+          1.134,
+          2.283,
+          3.036,
+          4.058,
+          4.57,
+          7.003,
+          10.741,
+          15.686,
+          14.916,
+          14.331,
+          14.13,
+          15.476,
+          21.639,
+          21.489,
+          18.863
         ]
       },
       "confusion": {
@@ -1414,6 +1861,168 @@
             "fp": 0,
             "fn": 3
           }
+        ],
+        "aifs_control": [
+          {
+            "tp": 10,
+            "tn": 18,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 12,
+            "tn": 16,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 11,
+            "tn": 15,
+            "fp": 0,
+            "fn": 2
+          },
+          {
+            "tp": 8,
+            "tn": 20,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "tp": 10,
+            "tn": 17,
+            "fp": 1,
+            "fn": 0
+          },
+          {
+            "tp": 12,
+            "tn": 15,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "tp": 9,
+            "tn": 9,
+            "fp": 3,
+            "fn": 7
+          },
+          {
+            "tp": 4,
+            "tn": 11,
+            "fp": 7,
+            "fn": 6
+          },
+          {
+            "tp": 6,
+            "tn": 10,
+            "fp": 4,
+            "fn": 8
+          },
+          {
+            "tp": 11,
+            "tn": 8,
+            "fp": 3,
+            "fn": 6
+          },
+          {
+            "tp": 10,
+            "tn": 6,
+            "fp": 3,
+            "fn": 9
+          },
+          {
+            "tp": 12,
+            "tn": 7,
+            "fp": 7,
+            "fn": 2
+          },
+          {
+            "tp": 12,
+            "tn": 2,
+            "fp": 8,
+            "fn": 6
+          },
+          {
+            "tp": 15,
+            "tn": 0,
+            "fp": 7,
+            "fn": 6
+          },
+          {
+            "tp": 5,
+            "tn": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        ]
+      },
+      "n_by_model": {
+        "ifs": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          7
+        ],
+        "aifs": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          7
+        ],
+        "gfs": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          7
+        ],
+        "aifs_control": [
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          28,
+          7
         ]
       },
       "n": [
