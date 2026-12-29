@@ -1,6 +1,9 @@
 name: Discord – runs natifs 24 h
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/discord-runs.yml'
   workflow_run:
     workflows: ['Modèle KFS 15 jours']
     types: [completed]
@@ -41,9 +44,11 @@ jobs:
           python-version: '3.11'
       - name: Publier uniquement les cartes KFS déjà vérifiées
         run: |
-          python -m pip install --disable-pip-version-check requests
+          python -m pip install --disable-pip-version-check requests Pillow
           python - <<'PY'
-          import json, sys
+          import json, os, sys
+          from tempfile import TemporaryDirectory
+          from PIL import Image
           from pathlib import Path
           from datetime import datetime, timedelta, timezone
           sys.path.insert(0,"scripts")
@@ -59,7 +64,7 @@ jobs:
                       and utc(detail["valid_utc"])==run+timedelta(hours=s)
                       and detail.get("publication_status")=="final"
                       and bool(detail.get("weights"))
-                      and set(detail["weights"]) <= {"ifs","aifs-single","gfs"}
+                      and set(detail["weights"]) <= {"ifs","aifs-single","gfs","graphcast"}
                       and d["maps"]["kfs"][k]["z500_msl"]==str(root/f"kfs-h{s:03}-z500_msl.png")
                       and d["maps"]["kfs"][k]["t850"]==str(root/f"kfs-h{s:03}-t850.png"))
           def verified(d,run,s):
@@ -71,7 +76,18 @@ jobs:
               print("KFS manifest too old; no Discord replay")
               sys.exit(0)
           sent=get_state("kfs")
-          steps=[s for s in range(24,361,24) if verified(d,run,s) and (iso(run),s) not in sent]
+          # Repair only the last reported run. The push refresh edits existing message IDs;
+          # subsequent polls only recover unsent validated steps. Never mix cycles.
+          repair=iso(run)=="2026-12-29T06:00:00.000Z"
+          refresh=repair and os.environ.get("GITHUB_EVENT_NAME")=="push"
+          steps=[]
+          for s in range(24,361,24):
+              if not verified(d,run,s):
+                  if repair:
+                      continue
+                  break  # New cycles are always published in contiguous order.
+              if refresh or (iso(run),s) not in sent:
+                  steps.append(s)
           if not steps:
               print("KFS Discord surveillance",iso(run),"no new verified step;",sum((iso(run),s) in sent for s in range(24,361,24)),"/ 15 sent",flush=True)
               sys.exit(0)
@@ -80,6 +96,16 @@ jobs:
                   return False
               with path.open("rb") as f:
                   return f.read(8)==b"\x89PNG\r\n\x1a\n"
+          def vertical_pair(synoptic, temperature, out):
+              # One Discord attachment, lossless: synoptic above T850, both at native size.
+              with Image.open(synoptic) as a, Image.open(temperature) as b:
+                  a, b = a.convert("RGBA"), b.convert("RGBA")
+                  width = max(a.width, b.width)
+                  canvas = Image.new("RGBA", (width, a.height + b.height), (255,255,255,255))
+                  canvas.paste(a, ((width-a.width)//2, 0))
+                  canvas.paste(b, ((width-b.width)//2, a.height))
+                  canvas.save(out, format="PNG", optimize=True)
+              return valid_png(out)
           print("KFS Discord surveillance",iso(run),"pending verified leads",steps,flush=True)
           for s in steps:
               current=root/f"kfs-h{s:03}-z500_msl.png"
@@ -87,8 +113,13 @@ jobs:
               if not all(valid_png(p) for p in (current,temperature)):
                   print("KFS pair not yet available",s,flush=True)
                   break
-              if not post_pair("kfs",run,s,[current],temperature=temperature):
-                  break
+              with TemporaryDirectory() as temp:
+                  combined=Path(temp)/"kfs-vertical.png"
+                  if not vertical_pair(current,temperature,combined):
+                      raise ValueError(f"Composite KFS +{s}h outside PNG publication limits")
+                  # Keep the same model/run/step identity so deduplication stays authoritative.
+                  if not post_pair("kfs",run,s,[combined],vertical=True,refresh=refresh):
+                      break
               sent.add((iso(run),s))
           print("KFS Discord surveillance",iso(run),sum((iso(run),s) in sent for s in range(24,361,24)),"/ 15 sent",flush=True)
           PY
