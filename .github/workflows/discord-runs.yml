@@ -76,17 +76,29 @@ jobs:
               print("KFS manifest too old; no Discord replay")
               sys.exit(0)
           sent=get_state("kfs")
-          # Repair only the last reported run. The push refresh edits existing message IDs;
-          # subsequent polls only recover unsent validated steps. Never mix cycles.
-          repair=iso(run)=="2026-12-29T06:00:00.000Z"
-          refresh=repair and os.environ.get("GITHUB_EVENT_NAME")=="push"
+          # One-time in-place repair of the exact last reported run, using fixed Discord IDs.
+          reorder=iso(run)=="2026-12-29T06:00:00.000Z" and os.environ.get("GITHUB_EVENT_NAME")=="push"
+          published={s for r,s in sent if r==iso(run)}
+          ordered_leads=list(range(24,361,24))
           steps=[]
-          for s in range(24,361,24):
-              if not verified(d,run,s):
-                  if repair:
+          if reorder:
+              if published!=set(ordered_leads) or not all(verified(d,run,s) for s in ordered_leads):
+                  raise ValueError("Reorder stopped: exact 15 verified current-cycle messages required")
+              steps=ordered_leads
+          else:
+              # Hold at the first gap until nine hours after initialization. If still unavailable,
+              # skip it explicitly, never post a shorter lead after a longer one was sent.
+              last_sent=max(published,default=0)
+              cutoff=datetime.now(timezone.utc)>=run+timedelta(hours=9)
+              for s in ordered_leads:
+                  if s<=last_sent:
                       continue
-                  break  # New cycles are always published in contiguous order.
-              if refresh or (iso(run),s) not in sent:
+                  if not verified(d,run,s):
+                      if not cutoff:
+                          print("KFS Discord waiting for earlier verified lead",iso(run),s,flush=True)
+                          break
+                      print("KFS_LEAD_UNAVAILABLE_AT_CUTOFF",iso(run),s,flush=True)
+                      continue
                   steps.append(s)
           if not steps:
               print("KFS Discord surveillance",iso(run),"no new verified step;",sum((iso(run),s) in sent for s in range(24,361,24)),"/ 15 sent",flush=True)
@@ -118,7 +130,7 @@ jobs:
                   if not vertical_pair(current,temperature,combined):
                       raise ValueError(f"Composite KFS +{s}h outside PNG publication limits")
                   # Keep the same model/run/step identity so deduplication stays authoritative.
-                  if not post_pair("kfs",run,s,[combined],vertical=True,refresh=refresh):
+                  if not post_pair("kfs",run,s,[combined],vertical=True,reorder=reorder):
                       break
               sent.add((iso(run),s))
           print("KFS Discord surveillance",iso(run),sum((iso(run),s) in sent for s in range(24,361,24)),"/ 15 sent",flush=True)
