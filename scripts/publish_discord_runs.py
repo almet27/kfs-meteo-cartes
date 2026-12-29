@@ -284,16 +284,21 @@ def comparison_candidates(model,run,step):
         if old_step<=horizon(model,old_run):
             yield old_run,old_step
 
-def post_pair(model,run,step,paths,previous=None,temperature=None):
+def post_pair(model,run,step,paths,previous=None,temperature=None,vertical=False,refresh=False):
     global TOKEN
     import requests
+    if vertical and (model!="kfs" or previous is not None or temperature is not None or len(paths)!=1):
+        raise ValueError("KFS vertical requires one verified composite")
+    if refresh and not vertical:
+        raise ValueError("Refresh is only supported for KFS vertical")
     if temperature is not None and (model!="kfs" or previous is not None):
         raise ValueError("KFS temperature pair cannot include a historical comparison")
     for attempt in range(4):
         delay=5*(attempt+1)
         try:
             with ExitStack() as opened:
-                data={"model":model,"run":iso(run),"step":str(step),"format":"run-pair-v1" if temperature is not None else "run-comparison-v1"}
+                data={"model":model,"run":iso(run),"step":str(step),"format":"run-vertical-v1" if vertical else ("run-pair-v1" if temperature is not None else "run-comparison-v1")}
+                if refresh:data["refresh"]="1"
                 files={"z500":("z500.png",opened.enter_context(paths[0].open("rb")),"image/png")}
                 if temperature is not None:
                     files["t850"]=("t850.png",opened.enter_context(temperature.open("rb")),"image/png")
@@ -304,14 +309,15 @@ def post_pair(model,run,step,paths,previous=None,temperature=None):
                 r=requests.post(API,headers={"Authorization":"Bearer "+token(),"User-Agent":"KFS-Meteo-RunPublisher/1.0"},
                   data=data,files=files,timeout=60)
             if r.ok and r.json().get("sent"):
-                print("DISCORD_RUN_SENT",model,iso(run),step,flush=True)
+                ack=r.json()
+                print("DISCORD_RUN_REFRESHED" if ack.get("refreshed") else "DISCORD_RUN_ALREADY_SENT" if ack.get("duplicate") else "DISCORD_RUN_SENT",model,iso(run),step,flush=True)
                 return True
             if r.status_code==401:
                 TOKEN=None
             elif r.status_code==409:
                 # The gateway holds a lease or is recovering an earlier send.
                 # Never advance without an authoritative acknowledgement.
-                if (iso(run),step) in get_state(model):
+                if not refresh and (iso(run),step) in get_state(model):
                     print("DISCORD_RUN_ALREADY_SENT",model,iso(run),step,flush=True)
                     return True
                 raise RuntimeError(f"Discord lease busy: {model} +{step}; next poll will resume")
