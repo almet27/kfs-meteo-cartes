@@ -7,6 +7,7 @@ from urllib.request import Request, urlopen
 from urllib.parse import urlencode, parse_qs, urlsplit
 from urllib.error import HTTPError
 from kfs_weather_cache import ROOT as WEATHER_CACHE_ROOT, QuotaDeferred, cached, check_quota, record_quota
+from kfs_openmeteo_pacer import forecast_cost, pace_openmeteo
 OUT=Path("forecast-maps/france/hourly-web")
 MODELS={"arome":"meteofrance_arome_france","gfs":"gfs_global","ifs":"ecmwf_ifs025"}
 # The API aliases below are mapped to their actual provider data domains.
@@ -80,10 +81,7 @@ def needs_new_run(previous,available):
 def charge_forecast(url):
     """Persist conservative per-workflow budget before every forecast HTTP attempt."""
     check_quota()
-    q=parse_qs(urlsplit(url).query)
-    n=max(1,len(q.get("latitude",[""])[0].split(",")))
-    fields=max(1,len(q.get("hourly",[""])[0].split(",")))
-    cost=n*max(1.0,fields/10.0)
+    cost=forecast_cost(url)
     day=datetime.now(timezone.utc).date().isoformat()
     path=WEATHER_CACHE_ROOT/BUDGET_FILE
     try:
@@ -96,9 +94,12 @@ def charge_forecast(url):
         raise QuotaDeferred("Budget ledger unavailable; forecasts retained") from e
     if used+cost>HOURLY_BUDGET:
         raise QuotaDeferred(f"Hourly workflow budget exhausted ({used:.0f}/{HOURLY_BUDGET:.0f}); preserve previous files")
+    pace_openmeteo(url)
+    check_quota()
     tmp=path.with_suffix(".tmp")
     tmp.write_text(json.dumps({"day":day,"used":round(used+cost,3)}))
     tmp.replace(path)
+    print(f"KFS_OPENMETEO_BUDGET day={day} reserved={used+cost:.1f}/{HOURLY_BUDGET:.0f} last={cost:.1f}",flush=True)
     return get(url)
 
 def inside(x,y,ring):
@@ -125,27 +126,65 @@ def points():
 def parse(v):
     return datetime.fromisoformat(v.replace("Z","+00:00")).replace(tzinfo=timezone.utc)
 def numeric(v):return isinstance(v,(float,int)) and not isinstance(v,bool) and math.isfinite(v)
+def run_window(name,source_runs,now):
+    """Reuse an identical explicit query window when resuming the same cycle."""
+    start=now.replace(minute=0,second=0,microsecond=0)
+    if not source_runs:return start,now
+    ident=run_identity(source_runs)
+    path=WEATHER_CACHE_ROOT/("hourly-window-v3-"+name+".json")
+    try:
+        prior=json.loads(path.read_text())
+        if prior.get("run")==ident:
+            first=parse(prior["started_utc"]);anchor=parse(prior["start_utc"])
+            if anchor>start or first>now or now-first>timedelta(hours=36):
+                raise ValueError("Invalid cached run window")
+            return anchor,first
+    except FileNotFoundError:pass
+    except (OSError,ValueError,TypeError,KeyError) as e:
+        raise QuotaDeferred("Cached run window invalid; previous files retained") from e
+    tmp=path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"run":ident,"start_utc":start.isoformat(),"started_utc":now.isoformat()}))
+    tmp.replace(path)
+    return start,now
+
+def verify_same_cycle(domains,source_runs):
+    """Retry only metadata on transient failure, never the forecast lots."""
+    for attempt in range(2):
+        try:
+            actual=model_metadata(domains)
+            break
+        except (OSError,TimeoutError) as e:
+            if attempt or (isinstance(e,HTTPError) and e.code in (400,401,403,404,429)):raise
+            print("KFS_METADATA_RETRY",str(e)[:160],flush=True)
+            time.sleep(3)
+    if run_identity(actual)!=run_identity(source_runs):
+        raise ValueError("Model changed during download; previous file retained")
+
 def build(name,code,pts,source_runs=None):
     check_quota()
     now=datetime.now(timezone.utc)
-    start=now.replace(minute=0,second=0,microsecond=0)
+    start,first_requested=run_window(name,source_runs,now)
     # Global models need a buffer for the three-hour publication cadence.
     # ARÔME has a finite native run horizon; unavailable trailing hours stay null.
     hours=168 if name!="arome" else 48
+    current_index=max(0,int((now.replace(minute=0,second=0,microsecond=0)-start).total_seconds()//3600))
+    if hours-current_index<(25 if name=="arome" else 144):
+        raise QuotaDeferred("Cached run window no longer covers the requested horizon; wait for the next run")
     times=[(start+timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M") for i in range(hours)]
+    interval={"start_hour":times[0],"end_hour":times[-1]}
     rows=[]
     elevations=[]
     for k in range(0,len(pts),25):
         part=pts[k:k+25]
         wanted=FIELDS if name=="ifs" else BASE_FIELDS+STORM_FIELDS[:2]+["cloud_cover"]
-        q=urlencode({"latitude":",".join(str(p[1]) for p in part),"longitude":",".join(str(p[0]) for p in part),"models":code,"hourly":",".join(wanted),"forecast_hours":hours,"timezone":"GMT","wind_speed_unit":"kmh","precipitation_unit":"mm","cell_selection":"land"})
+        q=urlencode({"latitude":",".join(str(p[1]) for p in part),"longitude":",".join(str(p[0]) for p in part),"models":code,"hourly":",".join(wanted),**interval,"timezone":"GMT","wind_speed_unit":"kmh","precipitation_unit":"mm","cell_selection":"land"})
         def fetch_batch():
             try:return charge_forecast("https://api.open-meteo.com/v1/forecast?"+q)
             except HTTPError as e:
                 # A provider/model may reject an optional variable. Retain the original
                 # six fields rather than losing the complete timeline.
                 if e.code==400:
-                    fallback=urlencode({"latitude":",".join(str(p[1]) for p in part),"longitude":",".join(str(p[0]) for p in part),"models":code,"hourly":",".join(FIELDS[:6]),"forecast_hours":hours,"timezone":"GMT","wind_speed_unit":"kmh","precipitation_unit":"mm","cell_selection":"land"})
+                    fallback=urlencode({"latitude":",".join(str(p[1]) for p in part),"longitude":",".join(str(p[0]) for p in part),"models":code,"hourly":",".join(FIELDS[:6]),**interval,"timezone":"GMT","wind_speed_unit":"kmh","precipitation_unit":"mm","cell_selection":"land"})
                     try:return charge_forecast("https://api.open-meteo.com/v1/forecast?"+fallback.replace(urlencode({"hourly":",".join(FIELDS[:6])}),urlencode({"hourly":",".join(BASE_FIELDS)})))
                     except HTTPError as err:
                         if err.code!=400:record_quota(err);raise
@@ -154,10 +193,10 @@ def build(name,code,pts,source_runs=None):
                 else:record_quota(e);raise
         def validate_batch(value):
             docs=[value] if isinstance(value,dict) else value
-            if not isinstance(docs,list) or len(docs)!=len(part) or any(not isinstance(item,dict) or not item.get("hourly",{}).get("time") for item in docs):
+            if not isinstance(docs,list) or len(docs)!=len(part) or any(not isinstance(item,dict) or times[0] not in item.get("hourly",{}).get("time",[]) for item in docs):
                 raise ValueError("Invalid forecast batch")
         identity={"model":code,"run":run_identity(source_runs or {}),"hour":start.isoformat(),"query":q}
-        d=cached("hourly-web-run-v2",identity,fetch_batch,validate_batch)
+        d=cached("hourly-web-run-v3",identity,fetch_batch,validate_batch)
         if isinstance(d,dict):d=[d]
         if len(d)!=len(part):raise ValueError("Unexpected location count")
         for p,r in zip(part,d):
@@ -178,12 +217,11 @@ def build(name,code,pts,source_runs=None):
         time.sleep(.3)
     # Require broad temperature coverage for every advertised hour. Other fields remain null when missing.
     good=[i for i in range(len(times)) if sum(r[i][0] is not None for r in rows)>=len(pts)*.8]
-    if len(good)<25 or not all(i in good for i in range(1,25)):raise ValueError("Insufficient hourly temperature coverage")
-    doc={"schema":1,"model":name,"provider":"Open-Meteo","fetched_utc":now.isoformat(),"points":pts,"elevations":elevations,"times":[t+"Z" for t in times],"rows":rows,"fields":FIELDS,"grid_degrees":.58}
+    if len(good)<25 or not all(i in good for i in range(current_index,current_index+25)):raise ValueError("Insufficient remaining hourly temperature coverage")
+    doc={"schema":1,"model":name,"provider":"Open-Meteo","fetched_utc":first_requested.isoformat(),"points":pts,"elevations":elevations,"times":[t+"Z" for t in times],"rows":rows,"fields":FIELDS,"grid_degrees":.58}
     if source_runs:
         # Never label a download as one run if a source changed during retrieval.
-        if run_identity(model_metadata(MODEL_DOMAINS[name]))!=run_identity(source_runs):
-            raise ValueError("Model changed during download; previous file retained")
+        verify_same_cycle(MODEL_DOMAINS[name],source_runs)
         doc["source_runs"]=source_runs
     tmp=OUT/(name+".tmp");tmp.write_text(json.dumps(doc,separators=(",",":"),allow_nan=False));tmp.replace(OUT/(name+".json"))
     print(name,len(pts),len(good),"hours", {f:sum(r[i][FIELDS.index(f)] is not None for r in rows for i in good) for f in STORM_FIELDS},flush=True)

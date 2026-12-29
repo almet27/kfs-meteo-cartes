@@ -29,6 +29,7 @@ from shapely.geometry import Point
 from shapely.prepared import prep
 from check_france_risk_runs import run_info, get_run, META
 from kfs_weather_cache import cached, validate_rows, record_quota, prune, utc_hour
+from kfs_openmeteo_pacer import pace_openmeteo
 from kfs_weather_symbols import overlay as draw_wmo_icons, representative as wmo_representative
 
 OUT=Path("forecast-maps/france/risques")
@@ -135,6 +136,7 @@ def get_batch(model,records,tries=3):
             url="https://api.open-meteo.com/v1/forecast?"+urlencode({
                 "latitude":lat,"longitude":lon,"models":CODES[model],
                 "hourly":",".join(requested),"forecast_hours":48,"timezone":"UTC"})
+            pace_openmeteo(url)
             with urlopen(Request(url,headers={"User-Agent":"KFS-Meteo-OpenData/1.0"}),
                          timeout=45) as response:
                 data=json.load(response)
@@ -477,4 +479,8 @@ def main():
         print("KFS_FRANCE_NO_NEW_PRODUCTS; previous valid maps retained",flush=True)
 
 if __name__=="__main__":
+    import os
+    if os.getenv("GITHUB_EVENT_NAME")=="push":
+        print("KFS code push: validation only; no forecast downloads",flush=True)
+        raise SystemExit(0)
     main()

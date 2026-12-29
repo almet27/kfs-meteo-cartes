@@ -26,6 +26,7 @@ from PIL import Image
 from generate_france_shortterm_risks import points
 from kfs_surface_style import france_axes, surface as draw_surface, labels, symbols, TEMP_CMAP, TEMP_MIN, TEMP_MAX
 from kfs_weather_cache import cached, validate_rows, record_quota, prune, utc_hour, cache_key
+from kfs_openmeteo_pacer import pace_openmeteo
 
 OUT=Path("forecast-maps/france/daily-extended")
 OUT.mkdir(parents=True,exist_ok=True)
@@ -57,6 +58,7 @@ def fetch_batch(model,points_):
                       "forecast_days":7,"timezone":"Europe/Paris"})
         url="https://api.open-meteo.com/v1/forecast?"+qs
         try:
+            pace_openmeteo(url)
             with urlopen(Request(url,headers={"User-Agent":"KFS-Meteo-Daily/1.0"}),
                          timeout=45) as response:
                 value=json.load(response)
@@ -294,4 +296,8 @@ def main():
     print("KFS_FRANCE_J5_PUBLISHED",completed,flush=True)
 
 if __name__=="__main__":
+    import os
+    if os.getenv("GITHUB_EVENT_NAME")=="push":
+        print("KFS code push: validation only; no forecast downloads",flush=True)
+        raise SystemExit(0)
     main()

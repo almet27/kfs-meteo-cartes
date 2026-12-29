@@ -10,6 +10,28 @@ const models=[
 ];
 const groups=[['rain','snowfall','temperature_2m','wind_gusts_10m','weather_code'],['snow_depth'],['cape','precipitation','wind_gusts_10m','weather_code']];
 const finite=Number.isFinite,round=n=>Math.round(n*1000)/1000;
+// Pace this client independently; the provider's limit is shared by other consumers.
+let nextForecastAt=0,reservedEquivalent=0;
+async function pace(points,fields){
+ const cost=points*Math.max(1,fields.length/10),wait=Math.max(0,nextForecastAt-Date.now());
+ if(wait)await new Promise(r=>setTimeout(r,wait));
+ nextForecastAt=Date.now()+cost*200;reservedEquivalent+=cost;
+ console.log('KFS_OPENMETEO_DETERMINISTIC reserved',reservedEquivalent.toFixed(1),'last',cost.toFixed(1));
+}
+const readyDomains={meteofrance_arome_france:['meteofrance_arome_france0025'],icon_eu:['dwd_icon_eu'],ecmwf_ifs025:['ecmwf_ifs025'],ncep_gfs_global:['ncep_gfs013','ncep_gfs025']};
+async function currentAvailability(id){
+ const domains=readyDomains[id];if(!domains)return null;
+ try{
+  const rows=await Promise.all(domains.map(async d=>{
+   const r=await fetch('https://api.open-meteo.com/data/'+d+'/static/meta.json',{signal:AbortSignal.timeout(10000)});
+   if(!r.ok)throw Error('metadata HTTP '+r.status);return r.json();
+  }));
+  const stamps=rows.map(d=>Number(d.last_run_initialisation_time)),available=rows.map(d=>Number(d.last_run_availability_time));
+  if(!stamps.every(Number.isFinite)||!available.every(Number.isFinite)||new Set(stamps).size!==1||available.some((v,i)=>v<stamps[i]||v*1000+600000>Date.now())||Date.now()-stamps[0]*1000>36*3600000)return false;
+  return Math.max(...available)*1000+600000;
+ }catch(e){console.warn(id,'metadata unavailable:',String(e).slice(0,120));return false;}
+}
+
 function reduce(h,day,kind){
  if(!Array.isArray(h?.time))return null;
  const ids=h.time.map((t,i)=>String(t).slice(0,10)===day?i:-1).filter(i=>i>=0);
@@ -30,9 +52,10 @@ function reduce(h,day,kind){
 }
 async function request(model,coords,days,fields){
  const q=new URLSearchParams({latitude:coords.map(x=>x[0]).join(','),longitude:coords.map(x=>x[1]).join(','),models:model,hourly:fields.join(','),forecast_days:String(days),timezone:'Europe/Paris',wind_speed_unit:'kmh'});
+ await pace(coords.length,fields);
  const r=await fetch('https://api.open-meteo.com/v1/forecast?'+q,{signal:AbortSignal.timeout(25000)});
  if(r.status===429)throw Object.assign(Error('quota Open-Meteo'),{quota:true});
- if(!r.ok)throw Error('HTTP '+r.status);
+ if(!r.ok)throw Object.assign(Error('HTTP '+r.status),{status:r.status});
  const a=await r.json(),rows=Array.isArray(a)?a:[a];
  if(rows.length!==coords.length)throw Error('point count mismatch');
  // Reject distant snapped grid points (particularly outside ICON-D2 coverage).
@@ -49,18 +72,25 @@ async function main(){
  for(const [name,id,days,interval] of models){
   const prior=out.models[id],age=Date.now()-Date.parse(prior?.generated_at_utc);
   if(prior?.start_day===today&&age>=0&&age<interval*3600000)continue;
-  const rows=coords.map(()=>({}));
-  for(let offset=0;offset<coords.length&&!quota;offset+=50){
+  const availability=await currentAvailability(id);
+  if(availability===false&&prior){console.log(name,'metadata uncertain; previous guidance kept');continue;}
+  if(prior?.start_day===today&&Number.isFinite(availability)&&Date.parse(prior.generated_at_utc)>=availability){console.log(name,'unchanged run; no forecast calls');continue;}
+  const rows=coords.map(()=>({}));let combinedUnsupported=false,modelFailed=false;const unsupported=new Set();
+  for(let offset=0;offset<coords.length&&!quota&&!modelFailed;offset+=50){
    const batch=coords.slice(offset,offset+50);
    const all=[...new Set(groups.flat())];
-   try{const a=await request(id,batch,days,all);a.forEach((v,i)=>Object.assign(rows[offset+i],v.hourly||{}));continue;}
-   catch(e){if(e.quota){quota=true;break;}console.warn(name,'combined request',String(e));}
+   if(!combinedUnsupported){
+    try{const a=await request(id,batch,days,all);a.forEach((v,i)=>Object.assign(rows[offset+i],v.hourly||{}));continue;}
+    catch(e){if(e.quota){quota=true;break;}console.warn(name,'combined request',String(e));if(e.status===400)combinedUnsupported=true;else{modelFailed=true;break;}}
+   }
    for(const fields of groups){
+    const key=fields.join(',');if(unsupported.has(key))continue;
     try{const a=await request(id,batch,days,fields);a.forEach((v,i)=>Object.assign(rows[offset+i],v.hourly||{}));}
-    catch(e){console.warn(name,fields.join(','),String(e));if(e.quota){quota=true;break;}}
+    catch(e){console.warn(name,key,String(e));if(e.quota){quota=true;break;}if(e.status===400)unsupported.add(key);else{modelFailed=true;break;}}
    }
   }
   if(quota)break;
+  if(modelFailed){console.log(name,'transient failure; previous guidance retained, no split retry');continue;}
   const periods={};let count=0;
   for(let d=0;d<days;d++){
    const date=kfsProbaDay(d),z={};
