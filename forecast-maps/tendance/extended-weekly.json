@@ -1,18 +1,190 @@
 {
   "schema_version": 1,
-  "verified": false,
-  "generated_utc": null,
+  "verified": true,
+  "generated_utc": "2026-12-29T23:50:40Z",
   "source": "ECMWF OpenCharts — Sub-seasonal ensemble weekly anomalies",
   "base_time_utc": "2026-12-28T00:00:00Z",
-  "weeks": [],
-  "temperature_anomalies_verified": false,
-  "precipitation_anomalies_verified": false,
-  "charts": {},
-  "probability_charts": {},
-  "synoptic_charts": {},
-  "note": "No extension of deterministic forecasts; use official anomaly charts only.",
+  "weeks": [
+    3,
+    4
+  ],
+  "temperature_anomalies_verified": true,
+  "precipitation_anomalies_verified": true,
+  "charts": {
+    "3": {
+      "t2m": {
+        "product": "extended-anomaly-2t",
+        "file_path": "forecast-maps/tendance/weekly-week3-t2m.png",
+        "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/weekly-week3-t2m.png",
+        "ecmwf_content_url": "https://charts.ecmwf.int/content/20261228220515-fe1b5ba1fb72e114ab1bb5cee940f9d443face15.png",
+        "ecmwf_product_url": "https://charts.ecmwf.int/opencharts-api/v1/products/extended-anomaly-2t/?base_time=2026-12-28T00%3A00%3A00Z&valid_time=2027-01-18T00%3A00%3A00Z&projection=opencharts_eurasia",
+        "description": "Base time: Mon 28 Dec 2026 Valid time: Mon 11 Jan 2027 - Mon 18 Jan 2027 (+504h) Area : Eurasia",
+        "size_bytes": 1547420,
+        "sha256": "db6fd8a063324f11a5841e65e8d8df070aeac54cdb2cba1a7d9284bfe163aca6",
+        "chart_type": "weekly ensemble mean anomaly",
+        "valid_start_utc": "2027-01-11T00:00:00Z",
+        "valid_end_utc": "2027-01-18T00:00:00Z"
+      },
+      "precip": {
+        "product": "extended-anomaly-tp",
+        "file_path": "forecast-maps/tendance/weekly-week3-precip.png",
+        "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/weekly-week3-precip.png",
+        "ecmwf_content_url": "https://charts.ecmwf.int/content/20261228220903-c93be5536afccdfda0a9f6048ea0ef0c0529476e.png",
+        "ecmwf_product_url": "https://charts.ecmwf.int/opencharts-api/v1/products/extended-anomaly-tp/?base_time=2026-12-28T00%3A00%3A00Z&valid_time=2027-01-18T00%3A00%3A00Z&projection=opencharts_eurasia",
+        "description": "Base time: Mon 28 Dec 2026 Valid time: Mon 11 Jan 2027 - Mon 18 Jan 2027 (+504h) Area : Eurasia",
+        "size_bytes": 1523209,
+        "sha256": "de9e77b4c05358707a9c0df7ed74126359c54be379912551a2dcdf869808821d",
+        "chart_type": "weekly ensemble mean anomaly",
+        "valid_start_utc": "2027-01-11T00:00:00Z",
+        "valid_end_utc": "2027-01-18T00:00:00Z"
+      }
+    },
+    "4": {
+      "t2m": {
+        "product": "extended-anomaly-2t",
+        "file_path": "forecast-maps/tendance/weekly-week4-t2m.png",
+        "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/weekly-week4-t2m.png",
+        "ecmwf_content_url": "https://charts.ecmwf.int/content/20261228220546-aa514602affd93dcfb80af4c85631f8058e38dc2.png",
+        "ecmwf_product_url": "https://charts.ecmwf.int/opencharts-api/v1/products/extended-anomaly-2t/?base_time=2026-12-28T00%3A00%3A00Z&valid_time=2027-01-25T00%3A00%3A00Z&projection=opencharts_eurasia",
+        "description": "Base time: Mon 28 Dec 2026 Valid time: Mon 18 Jan 2027 - Mon 25 Jan 2027 (+672h) Area : Eurasia",
+        "size_bytes": 1491079,
+        "sha256": "55c9e0de0ba8e5b7dbd51241bce31a2bfae79c1f99518e35feaead1a02527ce5",
+        "chart_type": "weekly ensemble mean anomaly",
+        "valid_start_utc": "2027-01-18T00:00:00Z",
+        "valid_end_utc": "2027-01-25T00:00:00Z"
+      },
+      "precip": {
+        "product": "extended-anomaly-tp",
+        "file_path": "forecast-maps/tendance/weekly-week4-precip.png",
+        "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/weekly-week4-precip.png",
+        "ecmwf_content_url": "https://charts.ecmwf.int/content/20261228220935-426179e663a4084277169264ac196f9865301f70.png",
+        "ecmwf_product_url": "https://charts.ecmwf.int/opencharts-api/v1/products/extended-anomaly-tp/?base_time=2026-12-28T00%3A00%3A00Z&valid_time=2027-01-25T00%3A00%3A00Z&projection=opencharts_eurasia",
+        "description": "Base time: Mon 28 Dec 2026 Valid time: Mon 18 Jan 2027 - Mon 25 Jan 2027 (+672h) Area : Eurasia",
+        "size_bytes": 1532675,
+        "sha256": "c0adec897bafbf4421ef8fd30712f7b0c163f9faa8fe75bef17cc092003b9d55",
+        "chart_type": "weekly ensemble mean anomaly",
+        "valid_start_utc": "2027-01-18T00:00:00Z",
+        "valid_end_utc": "2027-01-25T00:00:00Z"
+      }
+    }
+  },
+  "probability_charts": {
+    "3": {
+      "t2m": {
+        "product": "extended-prob-anom-2t",
+        "file_path": "forecast-maps/tendance/weekly-week3-prob-t2m.png",
+        "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/weekly-week3-prob-t2m.png",
+        "ecmwf_content_url": "https://charts.ecmwf.int/content/20261229234955-33baaf8e573edafc39106feae9a83958b0d132ec.png",
+        "ecmwf_product_url": "https://charts.ecmwf.int/opencharts-api/v1/products/extended-prob-anom-2t/?base_time=2026-12-28T00%3A00%3A00Z&valid_time=2027-01-18T00%3A00%3A00Z&projection=opencharts_eurasia",
+        "description": "Base time: Mon 28 Dec 2026 Valid time: Mon 11 Jan 2027 - Mon 18 Jan 2027 (+504h) Area : Eurasia",
+        "size_bytes": 1673170,
+        "sha256": "79586dacadd39d1755234c0c28364815762d2d9582b3efb6f397471f679cc8a2",
+        "chart_type": "ensemble probability of anomaly",
+        "valid_start_utc": "2027-01-11T00:00:00Z",
+        "valid_end_utc": "2027-01-18T00:00:00Z"
+      },
+      "precip": {
+        "product": "extended-prob-anom-tp",
+        "file_path": "forecast-maps/tendance/weekly-week3-prob-precip.png",
+        "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/weekly-week3-prob-precip.png",
+        "ecmwf_content_url": "https://charts.ecmwf.int/content/20261229235005-344d24f22ab2558c7ac874939159cfecd0be3777.png",
+        "ecmwf_product_url": "https://charts.ecmwf.int/opencharts-api/v1/products/extended-prob-anom-tp/?base_time=2026-12-28T00%3A00%3A00Z&valid_time=2027-01-18T00%3A00%3A00Z&projection=opencharts_eurasia",
+        "description": "Base time: Mon 28 Dec 2026 Valid time: Mon 11 Jan 2027 - Mon 18 Jan 2027 (+504h) Area : Eurasia",
+        "size_bytes": 1554558,
+        "sha256": "74563cc56aef1783c55dba11a165d9db41d11e3dd0aabb735f41f3879b472670",
+        "chart_type": "ensemble probability of anomaly",
+        "valid_start_utc": "2027-01-11T00:00:00Z",
+        "valid_end_utc": "2027-01-18T00:00:00Z"
+      }
+    },
+    "4": {
+      "t2m": {
+        "product": "extended-prob-anom-2t",
+        "file_path": "forecast-maps/tendance/weekly-week4-prob-t2m.png",
+        "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/weekly-week4-prob-t2m.png",
+        "ecmwf_content_url": "https://charts.ecmwf.int/content/20261229235010-65232ce98dab97fbce852584af321adec0d9b269.png",
+        "ecmwf_product_url": "https://charts.ecmwf.int/opencharts-api/v1/products/extended-prob-anom-2t/?base_time=2026-12-28T00%3A00%3A00Z&valid_time=2027-01-25T00%3A00%3A00Z&projection=opencharts_eurasia",
+        "description": "Base time: Mon 28 Dec 2026 Valid time: Mon 18 Jan 2027 - Mon 25 Jan 2027 (+672h) Area : Eurasia",
+        "size_bytes": 1555463,
+        "sha256": "ee148d59aecc058c9db302d8861fd2200be0385ebb6fb4f19ac894f759aaf394",
+        "chart_type": "ensemble probability of anomaly",
+        "valid_start_utc": "2027-01-18T00:00:00Z",
+        "valid_end_utc": "2027-01-25T00:00:00Z"
+      },
+      "precip": {
+        "product": "extended-prob-anom-tp",
+        "file_path": "forecast-maps/tendance/weekly-week4-prob-precip.png",
+        "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/weekly-week4-prob-precip.png",
+        "ecmwf_content_url": "https://charts.ecmwf.int/content/20261229235020-418520dc34560f8a5e64333af2cfedd5f5571702.png",
+        "ecmwf_product_url": "https://charts.ecmwf.int/opencharts-api/v1/products/extended-prob-anom-tp/?base_time=2026-12-28T00%3A00%3A00Z&valid_time=2027-01-25T00%3A00%3A00Z&projection=opencharts_eurasia",
+        "description": "Base time: Mon 28 Dec 2026 Valid time: Mon 18 Jan 2027 - Mon 25 Jan 2027 (+672h) Area : Eurasia",
+        "size_bytes": 1455959,
+        "sha256": "aeddd07e1b5400d8d0f78816d2c8e0b6bf2dcd00750ff6fd701f1ed0001f220a",
+        "chart_type": "ensemble probability of anomaly",
+        "valid_start_utc": "2027-01-18T00:00:00Z",
+        "valid_end_utc": "2027-01-25T00:00:00Z"
+      }
+    }
+  },
+  "synoptic_charts": {
+    "3": {
+      "mslp": {
+        "product": "extended-anomaly-mslp",
+        "file_path": "forecast-maps/tendance/weekly-week3-mslp.png",
+        "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/weekly-week3-mslp.png",
+        "ecmwf_content_url": "https://charts.ecmwf.int/content/20261229235029-c49afb2e15930c7cdeac5296465f74d7ed5c3506.png",
+        "ecmwf_product_url": "https://charts.ecmwf.int/opencharts-api/v1/products/extended-anomaly-mslp/?base_time=2026-12-28T00%3A00%3A00Z&valid_time=2027-01-18T00%3A00%3A00Z&projection=opencharts_eurasia",
+        "description": "Base time: Mon 28 Dec 2026 Valid time: Mon 11 Jan 2027 - Mon 18 Jan 2027 (+504h) Area : Eurasia",
+        "size_bytes": 1052968,
+        "sha256": "6a4913515054db36c23d2c7312cf776d01bb66b270e94d6eeaa140202d82c920",
+        "chart_type": "weekly ensemble mean anomaly",
+        "valid_start_utc": "2027-01-11T00:00:00Z",
+        "valid_end_utc": "2027-01-18T00:00:00Z"
+      },
+      "z500": {
+        "product": "extended-anomaly-z500",
+        "file_path": "forecast-maps/tendance/weekly-week3-z500.png",
+        "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/weekly-week3-z500.png",
+        "ecmwf_content_url": "https://charts.ecmwf.int/content/20261228221211-f8acae96ac872a692879e30f7e8b50788dec4feb.png",
+        "ecmwf_product_url": "https://charts.ecmwf.int/opencharts-api/v1/products/extended-anomaly-z500/?base_time=2026-12-28T00%3A00%3A00Z&valid_time=2027-01-18T00%3A00%3A00Z&projection=opencharts_eurasia",
+        "description": "Base time: Mon 28 Dec 2026 Valid time: Mon 11 Jan 2027 - Mon 18 Jan 2027 (+504h) Area : Eurasia",
+        "size_bytes": 1234446,
+        "sha256": "ddbe73f11f05a682e03323e022571c615bb3b06f5e112a020efa5fac315c57dd",
+        "chart_type": "weekly ensemble mean anomaly",
+        "valid_start_utc": "2027-01-11T00:00:00Z",
+        "valid_end_utc": "2027-01-18T00:00:00Z"
+      }
+    },
+    "4": {
+      "mslp": {
+        "product": "extended-anomaly-mslp",
+        "file_path": "forecast-maps/tendance/weekly-week4-mslp.png",
+        "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/weekly-week4-mslp.png",
+        "ecmwf_content_url": "https://charts.ecmwf.int/content/20261228221533-01ac177b276bc272a750e1b2139a32e2f9ec54e2.png",
+        "ecmwf_product_url": "https://charts.ecmwf.int/opencharts-api/v1/products/extended-anomaly-mslp/?base_time=2026-12-28T00%3A00%3A00Z&valid_time=2027-01-25T00%3A00%3A00Z&projection=opencharts_eurasia",
+        "description": "Base time: Mon 28 Dec 2026 Valid time: Mon 18 Jan 2027 - Mon 25 Jan 2027 (+672h) Area : Eurasia",
+        "size_bytes": 1030718,
+        "sha256": "474c564cd647767f31129b41218755ddc0255177a3869ac9c9c577d1adb8dc91",
+        "chart_type": "weekly ensemble mean anomaly",
+        "valid_start_utc": "2027-01-18T00:00:00Z",
+        "valid_end_utc": "2027-01-25T00:00:00Z"
+      },
+      "z500": {
+        "product": "extended-anomaly-z500",
+        "file_path": "forecast-maps/tendance/weekly-week4-z500.png",
+        "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/weekly-week4-z500.png",
+        "ecmwf_content_url": "https://charts.ecmwf.int/content/20261228221259-a181b3d2890c9451e4351d1da5406ffb5680d117.png",
+        "ecmwf_product_url": "https://charts.ecmwf.int/opencharts-api/v1/products/extended-anomaly-z500/?base_time=2026-12-28T00%3A00%3A00Z&valid_time=2027-01-25T00%3A00%3A00Z&projection=opencharts_eurasia",
+        "description": "Base time: Mon 28 Dec 2026 Valid time: Mon 18 Jan 2027 - Mon 25 Jan 2027 (+672h) Area : Eurasia",
+        "size_bytes": 1183871,
+        "sha256": "709ffa8eadcc4cd54e529ab6e4256a7c23fe66c9a92e67e659a67cb55f24edd5",
+        "chart_type": "weekly ensemble mean anomaly",
+        "valid_start_utc": "2027-01-18T00:00:00Z",
+        "valid_end_utc": "2027-01-25T00:00:00Z"
+      }
+    }
+  },
+  "note": "Official ECMWF weekly anomaly PNGs downloaded and validated for both weeks. No numeric anomaly magnitude or ensemble spread inferred from images; interpretation requires chart review.",
   "copyright": "© ECMWF — original product URLs and provenance provided.",
-  "alerts": [
-    "TimeoutError: The read operation timed out"
-  ]
+  "alerts": []
 }
