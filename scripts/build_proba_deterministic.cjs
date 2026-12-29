@@ -18,6 +18,21 @@ async function pace(points,fields){
  nextForecastAt=Date.now()+cost*200;reservedEquivalent+=cost;
  console.log('KFS_OPENMETEO_DETERMINISTIC reserved',reservedEquivalent.toFixed(1),'last',cost.toFixed(1));
 }
+// Preserve the nested Node/Undici error codes without logging request URLs or coordinates.
+function networkDiagnostic(error){
+ const entries=[],seen=new Set();
+ const walk=(e,depth=0)=>{
+  if(!e||typeof e!=='object'||seen.has(e)||depth>4||entries.length>=8)return;
+  seen.add(e);
+  const fields={};
+  for(const key of ['name','code','errno','syscall','status'])if(typeof e[key]==='string'||typeof e[key]==='number')fields[key]=String(e[key]).slice(0,80);
+  if(e.quota)fields.quota=true;
+  if(Object.keys(fields).length)entries.push(fields);
+  walk(e.cause,depth+1);
+  if(Array.isArray(e.errors))for(const child of e.errors)walk(child,depth+1);
+ };
+ walk(error);return JSON.stringify(entries);
+}
 const readyDomains={meteofrance_arome_france:['meteofrance_arome_france0025'],icon_eu:['dwd_icon_eu'],ecmwf_ifs025:['ecmwf_ifs025'],ncep_gfs_global:['ncep_gfs013','ncep_gfs025']};
 async function currentAvailability(id){
  const domains=readyDomains[id];if(!domains)return null;
@@ -29,7 +44,7 @@ async function currentAvailability(id){
   const stamps=rows.map(d=>Number(d.last_run_initialisation_time)),available=rows.map(d=>Number(d.last_run_availability_time));
   if(!stamps.every(Number.isFinite)||!available.every(Number.isFinite)||new Set(stamps).size!==1||available.some((v,i)=>v<stamps[i]||v*1000+600000>Date.now())||Date.now()-stamps[0]*1000>36*3600000)return false;
   return Math.max(...available)*1000+600000;
- }catch(e){console.warn(id,'metadata unavailable:',String(e).slice(0,120));return false;}
+ }catch(e){console.warn(id,'metadata unavailable:',String(e).slice(0,120),'KFS_OPENMETEO_CAUSE',networkDiagnostic(e));return false;}
 }
 
 function reduce(h,day,kind){
@@ -53,6 +68,8 @@ function reduce(h,day,kind){
 async function request(model,coords,days,fields){
  const q=new URLSearchParams({latitude:coords.map(x=>x[0]).join(','),longitude:coords.map(x=>x[1]).join(','),models:model,hourly:fields.join(','),forecast_days:String(days),timezone:'Europe/Paris',wind_speed_unit:'kmh'});
  await pace(coords.length,fields);
+ const started=Date.now();
+ try{
  const r=await fetch('https://api.open-meteo.com/v1/forecast?'+q,{signal:AbortSignal.timeout(25000)});
  if(r.status===429)throw Object.assign(Error('quota Open-Meteo'),{quota:true});
  if(!r.ok)throw Object.assign(Error('HTTP '+r.status),{status:r.status});
@@ -61,6 +78,7 @@ async function request(model,coords,days,fields){
  // Reject distant snapped grid points (particularly outside ICON-D2 coverage).
  const maxDistance=['meteofrance_arome_france','icon_d2'].includes(model)?0.25:0.6;
  return rows.map((v,i)=>Number.isFinite(v?.latitude)&&Number.isFinite(v?.longitude)&&Math.hypot(v.latitude-coords[i][0],(v.longitude-coords[i][1])*Math.cos(coords[i][0]*Math.PI/180))<=maxDistance?v:{});
+ }catch(e){console.warn('KFS_OPENMETEO_FAILURE',model,'points',coords.length,'fields',fields.length,'elapsed_ms',Date.now()-started,'KFS_OPENMETEO_CAUSE',networkDiagnostic(e));throw e;}
 }
 async function main(){
  const zones=JSON.parse(fs.readFileSync(path.join(root,'proba/points-ecmwf.json'),'utf8')).zones;
@@ -110,5 +128,5 @@ async function main(){
 }
 if(process.argv.includes('--self-test')){
  const date='2026-12-08',h={time:Array.from({length:24},(_,i)=>date+'T'+String(i).padStart(2,'0')+':00'),rain:Array(24).fill(1),snowfall:Array(24).fill(.7),temperature_2m:Array(24).fill(-2),weather_code:Array(24).fill(48)};
- const assert=require('node:assert/strict');assert.equal(reduce(h,date,'pluie'),24);assert.equal(reduce(h,date,'neige_chutes'),24);assert.equal(reduce(h,date,'gel'),-2);assert.equal(reduce(h,date,'verglas'),24);assert.equal(reduce(h,date,'neige'),null);h.rain[0]=null;assert.equal(reduce(h,date,'pluie'),null);console.log('Deterministic guidance tests passed');
+ const assert=require('node:assert/strict');const simulated=new TypeError('fetch failed',{cause:Object.assign(new Error('connect timeout'),{code:'UND_ERR_CONNECT_TIMEOUT',syscall:'connect'})});assert.match(networkDiagnostic(simulated),/UND_ERR_CONNECT_TIMEOUT/);assert.match(networkDiagnostic(simulated),/connect/);assert.doesNotMatch(networkDiagnostic(simulated),/connect timeout/);assert.equal(reduce(h,date,'pluie'),24);assert.equal(reduce(h,date,'neige_chutes'),24);assert.equal(reduce(h,date,'gel'),-2);assert.equal(reduce(h,date,'verglas'),24);assert.equal(reduce(h,date,'neige'),null);h.rain[0]=null;assert.equal(reduce(h,date,'pluie'),null);console.log('Deterministic guidance tests passed');
 }else main().catch(e=>{console.error(e);process.exitCode=1;});

@@ -32,8 +32,14 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/build_proba_deterministic.cjs --self-test
+      - name: Validate code without forecast downloads
+        if: github.event_name == 'push'
+        run: |
+          echo 'KFS code push: validation only; no forecast downloads'
       - run: node scripts/build_proba_deterministic.cjs
+        if: github.event_name != 'push'
       - name: Publier uniquement les donnees disponibles
+        if: github.event_name != 'push'
         run: |
           set -euo pipefail
           if [ ! -f proba/deterministic-guidance.json ]; then
