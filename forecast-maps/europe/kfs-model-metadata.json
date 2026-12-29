@@ -2,11 +2,11 @@
   "schema": 1,
   "model": "kfs",
   "label": "KFS (expérimental)",
-  "generated_utc": "2026-12-29T08:01:59.064768+00:00",
+  "generated_utc": "2026-12-29T11:54:17.912463+00:00",
   "publication_mode": "progressive",
-  "updated_steps": 15,
-  "finalized_steps": 15,
-  "run_utc": "2026-12-29T00:00:00+00:00",
+  "updated_steps": 1,
+  "finalized_steps": 1,
+  "run_utc": "2026-12-29T06:00:00+00:00",
   "step_hours": 24,
   "steps": [
     24,
@@ -91,7 +91,7 @@
   },
   "runs_utc": {
     "kfs": {
-      "24": "2026-12-29T00:00:00+00:00",
+      "24": "2026-12-29T06:00:00+00:00",
       "48": "2026-12-29T00:00:00+00:00",
       "72": "2026-12-29T00:00:00+00:00",
       "96": "2026-12-29T00:00:00+00:00",
@@ -110,16 +110,16 @@
   },
   "details": {
     "24": {
-      "generated_utc": "2026-12-29T06:04:34.551359+00:00",
+      "generated_utc": "2026-12-29T11:54:14.058759+00:00",
       "publication_status": "final",
-      "valid_utc": "2026-12-30T00:00:00+00:00",
+      "valid_utc": "2026-12-30T06:00:00+00:00",
       "weights": {
-        "ifs": 0.3470194464399812,
-        "aifs-single": 0.36894771842316554,
-        "gfs": 0.2840328351368533
+        "ifs": 0.3471046290652633,
+        "aifs-single": 0.3689648268553634,
+        "gfs": 0.2839305440793733
       },
       "bonus_model": null,
-      "normalized_spread": 0.239,
+      "normalized_spread": 0.233,
       "skill": {
         "status": "adaptive",
         "months": [
@@ -162,15 +162,15 @@
           "gfs": 0.2716545041323006
         },
         "convergence_component": {
-          "ifs": 0.3404369183832987,
-          "aifs-single": 0.3411337253290252,
-          "gfs": 0.3184293562876762
+          "ifs": 0.3408628315097089,
+          "aifs-single": 0.3412192674900146,
+          "gfs": 0.31791790100027645
         }
       },
       "runs_utc": {
-        "ifs": "2026-12-29T00:00:00+00:00",
-        "aifs-single": "2026-12-29T00:00:00+00:00",
-        "gfs": "2026-12-29T00:00:00+00:00"
+        "ifs": "2026-12-29T06:00:00+00:00",
+        "aifs-single": "2026-12-29T06:00:00+00:00",
+        "gfs": "2026-12-29T06:00:00+00:00"
       },
       "ifs_age_hours": 0,
       "ifs_resolution_deg": 0.5
@@ -1259,24 +1259,14 @@
     "336": "forecast-maps/europe/kfs-h336-grid.npz",
     "360": "forecast-maps/europe/kfs-h360-grid.npz"
   },
-  "source": "Native IFS, AIFS, GFS, GraphCast NOAA/CIRA (IFS initialization)",
-  "graphcast_source_url": "https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/2026/1228/GRAP_v100_IFS_2026122812_f000_f240_06.nc",
-  "graphcast_sources_by_step": {
-    "48": "https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/2026/1228/GRAP_v100_IFS_2026122812_f000_f240_06.nc",
-    "72": "https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/2026/1228/GRAP_v100_IFS_2026122812_f000_f240_06.nc",
-    "96": "https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/2026/1228/GRAP_v100_IFS_2026122812_f000_f240_06.nc",
-    "120": "https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/2026/1228/GRAP_v100_IFS_2026122812_f000_f240_06.nc",
-    "144": "https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/2026/1228/GRAP_v100_IFS_2026122812_f000_f240_06.nc",
-    "168": "https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/2026/1228/GRAP_v100_IFS_2026122812_f000_f240_06.nc",
-    "192": "https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/2026/1228/GRAP_v100_IFS_2026122812_f000_f240_06.nc",
-    "216": "https://noaa-oar-mlwp-data.s3.amazonaws.com/GRAP_v100_IFS/2026/1228/GRAP_v100_IFS_2026122812_f000_f240_06.nc"
-  },
-  "graphcast_max_hours": 216,
+  "source": "Native IFS, AIFS, GFS",
+  "graphcast_source_url": null,
+  "graphcast_sources_by_step": {},
+  "graphcast_max_hours": 0,
   "calculation_models": [
     "ifs",
     "aifs-single",
-    "gfs",
-    "graphcast"
+    "gfs"
   ],
   "style": "kfs-z500-v9",
   "skill_method": "50% trois mois complets / 30% dernier mois complet / 20% convergence actuelle; MAE gradients de pression appariés; expérimental",
