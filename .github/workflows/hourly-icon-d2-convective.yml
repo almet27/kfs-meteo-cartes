@@ -1,0 +1,43 @@
+name: KFS - Signaux convectifs ICON-D2
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '25 */3 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: kfs-hourly-icon-d2-convective
+  cancel-in-progress: false
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libeccodes-dev
+          pip install eccodes numpy Pillow
+      - name: Validate native graupel and WW codes
+        run: |
+          python -m py_compile scripts/build_hourly_icon_d2_convective.py
+          python scripts/build_hourly_icon_d2_convective.py
+      - name: Publish only validated data
+        run: |
+          set -euo pipefail
+          file=forecast-maps/france/hourly-web/icon-d2-convective.json
+          test -s "$file"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$file"
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'KFS : actualiser les signaux convectifs natifs ICON-D2'
+          for attempt in 1 2 3 4 5; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 5
+          done
+          exit 1
