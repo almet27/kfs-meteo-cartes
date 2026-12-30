@@ -1,0 +1,35 @@
+name: KFS Normandie raw radar pilot (research only)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/kfs-normandie-radar-pilot.yml'
+      - 'scripts/kfs_normandie_radar_pilot.py'
+permissions:
+  contents: read
+concurrency:
+  group: kfs-normandie-radar-pilot
+  cancel-in-progress: false
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --disable-pip-version-check numpy 'pandas==2.2.3' pyproj requests h5py pillow
+      - name: Run isolated pilot
+        env:
+          METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_API_KEY }}
+        run: python scripts/kfs_normandie_radar_pilot.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: normandie-radar-pilot
+          path: |
+            normandie-radar-pilot/report.json
+            normandie-radar-pilot/comparison.png
+          if-no-files-found: warn
+          retention-days: 7
