@@ -8,6 +8,7 @@ on:
     - cron: '7,22,37,52 * * * *'
 permissions:
   contents: write
+  id-token: write
 concurrency:
   group: mf-radar-hd-live
   cancel-in-progress: false
@@ -80,6 +81,23 @@ jobs:
         if: steps.catalog.outputs.skip != 'true'
       - run: python scripts/kfs_mf_radar_hd.py
         if: steps.catalog.outputs.skip != 'true'
+      - name: Send the verified new radar frame directly to KFS D1
+        if: steps.catalog.outputs.skip != 'true'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -r stamp name palette < <(python -c 'import json,datetime; d=json.load(open("mf-radar-preview/manifest.json")); t=datetime.datetime.fromisoformat(d["valid_utc"]); print(d["valid_utc"],t.strftime("%Y%m%d%H%M"),d["palette"])')
+          token="$(python - <<'PY'
+          import urllib.request, urllib.parse, os, json
+          audience='https://kfs-meteo.fr/api/mf-radar-direct-test/publish'
+          url=os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']+'&audience='+urllib.parse.quote(audience,safe='')
+          req=urllib.request.Request(url,headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+          print(json.load(urllib.request.urlopen(req,timeout=8))['value'])
+          PY
+          )"
+          echo "::add-mask::$token"
+          curl -sS --fail-with-body --max-time 12 -H "Authorization: Bearer $token" -F "observation=$stamp" -F "palette=$palette" -F "730=@mf-radar-preview/radar-$name-730.png" -F "1460=@mf-radar-preview/radar-$name-1460.png" -F "2920=@mf-radar-preview/radar-$name-2920.png" -w '\nDirect D1 upload: %{http_code} in %{time_total}s\n' https://kfs-meteo.fr/api/mf-radar-direct-test/publish
       - name: Publish rolling radar snapshot independently of release API
         if: steps.catalog.outputs.skip != 'true'
         env:
