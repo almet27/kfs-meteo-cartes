@@ -38,7 +38,7 @@ jobs:
             git archive FETCH_HEAD | tar -x -C radar-live-snapshot
           fi
           python3 - <<'PY'
-          import json, os, urllib.request
+          import json, os, urllib.request, time
           from pathlib import Path
           from datetime import datetime, timezone, timedelta
           from urllib.parse import urlparse, parse_qs
@@ -47,10 +47,18 @@ jobs:
               p=Path('radar-live-snapshot')
               old=json.loads((p/'manifest.json').read_text())
               req=urllib.request.Request('https://public-api.meteofrance.fr/public/DPRadar/v1/mosaiques/METROPOLE/observations/LAME_D_EAU',headers={'apikey':os.environ['METEOFRANCE_API_KEY']})
-              with urllib.request.urlopen(req,timeout=12) as response:
-                  links=[l for l in json.load(response)['links'] if l.get('rel','').endswith('/data') and parse_qs(urlparse(l['href']).query).get('maille')==['500']]
-              if len(links)!=1: raise ValueError('Unexpected catalog')
-              t=datetime.fromisoformat(links[0]['validity_time'].replace('Z','+00:00'))
+              expected=datetime.now(timezone.utc).replace(second=0,microsecond=0)
+              expected-=timedelta(minutes=expected.minute%5)
+              t=None
+              for attempt in range(7):
+                  with urllib.request.urlopen(req,timeout=8) as response:
+                      links=[l for l in json.load(response)['links'] if l.get('rel','').endswith('/data') and parse_qs(urlparse(l['href']).query).get('maille')==['500']]
+                  if len(links)!=1: raise ValueError('Unexpected catalog')
+                  t=datetime.fromisoformat(links[0]['validity_time'].replace('Z','+00:00'))
+                  if t>=expected or t>datetime.fromisoformat(old['derniere_observation_utc']): break
+                  if attempt<6:
+                      print('Waiting for next official radar:',expected.isoformat(),'catalog:',t.isoformat(),flush=True)
+                      time.sleep(15)
               name=t.strftime('%Y%m%d%H%M')
               skip=(old.get('schema')==1 and datetime.fromisoformat(old['derniere_observation_utc'])==t and timedelta(0)<=datetime.now(timezone.utc)-t<=timedelta(minutes=12) and all((p/f'radar-{name}-{w}.png').is_file() for w in (730,1460,2920)))
               print('Official radar catalog:',t.isoformat(),'already published:',skip,flush=True)
