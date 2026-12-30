@@ -22,8 +22,12 @@ GROUPS=[(0,6),(7,12),(13,18),(19,24),(25,30),(31,36),(37,42),(43,48)]
 NAME=re.compile(r"arome__0025__SP1__(\d{2})H(\d{2})H__(\d{4}-\d{2}-\d{2}T\d{2}[:%]?(?:3A)?00[:%]?(?:3A)?00Z)\.grib2",re.I)
 
 def get_catalog():
-    with urlopen(Request(CATALOG,headers=UA),timeout=30) as r:
-        doc=json.load(r)
+    try:
+        with urlopen(Request(CATALOG,headers=UA),timeout=20) as r:
+            doc=json.load(r)
+    except Exception as exc:
+        print("KFS_AROME_CATALOG_PENDING",str(exc)[:160],flush=True)
+        doc={}
     cycles={}
     for item in doc.get("resources",[]):
         raw=unquote(str(item.get("title",""))+" "+str(item.get("url","")))
@@ -44,17 +48,23 @@ def get_catalog():
     anchor=now.replace(hour=now.hour//3*3,minute=0,second=0,microsecond=0)
     # Probe the current 3-hour cycle even before the rolling catalog lists it.
     recent=sorted(set(recent+[anchor-timedelta(hours=3*i) for i in range(0,6)]),reverse=True)
-    def direct(run,bounds):
+    def direct(run,bounds,host):
         stamp=run.strftime("%Y-%m-%dT%H:00:00Z")
         a,b=bounds
-        return f"https://object.data.gouv.fr/meteofrance-pnt/pnt/{stamp}/arome/0025/SP1/arome__0025__SP1__{a:02d}H{b:02d}H__{stamp}.grib2"
+        return f"{host}/pnt/{stamp}/arome/0025/SP1/arome__0025__SP1__{a:02d}H{b:02d}H__{stamp}.grib2"
     def probe(run,bounds):
-        uri=cycles.get(run,{}).get(bounds) or direct(run,bounds)
-        try:
-            with urlopen(Request(uri,headers=UA,method="HEAD"),timeout=12) as r:
-                if r.status==200 and int(r.headers.get("Content-Length","0"))>1000:return bounds,uri
-        except Exception as exc:
-            print("KFS_AROME_SLOT_PENDING",run.isoformat(),bounds,str(exc)[:110],flush=True)
+        # The original Météo-France object store retains all dated SP1 slots,
+        # whereas catalog links can lag or fail when the rolling slots rotate.
+        candidates=[direct(run,bounds,"https://meteofrance-pnt.s3.rbx.io.cloud.ovh.net"),
+                    cycles.get(run,{}).get(bounds),
+                    direct(run,bounds,"https://object.data.gouv.fr/meteofrance-pnt")]
+        for uri in dict.fromkeys(u for u in candidates if u):
+            try:
+                with urlopen(Request(uri,headers=UA,method="HEAD"),timeout=8) as r:
+                    if r.status==200 and int(r.headers.get("Content-Length","0"))>1000:return bounds,uri
+            except Exception:
+                continue
+        print("KFS_AROME_SLOT_PENDING",run.isoformat(),bounds,flush=True)
         return bounds,None
     # Prefer freshness over maximum range. Require contiguous H+0..H+18
     # and at least 12 hours of future coverage; never mix different runs.
@@ -214,8 +224,9 @@ def publish_hourly_sky(grid,rows,precip,snow,run,horizon):
     points=np.column_stack((gx[mask],gy[mask])).round(4).tolist()
     times=[];data=[]
     for h in range(1,horizon+1):
-        if ("cloud",h) not in rows:continue
-        t=rows["temp",h][0][y,x];c=rows["cloud",h][0][y,x]
+        t=rows["temp",h][0][y,x]
+        # A missing cloud field must not suppress the validated hourly gusts.
+        c=rows["cloud",h][0][y,x] if ("cloud",h) in rows else np.full_like(t,np.nan)
         p=precip[h][y,x]
         solid=snow[h][y,x] if snow is not None else np.full_like(p,np.nan)
         # Cloud cover, not the absence of precipitation, determines the sky.
@@ -229,9 +240,10 @@ def publish_hourly_sky(grid,rows,precip,snow,run,horizon):
         def clean(a,digits):return [round(float(v),digits) if np.isfinite(v) else None for v in a]
         gust=rows["gust",h][0][y,x]
         gust=np.where((gust>=0)&(gust<=300),gust,np.nan)
+        if np.isfinite(gust).mean()<.8:raise RuntimeError(f"Insufficient native gust coverage H+{h}")
         data.append(list(zip(clean(t,1),clean(p,2),clean(code,0),clean(gust,1))))
         times.append(iso(run+timedelta(hours=h)))
-    if len(times)<12 or len(points)<400:raise RuntimeError("Insufficient hourly native sky coverage")
+    if len(times)!=horizon or len(times)<12 or len(points)<400:raise RuntimeError("Insufficient contiguous hourly native sky/gust coverage")
     now=datetime.now(timezone.utc).replace(minute=0,second=0,microsecond=0)
     future=[i for i,t in enumerate(times) if now<datetime.fromisoformat(t.replace("Z","+00:00"))<=now+timedelta(hours=24)]
     if len(future)<6 or not any(sum(v[2] is not None for v in data[i])>=len(points)*.5 for i in future):raise RuntimeError("Insufficient future weather codes")
