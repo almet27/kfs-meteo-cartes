@@ -12,10 +12,10 @@ from pyproj import CRS,Transformer
 from PIL import Image
 BASE='https://public-api.meteofrance.fr/public/DPRadar/v1/'
 OUT=Path('mf-radar-preview')
-LEVELS=[.1,.3,1,3,8,15,30]
-PALETTE='piaf-wcs-v1'
-# Preserve the calibrated levels and alpha codes; only improve the display palette.
-COLORS=[(72,61,138,190),(33,28,201,210),(0,163,224,230),(0,130,185,235),(255,221,0,245),(255,129,0,250),(193,0,0,255)]
+LEVELS=[0.1,0.2,0.3,0.4,0.6,0.7,0.9,1,1.5,2,3,5,8,12,15,20,30,50,80,120,200,350,650]
+PALETTE='kfs-mf-observed-v2'
+# More observed-rate classes; keep the established 7 alpha bands for phase and echo analysis.
+COLORS=[(72,61,138,190),(81,74,180,190),(33,28,201,210),(52,63,228,210),(34,102,231,210),(22,137,239,210),(42,186,245,210),(0,163,224,230),(0,195,214,230),(0,228,173,230),(0,130,185,235),(24,185,87,235),(255,221,0,245),(255,180,0,245),(255,129,0,250),(245,75,8,250),(193,0,0,255),(166,0,56,255),(135,0,120,255),(183,0,180,255),(255,76,207,255),(255,196,239,255),(255,243,250,255)]
 def txt(x):return x.decode() if isinstance(x,bytes) else str(x)
 def time(a,d,t):return datetime.strptime(txt(a[d])+txt(a[t]),'%Y%m%d%H%M%S').replace(tzinfo=timezone.utc)
 def get():
@@ -73,7 +73,7 @@ def render(parsed,width,height):
     # preserves source detail at department zoom; never extrapolate.
     lon,lat=np.meshgrid(-5.8+(np.arange(width)+.5)*730/width/46,51.6-(np.arange(height)+.5)*735/height/65)
     mm,q=sample(parsed,lon,lat)
-    idx=np.searchsorted(LEVELS,np.nan_to_num(mm,nan=0)*12,side='right')
+    idx=np.searchsorted(LEVELS,np.round(np.nan_to_num(mm,nan=0)*12,2),side='right')
     pal=np.array([(0,0,0,0)]+COLORS,dtype=np.uint8)
     rgba=pal[idx];rgba[~np.isfinite(mm)]=(125,145,160,100)
     return Image.fromarray(rgba)
