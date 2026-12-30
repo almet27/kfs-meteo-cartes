@@ -33,7 +33,7 @@ jobs:
           curl -fsS --max-time 10 "https://kfs-meteo.fr/api/mf-radar-direct-test/manifest.json" -o /tmp/direct-manifest.json
           python -c 'import json; print("Direct manifest:",json.load(open("/tmp/direct-manifest.json"))["derniere_observation_utc"])'
           for width in 730 1460 2920; do
-            curl -fsS --max-time 15 "https://kfs-meteo.fr/api/mf-radar-direct-test/radar-$name-$width.png" -o /tmp/fetched-$width.png
+            curl -fsS --max-time 15 --retry 3 --retry-all-errors --retry-delay 1 "https://kfs-meteo.fr/api/mf-radar-direct-test/radar-$name-$width.png?v=pilot-${GITHUB_RUN_ID}" -o /tmp/fetched-$width.png
             cmp "radar-$name-$width.png" "/tmp/fetched-$width.png"
             echo "PNG $width exact byte match"
           done
