@@ -6,7 +6,8 @@ on:
       - scripts/build_hourly_web.py
       - .github/workflows/hourly-web.yml
   schedule:
-    - cron: '25 */3 * * *'
+    # Check metadata hourly; unchanged cycles skip every forecast request.
+    - cron: '25 * * * *'
 permissions:
   contents: write
 concurrency:
