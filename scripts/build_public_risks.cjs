@@ -107,7 +107,7 @@ function kfsAlertWindDistance(a,b){
 function kfsAlertWindExtent(row){
  const v=row.values.vent;if(!v||v.level!==4)return;
  const points=(row.windEvidence||[]).filter(p=>p.amount>=150);
- const supported=points.some((p,i)=>points.slice(i+1).some(q=>kfsAlertWindDistance(p,q)>=15));
+ const supported=points.some((p,i)=>points.slice(i+1).some(q=>kfsAlertWindDistance(p,q)>=10&&kfsAlertWindDistance(p,q)<=25));
  if(!supported)row.values.vent={...v,level:3,extremeUnconfirmed:true};
 }
 function kfsAlertSpatialExtent(row){
@@ -120,8 +120,9 @@ function kfsAlertSpatialExtent(row){
   let level=v.level;
   while(level>=1){
    const high=pts.filter(p=>p.level>=level),lower=pts.filter(p=>p.level<level);
+   if(['vent','pluie'].includes(type)&&level>=2){if(pair(high,10,25))break;level--;continue;}
    if(!high.length||!lower.length)break;
-   if(pair(high,level===4&&type==='vent'?15:5,25))break;
+   if(pair(high,5,25))break;
    // For severe signals, absence of corroboration is not evidence of absence:
    // require at least two spatially distinct lower samples near EACH high point.
    if(level>=2&&!high.every(p=>pair(lower.filter(q=>kfsAlertWindDistance(p,q)<=25))))break;
