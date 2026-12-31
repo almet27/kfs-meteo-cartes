@@ -78,7 +78,7 @@ def needs_new_run(previous,available):
         return True
     return any(v["availability_time"]+AVAILABILITY_LAG>stamp for v in available.values())
 
-def charge_forecast(url):
+def charge_forecast(url, retry_handshake=True):
     """Persist conservative per-workflow budget before every forecast HTTP attempt."""
     check_quota()
     cost=forecast_cost(url)
@@ -100,7 +100,16 @@ def charge_forecast(url):
     tmp.write_text(json.dumps({"day":day,"used":round(used+cost,3)}))
     tmp.replace(path)
     print(f"KFS_OPENMETEO_BUDGET day={day} reserved={used+cost:.1f}/{HOURLY_BUDGET:.0f} last={cost:.1f}",flush=True)
-    return get(url)
+    try:
+        return get(url)
+    except OSError as exc:
+        # A TLS handshake timeout precedes a usable HTTP response. Retry once,
+        # with the same persisted charge/cooldown and pacing; never retry HTTP errors.
+        if retry_handshake and not isinstance(exc, HTTPError) and "handshake operation timed out" in str(exc).lower():
+            print("KFS_OPENMETEO_HANDSHAKE_RETRY (one charged attempt)",flush=True)
+            time.sleep(3)
+            return charge_forecast(url, retry_handshake=False)
+        raise
 
 def inside(x,y,ring):
     flag=False
