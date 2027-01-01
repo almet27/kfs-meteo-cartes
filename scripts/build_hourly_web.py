@@ -301,7 +301,7 @@ def snowline_model_evidence(now):
                         solid.append((x,y,z))
                     if solid:hours[stamp]=solid
                 groups[name]=hours
-            result[model]={"cycle":cycle,"massifs":groups}
+            result[model]={"cycle":cycle,"fetched_utc":d["fetched_utc"],"massifs":groups}
         except (ValueError,TypeError,KeyError,IndexError,OverflowError):continue
     return result
 
@@ -324,7 +324,7 @@ def snowline_crosscheck(base,name,stamp,cycle,evidence):
             if alt<=base-200:pairs.append((alt,ma,mb,round(z),round(Z)))
     if not pairs:return base,None
     alt,ma,mb,z,Z=min(pairs)
-    return alt,{"base_m":base,"models":sorted(set((ma,mb))),"support_m":[z,Z]}
+    return alt,{"base_m":base,"models":sorted(set((ma,mb))),"support_m":[z,Z],"valid_until":min((parse(evidence[model]["fetched_utc"])+timedelta(seconds=SNOWLINE_TTL)).isoformat() for model in {ma,mb})}
 
 def compose_snowline(components,now,evidence):
     active={}
