@@ -174,7 +174,17 @@ def gust_gap_slot(previous,base,attempted):
     for k in range(6,0,-1):
         t=base-timedelta(minutes=6*k)
         if min(observed)<t and t not in observed and ("infrahoraire-6m",t) not in attempted:return t
-    return None
+    # A globally available packet may still be missing individual stations.
+    # Retry a partial slot once, using the existing single backfill allowance.
+    retried={stamp({"validity_time":t}) for t in previous.get("web_gust10_backfill_attempts",[])}
+    active=[r for r in hist.get("stations",[]) if len(r)>3 and sum(isinstance(v,(int,float)) for v in r[3])>=2]
+    choices=[]
+    for i,ts in enumerate(times):
+        t=stamp({"validity_time":ts})
+        if not t or t>=base or base-t>timedelta(minutes=30) or t in retried or ("infrahoraire-6m",t) in attempted:continue
+        missing=sum(i>=len(r[3]) or not isinstance(r[3][i],(int,float)) for r in active)
+        if missing>=3:choices.append((missing,t))
+    return max(choices)[1] if choices else None
 
 def gust10_from_packet(data,names,now,requested):
     rows=[]
@@ -203,21 +213,25 @@ def retain_recent_hours(doc,previous,now):
     doc["web_hourly"]=list(rows.values());return doc
 
 def previous_snapshot(now):
-    from urllib.request import urlopen
-    base="https://raw.githubusercontent.com/almet27/kfs-meteo-cartes/"
-    # The initial recovery reference is a verified observed snapshot, never a forecast.
-    refs=["kfs-live-stations-snapshot"]
-    if now<datetime(2027,1,1,11,30,tzinfo=timezone.utc):
-        refs.append("8d760bcff787f99f9a150d99b9078cbb38ca86ac")
-    for ref in refs:
-        try:
-            with urlopen(base+ref+"/live-temperatures.json?v="+str(int(now.timestamp())//60),timeout=5) as response:
-                d=json.load(response)
-            if d.get("web_gusts_schema")==1 and isinstance(d.get("web_gusts"),list) and d["web_gusts"]:
-                return d
-        except (OSError,ValueError,TypeError):
-            pass
-    return {}
+    """Read the actual preceding Git commit, not a CDN-cached rolling branch."""
+    import subprocess
+    ref="refs/heads/kfs-live-stations-snapshot"
+    try:
+        # The Actions checkout already has an authenticated origin. A direct Git
+        # fetch observes the exact branch tip and keeps the snapshot atomically.
+        subprocess.run(["git","fetch","--depth=1","--no-tags","origin",ref],
+                       check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=18)
+        sha=subprocess.check_output(["git","rev-parse","FETCH_HEAD"],timeout=5,text=True).strip()
+        raw=subprocess.check_output(["git","show",sha+":live-temperatures.json"],timeout=8)
+        d=json.loads(raw)
+        if d.get("web_gusts_schema")!=1 or not isinstance(d.get("web_gusts"),list) or not d["web_gusts"]:
+            raise ValueError("invalid previous observation snapshot")
+        print("LIVE_PREVIOUS_SNAPSHOT",sha,d.get("generated_utc"),flush=True)
+        return d
+    except (OSError,ValueError,TypeError,subprocess.SubprocessError) as exc:
+        # Do not publish a snapshot that silently drops already measured history.
+        # The next normal scheduled run retries the atomic source.
+        raise RuntimeError("Previous live snapshot unavailable; preserving published history") from exc
 
 def main():
     parser=argparse.ArgumentParser()
@@ -324,6 +338,9 @@ def main():
         print("LIVE_GUST10_RECOVERED",gap.isoformat(),len(recovered),"valid raf10",flush=True)
     doc=retain_gust10_history(retain_recent_hours(retain_recent_gusts(doc,previous,now),previous,now),previous,now)
     doc=retain_daily_gust_peaks(doc,previous,now)
+    attempts={t for t in previous.get("web_gust10_backfill_attempts",[]) if (p:=stamp({"validity_time":t})) and timedelta(0)<=now-p<=timedelta(minutes=90)}
+    if gap is not None:attempts.add(gap.isoformat().replace("+00:00","Z"))
+    doc["web_gust10_backfill_attempts"]=sorted(attempts)
     doc.pop("_gust10_backfill",None)
     print("LIVE_GUSTS",fresh,"received,",len(doc["web_gusts"]),"published;",len(doc["web_gusts_10m"]),"10-minute readings",flush=True)
     out=Path("station-live");out.mkdir(exist_ok=True)
