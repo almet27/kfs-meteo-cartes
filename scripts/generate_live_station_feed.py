@@ -85,7 +85,11 @@ def retain_recent_gusts(doc, previous, now):
         t=stamp({"validity_time":row[5]})
         return (t is not None and timedelta(0)<=now-t<=timedelta(minutes=90)
                 and isinstance(row[2],(int,float)) and math.isfinite(row[2]) and 0<=row[2]<=250)
-    rows={tuple(r[:2])+ (r[4],):r for r in doc["web_gusts"] if valid(r)}
+    rows={}
+    for r in doc["web_gusts"]:
+        if not valid(r):continue
+        key=tuple(r[:2])+(r[4],);old=rows.get(key)
+        if old is None or stamp({"validity_time":r[5]})>stamp({"validity_time":old[5]}):rows[key]=r
     for r in previous.get("web_gusts",[]):
         if not valid(r) or not r[4]:
             continue
@@ -121,7 +125,7 @@ def retain_gust10_history(doc,previous,now):
     for r in history.get("stations",[]):
         if isinstance(r,list) and len(r)==4:
             for t,v in zip(history.get("times",[]),r[3]):accept(r[0],r[1],r[2],t,v)
-    for r in doc.get("web_gusts_10m",[]):
+    for r in doc.get("web_gusts_10m",[])+doc.get("_gust10_backfill",[]):
         if isinstance(r,list) and len(r)==6:accept(r[0],r[1],r[4],r[5],r[2])
     if points:
         last=max(max(p) for p in points.values())
@@ -129,6 +133,36 @@ def retain_gust10_history(doc,previous,now):
         doc["web_gust10_history"]={"schema":1,"times":[t.isoformat().replace("+00:00","Z") for t in times],"stations":[[*key,[p.get(t) for t in times]] for key,p in points.items()]}
     else:doc["web_gust10_history"]={"schema":1,"times":[],"stations":[]}
     return doc
+
+def gust_gap_slot(previous,base,attempted):
+    hist=previous.get("web_gust10_history") or {}
+    times=hist.get("times") or []
+    counts=[sum(1 for r in hist.get("stations",[]) if len(r)>3 and i<len(r[3]) and isinstance(r[3][i],(int,float))) for i in range(len(times))]
+    observed={stamp({"validity_time":t}) for t,n in zip(times,counts) if n>=100}
+    if not observed:return None
+    # Backfill one missed slot, at most 36 minutes old, from the last successful packet.
+    # Older history is still provided by the official hourly feed.
+    last=max(observed);start=max(base-timedelta(minutes=36),last+timedelta(minutes=6))
+    for k in range(6):
+        t=start+timedelta(minutes=6*k)
+        if t>=base:break
+        if t not in observed and ("infrahoraire-6m",t) not in attempted:return t
+    # A missing gap before a newer available packet also matters for record maxima.
+    for k in range(6,0,-1):
+        t=base-timedelta(minutes=6*k)
+        if min(observed)<t and t not in observed and ("infrahoraire-6m",t) not in attempted:return t
+    return None
+
+def gust10_from_packet(data,names,now,requested):
+    rows=[]
+    for sid,(lon,lat,p) in data.items():
+        t=stamp(p)
+        if t!=requested or not timedelta(0)<=now-t<=timedelta(minutes=90) or not (-5.8<=lon<=10 and 41.1<=lat<=51.6):continue
+        v=m.kmh(p.get("raf10"));direction=m.wind_bearing(p.get("ddraf10"))
+        if v is None:v=m.kmh(p.get("fxi10"));direction=m.wind_bearing(p.get("dxi10"))
+        if v is None or not 0<=v<=250:continue
+        rows.append([round(lon,4),round(lat,4),v,direction,names.get(str(sid).zfill(8),"")[:40],t.isoformat().replace("+00:00","Z")])
+    return rows
 
 def retain_recent_hours(doc,previous,now):
     rows={}
@@ -189,10 +223,16 @@ def main():
         d=retain_gust10_history(d,{},now)
         assert d["web_gust10_history"]["stations"][0][3][-1]==79.2
         assert d["web_gust10_history"]["stations"][0][3][-2] is None
+        hist={"web_gust10_history":{"times":[snap.isoformat()],"stations":[[i,48,"x",[70]] for i in range(100)]}}
+        assert gust_gap_slot(hist,snap+timedelta(minutes=18),set())==snap+timedelta(minutes=6)
+        assert gust_gap_slot(hist,snap+timedelta(minutes=18),{("infrahoraire-6m",snap+timedelta(minutes=6))})==snap+timedelta(minutes=12)
         print("Compact live observations tests passed")
         return
     auth=m.token()
     now=datetime.now(timezone.utc)
+    previous=previous_snapshot(now)
+    attempted=set()
+    extra={};gap=None
     # Météo-France publishes six-minute packets at six-minute cadence.
     # Try the most recent normal slot, falling back only when unavailable.
     base=now-timedelta(minutes=6)
@@ -202,6 +242,7 @@ def main():
     # A delayed or incomplete six-minute packet must not block the Live feed.
     # Keep the actual observation timestamps and the existing freshness checks.
     def packet(period, when):
+        attempted.add((period,when))
         from urllib.request import Request, urlopen
         from urllib.parse import urlencode
         query=urlencode({"format":"geojson","date":when.strftime("%Y-%m-%dT%H:%M:%SZ")})
@@ -236,6 +277,10 @@ def main():
                     current=candidate
                 if count_fresh(current)>=100:
                     break
+        gap=gust_gap_slot(previous,base,attempted)
+        if gap is not None:
+            extra=packet("infrahoraire-6m",gap)
+            print("LIVE_GUST10_BACKFILL",gap.isoformat(),len(extra),"stations",flush=True)
         hourly=hourly_future.result()
     if count_fresh(current)<100 and count_fresh(hourly)>=100:
         print("Live: using actual recent hourly observations as fallback",flush=True)
@@ -247,8 +292,15 @@ def main():
     now=datetime.now(timezone.utc)
     doc=build(current,hourly,names,elevations,now)
     fresh=len(doc["web_gusts"])
-    previous=previous_snapshot(now)
+    if gap is not None and extra:
+        recovered=gust10_from_packet(extra,names,now,gap)
+        doc["_gust10_backfill"]=recovered
+        doc["web_gusts_recent_peaks"].extend(recovered)
+        doc["web_gusts"].extend(recovered)
+        doc["web_gusts_10m"].extend(recovered)
+        print("LIVE_GUST10_RECOVERED",gap.isoformat(),len(recovered),"valid raf10",flush=True)
     doc=retain_gust10_history(retain_recent_hours(retain_recent_gusts(doc,previous,now),previous,now),previous,now)
+    doc.pop("_gust10_backfill",None)
     print("LIVE_GUSTS",fresh,"received,",len(doc["web_gusts"]),"published;",len(doc["web_gusts_10m"]),"10-minute readings",flush=True)
     out=Path("station-live");out.mkdir(exist_ok=True)
     (out/"live-temperatures.json").write_text(json.dumps(doc,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
