@@ -14,7 +14,6 @@ MODELS={"arome":"meteofrance_arome_france","gfs":"gfs_global","ifs":"ecmwf_ifs02
 MODEL_DOMAINS={"arome":("meteofrance_arome_france0025",),
                "gfs":("ncep_gfs013","ncep_gfs025"),
                "ifs":("ecmwf_ifs025",)}
-SNOWLINE_DOMAINS=("dwd_icon_eu","ncep_gfs013","ncep_gfs025")
 METADATA_BASE="https://api.open-meteo.com/data/"
 AVAILABILITY_LAG=600  # Open-Meteo recommends 10 minutes for replica consistency.
 HOURLY_BUDGET=6500.0  # conservative equivalent-call ceiling, this workflow only
@@ -234,54 +233,157 @@ def build(name,code,pts,source_runs=None):
         doc["source_runs"]=source_runs
     tmp=OUT/(name+".tmp");tmp.write_text(json.dumps(doc,separators=(",",":"),allow_nan=False));tmp.replace(OUT/(name+".json"))
     print(name,len(pts),len(good),"hours", {f:sum(r[i][FIELDS.index(f)] is not None for r in rows for i in good) for f in STORM_FIELDS},flush=True)
-# Small mountain snow-line bulletin: no full additional grid, retain prior snapshot on quota.
+# Each source has its own cycle and timestamp. Dry ICON hours also count as
+# coverage, so GFS cannot accidentally put snow back into a dry ICON hour.
 SNOWLINE_MASSIFS=[("Alpes",6.5,45.4,4800),("Pyrénées",1.3,42.7,3400),("Jura",6.2,46.6,1720),("Vosges",7.0,47.9,1424),("Massif central",2.7,45.2,1885),("Corse",9.1,42.3,2700)]
-def snowline_snapshot(icon,gfs,now):
-    if not isinstance(icon,list): icon=[]
-    if not isinstance(gfs,list): gfs=[]
-    if len(icon)!=len(SNOWLINE_MASSIFS) and len(gfs)!=len(SNOWLINE_MASSIFS): raise ValueError("Snowline source unavailable")
-    result=[];valid_hours=0
-    for i,(name,lon,lat,summit) in enumerate(SNOWLINE_MASSIFS):
+SNOWLINE_RADIUS={"Alpes":125,"Pyrénées":155,"Jura":75,"Vosges":75,"Massif central":130,"Corse":85}
+SNOWLINE_SOURCES={"icon":(("dwd_icon_eu",),"dwd-icon","icon_eu","snowfall_height",0),
+                  "gfs":(("ncep_gfs013","ncep_gfs025"),"forecast","gfs_seamless","freezing_level_height",300)}
+SNOWLINE_TTL=12*3600
+def snowline_component(docs,source,source_runs,now):
+    if not isinstance(docs,list) or len(docs)!=len(SNOWLINE_MASSIFS):raise ValueError("Snowline source incomplete")
+    _,_,_,field,offset=SNOWLINE_SOURCES[source]
+    massifs={}
+    for (name,lon,lat,summit),doc in zip(SNOWLINE_MASSIFS,docs):
+        h=doc.get("hourly",{});units=doc.get("hourly_units",{})
+        f=field if field in h else field+"_gfs_seamless"
+        p="precipitation" if "precipitation" in h else "precipitation_gfs_seamless"
+        if units.get(f)!="m" or units.get(p)!="mm":raise ValueError("Snowline units invalid")
         series={}
-        for docs,field,source,offset in [(gfs,"freezing_level_height","gfs",300),(icon,"snowfall_height","icon",0)]:
-            if len(docs)!=len(SNOWLINE_MASSIFS): continue
-            doc=docs[i];h=doc.get("hourly",{});units=doc.get("hourly_units",{})
-            f=field if field in h else field+"_gfs_seamless";p="precipitation" if "precipitation" in h else "precipitation_gfs_seamless"
-            if units.get(f)!="m" or units.get(p)!="mm": continue
-            for t,v,rain in zip(h.get("time",[]),h.get(f,[]),h.get(p,[])):
-                if not numeric(v) or not -500<=v<=6500 or not numeric(rain): continue
-                valid_hours+=1
-                stamp=t+"Z"
-                # Direct ICON snow line supersedes the global estimate, including dry hours.
-                series.pop(stamp,None)
-                alt=max(0,v-offset)
-                if rain>=.1 and alt<summit:
-                    series[stamp]=[int(math.floor(alt/100+.5)*100),source]
-        result.append({"name":name,"lon":lon,"lat":lat,"values":series})
-    if valid_hours<24*len(SNOWLINE_MASSIFS): raise ValueError("Snowline source incomplete or invalid")
-    return {"schema":1,"fetched_utc":now.isoformat(),"massifs":result}
-def build_snowline(source_runs=None):
-    now=datetime.now(timezone.utc)
-    def read(endpoint,model,fields):
-        check_quota()
-        q=urlencode({"latitude":",".join(str(p[2]) for p in SNOWLINE_MASSIFS),"longitude":",".join(str(p[1]) for p in SNOWLINE_MASSIFS),"hourly":fields,"models":model,"forecast_days":7,"timezone":"GMT","cell_selection":"land"})
-        try:return charge_forecast("https://api.open-meteo.com/v1/"+endpoint+"?"+q)
-        except HTTPError as e: record_quota(e);raise
-    # Do not publish a partial replacement over a complete existing bulletin.
-    icon=[];gfs=[]
-    try: icon=read("dwd-icon","icon_eu","snowfall_height,precipitation")
-    except Exception as e: print("snowline ICON unavailable:",str(e)[:180],flush=True)
-    try: gfs=read("forecast","gfs_seamless","freezing_level_height,precipitation")
-    except Exception as e: print("snowline GFS unavailable:",str(e)[:180],flush=True)
-    if previous_snapshot("snowline") and (len(icon)!=len(SNOWLINE_MASSIFS) or len(gfs)!=len(SNOWLINE_MASSIFS)):
-        raise ValueError("Incomplete new snowline; previous bulletin retained")
-    doc=snowline_snapshot(icon,gfs,now)
-    if source_runs and len(icon)==len(SNOWLINE_MASSIFS) and len(gfs)==len(SNOWLINE_MASSIFS):
-        if run_identity(model_metadata(SNOWLINE_DOMAINS))!=run_identity(source_runs):
-            raise ValueError("Snowline source changed during download; previous file retained")
-        doc["source_runs"]=source_runs
-    tmp=OUT/"snowline.tmp";tmp.write_text(json.dumps(doc,separators=(",",":"),allow_nan=False));tmp.replace(OUT/"snowline.json")
-    print("snowline",len(doc["massifs"]),"massifs",flush=True)
+        for t,v,rain in zip(h.get("time",[]),h.get(f,[]),h.get(p,[])):
+            if not numeric(v) or not -500<=v<=6500 or not numeric(rain) or rain<0:continue
+            stamp=t+"Z"
+            alt=max(0,v-offset)
+            series[stamp]=int(math.floor(alt/100+.5)*100) if rain>=.1 and alt<summit else None
+        if sum(parse(t)>=now.replace(minute=0,second=0,microsecond=0) for t in series)<24:raise ValueError(name+": insufficient future coverage")
+        massifs[name]=series
+    return {"fetched_utc":now.isoformat(),"source_runs":source_runs,"massifs":massifs}
+
+def snowline_wet_bulb(t,rh):
+    e=6.112*math.exp(17.67*t/(t+243.5))*rh/100
+    lo=t-40;hi=t
+    for _ in range(20):
+        m=(lo+hi)/2
+        if 6.112*math.exp(17.67*m/(m+243.5))-.00066*(1+.00115*m)*1013.25*(t-m)>e:hi=m
+        else:lo=m
+    return (lo+hi)/2
+
+def snowline_model_evidence(now):
+    """Reuse verified hourly grids, no extra provider calls; actual solid phase only."""
+    result={}
+    for model in ("ifs","gfs","arome"):
+        d=previous_snapshot(model)
+        if not d:continue
+        try:
+            age=(now-parse(d["fetched_utc"])).total_seconds()
+            runs=d["source_runs"]
+            if not 0<=age<=SNOWLINE_TTL or set(runs)!=set(MODEL_DOMAINS[model]):continue
+            cycle=min(v["initialisation_time"] for v in runs.values())
+            if not 0<=now.timestamp()-cycle<=36*3600:continue
+            if max(v["initialisation_time"] for v in runs.values())!=cycle:continue
+            fields=[d["fields"].index(f) for f in ("temperature_2m","precipitation","weather_code","rain","showers","snowfall","relative_humidity_2m")]
+            groups={}
+            for name,lon,lat,_ in SNOWLINE_MASSIFS:
+                pts=[]
+                for j,(x,y) in enumerate(d["points"]):
+                    dist=111.195*math.hypot((x-lon)*math.cos(math.radians(lat)),y-lat)
+                    z=d["elevations"][j]
+                    if numeric(z) and dist<=SNOWLINE_RADIUS[name]:pts.append((j,x,y,z))
+                hours={}
+                for i,stamp in enumerate(d["times"]):
+                    if parse(stamp)<now.replace(minute=0,second=0,microsecond=0):continue
+                    solid=[]
+                    for j,x,y,z in pts:
+                        t,precip,c,rain,showers,snow,rh=(d["rows"][j][i][f] for f in fields)
+                        if not all(numeric(v) for v in (t,precip,c,rain,showers,snow,rh)):continue
+                        if not (-50<=t<=20 and 0<=rh<=100 and precip>=.15 and rain>=0 and showers>=0 and snow>=.1 and c in (71,73,75,77,85,86)):continue
+                        if (snow/.7)/max(.001,rain+showers+snow/.7)<.6 or snowline_wet_bulb(t,rh)>1.3:continue
+                        solid.append((x,y,z))
+                    if solid:hours[stamp]=solid
+                groups[name]=hours
+            result[model]={"cycle":cycle,"massifs":groups}
+        except (ValueError,TypeError,KeyError,IndexError,OverflowError):continue
+    return result
+
+def snowline_crosscheck(base,name,stamp,cycle,evidence):
+    """Only lower a wet baseline when supported by multiple nearby solid-phase cells.
+    Require either two distinct nearby cells in one model or matching independent models.
+    Use the highest altitude of the supporting pair, conservatively rounded UP.
+    """
+    eligible=[]
+    for model,e in evidence.items():
+        if abs(e["cycle"]-cycle)>12*3600:continue
+        for x,y,z in e["massifs"].get(name,{}).get(stamp,[]):
+            if z<=base-200:eligible.append((model,x,y,z))
+    pairs=[]
+    for i,(ma,x,y,z) in enumerate(eligible):
+        for mb,X,Y,Z in eligible[i+1:]:
+            dist=111.195*math.hypot((x-X)*math.cos(math.radians((y+Y)/2)),y-Y)
+            if dist>100 or (ma==mb and dist<10):continue
+            alt=max(0,int(math.ceil(max(z,Z)/100)*100))
+            if alt<=base-200:pairs.append((alt,ma,mb,round(z),round(Z)))
+    if not pairs:return base,None
+    alt,ma,mb,z,Z=min(pairs)
+    return alt,{"base_m":base,"models":sorted(set((ma,mb))),"support_m":[z,Z]}
+
+def compose_snowline(components,now,evidence):
+    active={}
+    for source,c in components.items():
+        try:
+            if source not in SNOWLINE_SOURCES or not isinstance(c["massifs"],dict):continue
+            if 0<=(now-parse(c["fetched_utc"])).total_seconds()<=SNOWLINE_TTL:active[source]=c
+        except (ValueError,TypeError,KeyError):continue
+    if not active:return None
+    result=[]
+    for name,lon,lat,_ in SNOWLINE_MASSIFS:
+        values={}
+        # GFS first; ICON valid dry hours explicitly erase GFS.
+        for source in ("gfs","icon"):
+            if source not in active:continue
+            c=active[source];cycle=min(v["initialisation_time"] for v in c["source_runs"].values())
+            for stamp,alt in c["massifs"].get(name,{}).items():
+                values.pop(stamp,None)
+                if alt is None:continue
+                adjusted,detail=snowline_crosscheck(alt,name,stamp,cycle,evidence)
+                meta={"fetched_utc":c["fetched_utc"]}
+                if detail:meta["crosscheck"]=detail
+                values[stamp]=[adjusted,source,meta]
+        result.append({"name":name,"lon":lon,"lat":lat,"values":values})
+    sources={k:v for c in active.values() for k,v in c["source_runs"].items()}
+    return {"schema":1,"fetched_utc":max(c["fetched_utc"] for c in active.values()),"massifs":result,
+            "source_runs":sources,"components":components,"method":"ICON direct, GFS freezing level -300m fallback; conservative multi-cell solid-phase crosscheck"}
+
+def refresh_snowline(collect=True):
+    previous=previous_snapshot("snowline") or {}
+    components=dict(previous.get("components") or {})
+    changed=False;deferred=False
+    if collect:
+        for source,(domains,endpoint,model,field,offset) in SNOWLINE_SOURCES.items():
+            try:
+                available=model_metadata(domains)
+                prior=components.get(source)
+                if prior and not needs_new_run(prior,available):
+                    print("snowline",source,"unchanged — no forecast request",flush=True);continue
+                now=datetime.now(timezone.utc)
+                anchor,first=run_window("snowline-"+source,available,now)
+                q=urlencode({"latitude":",".join(str(p[2]) for p in SNOWLINE_MASSIFS),"longitude":",".join(str(p[1]) for p in SNOWLINE_MASSIFS),"hourly":field+",precipitation","models":model,"start_hour":anchor.strftime("%Y-%m-%dT%H:%M"),"end_hour":(anchor+timedelta(hours=167)).strftime("%Y-%m-%dT%H:%M"),"timezone":"GMT","cell_selection":"land"})
+                def fetch():
+                    try:return charge_forecast("https://api.open-meteo.com/v1/"+endpoint+"?"+q)
+                    except HTTPError as e:record_quota(e);raise
+                docs=cached("snowline-components-v1",{"source":source,"run":run_identity(available),"query":q},fetch,lambda v:snowline_component(v,source,available,first))
+                verify_same_cycle(domains,available)
+                components[source]=snowline_component(docs,source,available,first)
+                changed=True
+                print("snowline",source,"updated",flush=True)
+            except QuotaDeferred as e:
+                print("snowline",source,"deferred:",str(e)[:180],flush=True);deferred=True;break
+            except Exception as e:print("snowline",source,"unavailable:",str(e)[:180],flush=True)
+    doc=compose_snowline(components,datetime.now(timezone.utc),snowline_model_evidence(datetime.now(timezone.utc)))
+    if doc and doc!=previous:
+        tmp=OUT/"snowline.tmp";tmp.write_text(json.dumps(doc,separators=(",",":"),allow_nan=False));tmp.replace(OUT/"snowline.json")
+        changed=True
+        print("snowline published:",list(doc["source_runs"]),"crosschecks",sum("crosscheck" in row[2] for m in doc["massifs"] for row in m["values"].values()),flush=True)
+    return changed,deferred
 
 def main():
     OUT.mkdir(parents=True,exist_ok=True)
@@ -295,7 +397,10 @@ def main():
         print("KFS hourly deferred:",str(e),flush=True)
         return
     updated=0;skipped=0;pts=None;deferred=False
+    changed,deferred=refresh_snowline()
+    updated+=int(changed);skipped+=int(not changed and not deferred)
     for name in ("ifs","gfs","arome"):  # fund six-day global forecasts before regional extras
+        if deferred:break
         code=MODELS[name]
         try:
             available=model_metadata(MODEL_DOMAINS[name])
@@ -306,16 +411,9 @@ def main():
         except QuotaDeferred as e:
             print(name,"deferred:",str(e)[:180],flush=True);deferred=True;break
         except Exception as e:print(name,"unavailable:",str(e)[:180],flush=True)
-    if not deferred:
-        try:
-            available=model_metadata(SNOWLINE_DOMAINS)
-            if needs_new_run(previous_snapshot("snowline"),available):
-                build_snowline(available);updated+=1
-            else:
-                print("snowline unchanged — no forecast request",flush=True);skipped+=1
-        except QuotaDeferred as e:
-            print("snowline deferred:",str(e)[:180],flush=True);deferred=True
-        except Exception as e:print("snowline unavailable:",str(e)[:180],flush=True)
+    # Reconcile with newly collected hourly grids without downloading anything again.
+    changed,_=refresh_snowline(collect=False)
+    updated+=int(changed)
     print(f"KFS hourly: {updated} updated, {skipped} unchanged; previous files retained on failures",flush=True)
     if not (updated or skipped or deferred):raise RuntimeError("No verified model available; previous files retained")
 if __name__=="__main__":main()
