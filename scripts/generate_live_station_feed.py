@@ -108,6 +108,28 @@ def retain_recent_gusts(doc, previous, now):
     doc["web_gusts_recent_peaks"]=list(peaks.values())
     return doc
 
+def retain_gust10_history(doc,previous,now):
+    """Rolling one-hour history of genuine raf10 packets; null means missing."""
+    history=previous.get("web_gust10_history") or {}
+    points={}
+    def accept(lon,lat,name,ts,v):
+        t=stamp({"validity_time":ts})
+        if not t or t.minute%6 or t.second or t.microsecond or not timedelta(0)<=now-t<=timedelta(minutes=66):return
+        if not isinstance(v,(int,float)) or not math.isfinite(v) or not 0<=v<=250:return
+        if not all(isinstance(x,(int,float)) and math.isfinite(x) for x in (lon,lat)):return
+        points.setdefault((round(lon,4),round(lat,4),str(name)),{})[t]=v
+    for r in history.get("stations",[]):
+        if isinstance(r,list) and len(r)==4:
+            for t,v in zip(history.get("times",[]),r[3]):accept(r[0],r[1],r[2],t,v)
+    for r in doc.get("web_gusts_10m",[]):
+        if isinstance(r,list) and len(r)==6:accept(r[0],r[1],r[4],r[5],r[2])
+    if points:
+        last=max(max(p) for p in points.values())
+        times=[last-timedelta(minutes=6*i) for i in range(10,-1,-1)]
+        doc["web_gust10_history"]={"schema":1,"times":[t.isoformat().replace("+00:00","Z") for t in times],"stations":[[*key,[p.get(t) for t in times]] for key,p in points.items()]}
+    else:doc["web_gust10_history"]={"schema":1,"times":[],"stations":[]}
+    return doc
+
 def retain_recent_hours(doc,previous,now):
     rows={}
     def accept(r):
@@ -162,6 +184,11 @@ def main():
         d=build({str(i):(2,48,new) for i in range(100)},{"0":(2,48,h)}, {}, {},now)
         assert len(d["web_gusts_10m"])==100 and d["web_gusts_10m"][0][2:4]==[79.2,245]
         assert len(d["web_gusts"])==100 and all(r[2]==79.2 for r in d["web_gusts"])
+        snap=now.replace(minute=now.minute//6*6,second=0,microsecond=0)
+        d={"web_gusts_10m":[[2,48,79.2,245,"MELUN",snap.isoformat()]]}
+        d=retain_gust10_history(d,{},now)
+        assert d["web_gust10_history"]["stations"][0][3][-1]==79.2
+        assert d["web_gust10_history"]["stations"][0][3][-2] is None
         print("Compact live observations tests passed")
         return
     auth=m.token()
@@ -221,7 +248,7 @@ def main():
     doc=build(current,hourly,names,elevations,now)
     fresh=len(doc["web_gusts"])
     previous=previous_snapshot(now)
-    doc=retain_recent_hours(retain_recent_gusts(doc,previous,now),previous,now)
+    doc=retain_gust10_history(retain_recent_hours(retain_recent_gusts(doc,previous,now),previous,now),previous,now)
     print("LIVE_GUSTS",fresh,"received,",len(doc["web_gusts"]),"published;",len(doc["web_gusts_10m"]),"10-minute readings",flush=True)
     out=Path("station-live");out.mkdir(exist_ok=True)
     (out/"live-temperatures.json").write_text(json.dumps(doc,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
