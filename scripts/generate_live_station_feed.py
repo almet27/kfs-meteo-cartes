@@ -49,6 +49,8 @@ def build(current,hourly,names,elevations,now):
         t=stamp(p)
         speed=m.kmh(p.get("fxi10"))
         direction=m.wind_bearing(p.get("dxi10"))
+        if direction is None:
+            direction=m.wind_bearing(p.get("dx10"))
         if speed is None or not t or not timedelta(0)<=now-t<=timedelta(minutes=90):
             h=hourly.get(sid,(None,None,{}))[2]
             t=stamp(h)
@@ -75,9 +77,12 @@ def main():
         return
     auth=m.token()
     now=datetime.now(timezone.utc)
-    base=now-timedelta(minutes=18)
+    # Météo-France publishes six-minute packets at six-minute cadence.
+    # Try the most recent normal slot, falling back only when unavailable.
+    base=now-timedelta(minutes=6)
     base=base.replace(minute=(base.minute//6)*6,second=0,microsecond=0)
-    end=base.replace(minute=0)
+    # Hourly packets are nominally published at H+10, independently of the 6m feed.
+    end=(now-timedelta(minutes=10)).replace(minute=0,second=0,microsecond=0)
     # A delayed or incomplete six-minute packet must not block the Live feed.
     # Keep the actual observation timestamps and the existing freshness checks.
     def packet(period, when):
@@ -99,7 +104,14 @@ def main():
                    and (t:=stamp(p)) and timedelta(0)<=datetime.now(timezone.utc)-t<=timedelta(minutes=90)
                    and (v:=m.kelvin(p.get("t"))) is not None and -55<=v<=55)
     with ThreadPoolExecutor(max_workers=2) as pool:
-        hourly_future=pool.submit(packet,"horaire",end)
+        def recent_hourly():
+            data=packet("horaire",end)
+            if count_fresh(data)<100:
+                previous=packet("horaire",end-timedelta(hours=1))
+                if count_fresh(previous)>count_fresh(data):
+                    return previous
+            return data
+        hourly_future=pool.submit(recent_hourly)
         current=packet("infrahoraire-6m",base)
         if count_fresh(current)<100:
             for offset in (6,18,30):
