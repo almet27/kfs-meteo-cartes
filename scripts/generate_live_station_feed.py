@@ -19,7 +19,7 @@ def bounded(p,key,lo,hi):
     return v if v is not None and lo<=v<=hi else None
 
 def build(current,hourly,names,elevations,now):
-    rows=[]; weather=[]; nowcast=[]; times=[]; gusts=[]
+    rows=[]; weather=[]; nowcast=[]; times=[]; gusts=[]; hour_rows=[]
     for sid,(lon,lat,p) in current.items():
         t=stamp(p)
         if not t or not timedelta(0)<=now-t<=timedelta(minutes=90) or not (-5.8<=lon<=10 and 41.1<=lat<=51.6):
@@ -58,8 +58,20 @@ def build(current,hourly,names,elevations,now):
         if speed is None or not 0<=speed<=250 or not t or not timedelta(0)<=now-t<=timedelta(minutes=90):
             continue
         gusts.append([round(lon,4),round(lat,4),speed,direction,names.get(str(sid).zfill(8),"")[:40],t.isoformat().replace("+00:00","Z")])
+    # True hourly measurements from the existing horaire packet, no extra calls.
+    for sid,(lon,lat,p) in hourly.items():
+        t=stamp(p)
+        if not t or t.minute or t.second or t.microsecond or not timedelta(0)<=now-t<=timedelta(hours=3) or not (-5.8<=lon<=10 and 41.1<=lat<=51.6):
+            continue
+        temp=m.kelvin(p.get("t"))
+        if temp is not None and not -55<=temp<=55:temp=None
+        gust=m.hourly_gust(p)[0]
+        if gust is not None and not 0<=gust<=250:gust=None
+        rain=bounded(p,"rr1",0,400)
+        if any(v is not None for v in (temp,gust,rain)):
+            hour_rows.append([round(lon,4),round(lat,4),str(sid).zfill(8),t.isoformat().replace("+00:00","Z"),temp,gust,rain])
     if len(rows)<100: raise RuntimeError(f"Insufficient fresh temperature observations: {len(rows)}")
-    return {"schema":1,"observation_utc":max(times).isoformat().replace("+00:00","Z"),"generated_utc":now.isoformat().replace("+00:00","Z"),"rows":rows,"web_weather_schema":1,"web_weather":weather,"web_nowcast_schema":1,"web_nowcast":nowcast,"web_gusts_schema":1,"web_gusts":gusts}
+    return {"schema":1,"observation_utc":max(times).isoformat().replace("+00:00","Z"),"generated_utc":now.isoformat().replace("+00:00","Z"),"rows":rows,"web_weather_schema":1,"web_weather":weather,"web_nowcast_schema":1,"web_nowcast":nowcast,"web_gusts_schema":1,"web_gusts":gusts,"web_hourly_schema":1,"web_hourly":hour_rows}
 
 def retain_recent_gusts(doc, previous, now):
     """Retain actual recent station measurements if a packet is missing or partial."""
@@ -79,6 +91,21 @@ def retain_recent_gusts(doc, previous, now):
             rows[key]=r
     doc["web_gusts"]=list(rows.values())
     return doc
+
+def retain_recent_hours(doc,previous,now):
+    rows={}
+    def accept(r):
+        if not isinstance(r,list) or len(r)!=7 or not isinstance(r[2],str):return
+        t=stamp({"validity_time":r[3]})
+        if not t or t.minute or t.second or not timedelta(0)<=now-t<=timedelta(hours=3):return
+        if not all(isinstance(v,(int,float)) and math.isfinite(v) for v in r[:2]):return
+        vals=[v if isinstance(v,(int,float)) and math.isfinite(v) and lo<=v<=hi else None for v,(lo,hi) in zip(r[4:],((-55,55),(0,250),(0,400)))]
+        if not any(v is not None for v in vals):return
+        key=(r[2],r[3],r[0],r[1]);old=rows.get(key)
+        rows[key]=r[:4]+[v if v is not None else old[i+4] if old else None for i,v in enumerate(vals)]
+    for r in previous.get("web_hourly",[]):accept(r)
+    for r in doc.get("web_hourly",[]):accept(r)
+    doc["web_hourly"]=list(rows.values());return doc
 
 def previous_snapshot(now):
     from urllib.request import urlopen
@@ -109,6 +136,12 @@ def main():
         d=build(current,{}, {}, {},now)
         assert len(d["rows"])==100 and len(d["web_weather"])==100 and d["rows"][0][2]==7 and d["web_weather"][0][3]==0
         assert len(d["web_gusts"])==100 and d["web_gusts"][0][2:4]==[36,270]
+        h0=now.replace(minute=0,second=0,microsecond=0)
+        h={"t":280.15,"fxi":20,"dxi":240,"rr1":1.5,"validity_time":h0.isoformat()}
+        d=build(current,{"123":(2,48,h)}, {}, {},now)
+        assert d["web_hourly"]==[[2,48,"00000123",h0.isoformat().replace("+00:00","Z"),7,72,1.5]]
+        assert retain_recent_hours({"web_hourly":[]},d,now)["web_hourly"]==d["web_hourly"]
+        assert not retain_recent_hours({"web_hourly":[]},d,now+timedelta(hours=4))["web_hourly"]
         print("Compact live observations tests passed")
         return
     auth=m.token()
@@ -167,7 +200,8 @@ def main():
     now=datetime.now(timezone.utc)
     doc=build(current,hourly,names,elevations,now)
     fresh=len(doc["web_gusts"])
-    doc=retain_recent_gusts(doc,previous_snapshot(now),now)
+    previous=previous_snapshot(now)
+    doc=retain_recent_hours(retain_recent_gusts(doc,previous,now),previous,now)
     print("LIVE_GUSTS",fresh,"received,",len(doc["web_gusts"]),"published",flush=True)
     out=Path("station-live");out.mkdir(exist_ok=True)
     (out/"live-temperatures.json").write_text(json.dumps(doc,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
