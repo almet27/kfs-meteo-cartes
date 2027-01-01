@@ -71,6 +71,24 @@ jobs:
           test -s station-maps/fr-temperature.png
           test -s station-maps/r14-temperature.png
           test "$(find station-maps -type f -name '*.png' | wc -l)" -eq 147
+      - name: Publish atomic station history snapshot
+        if: github.ref == 'refs/heads/main' && steps.budget.outputs.collect == 'true'
+        run: |
+          set -euo pipefail
+          test -s station-maps/manifest.json
+          ref=refs/heads/kfs-station-history-snapshot
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          previous="$(git ls-remote origin "$ref" | cut -f1)"
+          export GIT_INDEX_FILE="$(mktemp)"
+          rm -f "$GIT_INDEX_FILE"
+          trap 'rm -f "$GIT_INDEX_FILE"' EXIT
+          git read-tree --empty
+          blob="$(git hash-object -w station-maps/manifest.json)"
+          git update-index --add --cacheinfo "100644,$blob,manifest.json"
+          tree="$(git write-tree)"
+          commit="$(printf 'KFS station history snapshot\n' | git commit-tree "$tree")"
+          git push --force-with-lease="$ref:$previous" origin "$commit:$ref"
       - name: Archive proof for inspection
         if: steps.budget.outputs.collect == 'true'
         uses: actions/upload-artifact@v4
