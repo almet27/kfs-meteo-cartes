@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "status": "illustrative_model_maps",
-  "generated_utc": "2027-01-01T01:03:26.542656+00:00",
-  "source_generated_utc": "2027-01-01T00:58:59.998664+00:00",
+  "generated_utc": "2027-01-01T01:25:24.341710+00:00",
+  "source_generated_utc": "2027-01-01T01:20:02.470750+00:00",
   "charts_generated_utc": "2026-12-31T22:52:41.261217+00:00",
   "source": "ECMWF Open Data (CC BY 4.0), NOAA GFS si disponible",
   "not_weekly_anomalies": true,
@@ -2999,7 +2999,7 @@
       "step_h": 72,
       "path": "forecast-maps/tendance/tendance-carte-france-j3.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-france-j3.png",
-      "size_bytes": 455318,
+      "size_bytes": 467624,
       "run_utc": {
         "ifs": "2026-12-31T12:00:00+00:00",
         "aifs": "2026-12-31T12:00:00+00:00",
@@ -3017,8 +3017,15 @@
       "risk_status": "altitude_filtered_georeferenced",
       "risks": {
         "neige": {
-          "status": "indisponible",
-          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
+          "status": "possible",
+          "max": 1.9,
+          "unit": "mm équiv. eau/6h",
+          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 38 zones échantillonnées",
+          "mountain_signal": true,
+          "mountain_max": 8.4,
+          "lowland_sample_count": 13,
+          "highland_sample_count": 38,
+          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
         },
         "verglas": {
           "status": "indisponible",
@@ -3076,10 +3083,12 @@
           "kind": "gel"
         },
         {
-          "lon": 3.0,
-          "lat": 42.5,
-          "value": 76.2,
-          "kind": "vent_fort"
+          "lon": 2.0,
+          "lat": 43.0,
+          "value": 1.6,
+          "kind": "neige",
+          "altitude_m": 374,
+          "terrain_context": "hors relief marqué"
         },
         {
           "lon": 5.0,
@@ -3094,6 +3103,22 @@
           "kind": "vent_fort"
         },
         {
+          "lon": 7.5,
+          "lat": 48.25,
+          "value": 0.8,
+          "kind": "neige",
+          "altitude_m": 185,
+          "terrain_context": "hors relief marqué"
+        },
+        {
+          "lon": -1.75,
+          "lat": 49.5,
+          "value": 0.8,
+          "kind": "neige",
+          "altitude_m": 102,
+          "terrain_context": "hors relief marqué"
+        },
+        {
           "lon": -1.25,
           "lat": 43.5,
           "value": 11.8,
@@ -3103,12 +3128,6 @@
           "lon": 0.75,
           "lat": 48.25,
           "value": -2.3218444824218523,
-          "kind": "gel"
-        },
-        {
-          "lon": 7.25,
-          "lat": 48.5,
-          "value": -2.0718444824218523,
           "kind": "gel"
         },
         {
@@ -4518,7 +4537,7 @@
       "step_h": 240,
       "path": "forecast-maps/tendance/tendance-carte-france-j10.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-france-j10.png",
-      "size_bytes": 438662,
+      "size_bytes": 458590,
       "run_utc": {
         "ifs": "2026-12-31T12:00:00+00:00",
         "aifs": "2026-12-31T12:00:00+00:00",
@@ -4529,6 +4548,7 @@
       "zone": "france",
       "confidence_label": "Faible (indicative)",
       "marked_phenomena": [
+        "neige",
         "gel"
       ],
       "not_official_warning": true,
@@ -4536,8 +4556,15 @@
       "risk_status": "altitude_filtered_georeferenced",
       "risks": {
         "neige": {
-          "status": "indisponible",
-          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
+          "status": "marque",
+          "max": 7.2,
+          "unit": "mm équiv. eau/6h",
+          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 0 zones échantillonnées",
+          "mountain_signal": false,
+          "mountain_max": 0,
+          "lowland_sample_count": 66,
+          "highland_sample_count": 0,
+          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
         },
         "verglas": {
           "status": "indisponible",
@@ -4577,10 +4604,26 @@
       },
       "risk_markers": [
         {
+          "lon": 1.75,
+          "lat": 49.75,
+          "value": 7.2,
+          "kind": "neige",
+          "altitude_m": 198,
+          "terrain_context": "hors relief marqué"
+        },
+        {
           "lon": 7.0,
           "lat": 45.5,
           "value": -22.041403198242165,
           "kind": "gel"
+        },
+        {
+          "lon": 1.75,
+          "lat": 47.75,
+          "value": 3.0,
+          "kind": "neige",
+          "altitude_m": 108,
+          "terrain_context": "hors relief marqué"
         },
         {
           "lon": 0.25,
@@ -4607,12 +4650,6 @@
           "kind": "vent_fort"
         },
         {
-          "lon": 0.5,
-          "lat": 49.0,
-          "value": 63.7,
-          "kind": "vent_fort"
-        },
-        {
           "lon": 7.25,
           "lat": 47.5,
           "value": -6.041418457031227,
@@ -4625,16 +4662,18 @@
           "kind": "vent_fort"
         },
         {
-          "lon": 1.75,
-          "lat": 50.75,
-          "value": 54.1,
-          "kind": "vent_fort"
-        },
-        {
           "lon": 5.75,
           "lat": 43.75,
           "value": -4.541418457031227,
           "kind": "gel"
+        },
+        {
+          "lon": 4.0,
+          "lat": 48.75,
+          "value": 0.9,
+          "kind": "neige",
+          "altitude_m": 120,
+          "terrain_context": "hors relief marqué"
         },
         {
           "lon": 2.75,
@@ -4661,10 +4700,10 @@
           "kind": "gel"
         },
         {
-          "lon": 1.25,
-          "lat": 47.25,
-          "value": -0.29141845703122726,
-          "kind": "gel"
+          "lon": -1.0,
+          "lat": 48.75,
+          "value": 12.5,
+          "kind": "pluie_forte"
         }
       ],
       "t850_shading": {
