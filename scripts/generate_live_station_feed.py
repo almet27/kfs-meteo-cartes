@@ -134,6 +134,29 @@ def retain_gust10_history(doc,previous,now):
     else:doc["web_gust10_history"]={"schema":1,"times":[],"stations":[]}
     return doc
 
+def retain_daily_gust_peaks(doc, previous, now):
+    """Preserve measured subhourly maxima for the local calendar day."""
+    from zoneinfo import ZoneInfo
+    tz=ZoneInfo("Europe/Paris")
+    local=now.astimezone(tz)
+    midnight=local.replace(hour=0,minute=0,second=0,microsecond=0).astimezone(timezone.utc)
+    peaks={}
+    def accept(row):
+        if not isinstance(row,list) or len(row)!=6:return
+        t=stamp({"validity_time":row[5]})
+        if not t or t<midnight+timedelta(minutes=10) or t>now:return
+        if not all(isinstance(v,(int,float)) and math.isfinite(v) for v in row[:3]) or not 0<=row[2]<=250:return
+        key=tuple(row[:2])+(row[4],)
+        old=peaks.get(key)
+        if old is None or row[2]>old[2] or (row[2]==old[2] and t<stamp({"validity_time":old[5]})):peaks[key]=row
+    for row in previous.get("web_gusts_daily_peaks",[])+doc.get("web_gusts_10m",[])+doc.get("_gust10_backfill",[]):accept(row)
+    hist=doc.get("web_gust10_history") or {}
+    for lon,lat,name,vals in hist.get("stations",[]):
+        for t,v in zip(hist.get("times",[]),vals):
+            if v is not None:accept([lon,lat,v,None,name,t])
+    doc["web_gusts_daily_peaks"]=list(peaks.values())
+    return doc
+
 def gust_gap_slot(previous,base,attempted):
     hist=previous.get("web_gust10_history") or {}
     times=hist.get("times") or []
@@ -300,6 +323,7 @@ def main():
         doc["web_gusts_10m"].extend(recovered)
         print("LIVE_GUST10_RECOVERED",gap.isoformat(),len(recovered),"valid raf10",flush=True)
     doc=retain_gust10_history(retain_recent_hours(retain_recent_gusts(doc,previous,now),previous,now),previous,now)
+    doc=retain_daily_gust_peaks(doc,previous,now)
     doc.pop("_gust10_backfill",None)
     print("LIVE_GUSTS",fresh,"received,",len(doc["web_gusts"]),"published;",len(doc["web_gusts_10m"]),"10-minute readings",flush=True)
     out=Path("station-live");out.mkdir(exist_ok=True)
