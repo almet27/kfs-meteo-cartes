@@ -19,7 +19,7 @@ def bounded(p,key,lo,hi):
     return v if v is not None and lo<=v<=hi else None
 
 def build(current,hourly,names,elevations,now):
-    rows=[]; weather=[]; nowcast=[]; times=[]; gusts=[]; hour_rows=[]
+    rows=[]; weather=[]; nowcast=[]; times=[]; gusts=[]; hour_rows=[]; gust10=[]; gust_candidates=[]
     for sid,(lon,lat,p) in current.items():
         t=stamp(p)
         if not t or not timedelta(0)<=now-t<=timedelta(minutes=90) or not (-5.8<=lon<=10 and 41.1<=lat<=51.6):
@@ -43,21 +43,25 @@ def build(current,hourly,names,elevations,now):
             rh=round(min(100,max(0,100*math.exp(17.625*dew/(243.04+dew)-17.625*temp/(243.04+temp)))),1)
         if any(v is not None for v in (temp,dew,rh,wind)):
             nowcast.append([round(lon,5),round(lat,5),ts,elevations.get(str(sid).zfill(8)),temp,dew,rh,wind])
-    for sid,(lon,lat,p) in {**hourly,**current}.items():
-        if not (-5.8<=lon<=10 and 41.1<=lat<=51.6):
-            continue
-        t=stamp(p)
-        speed=m.kmh(p.get("fxi10"))
-        direction=m.wind_bearing(p.get("dxi10"))
-        if direction is None:
-            direction=m.wind_bearing(p.get("dx10"))
-        if speed is None or not t or not timedelta(0)<=now-t<=timedelta(minutes=90):
-            h=hourly.get(sid,(None,None,{}))[2]
-            t=stamp(h)
-            speed,direction=m.hourly_gust(h)
-        if speed is None or not 0<=speed<=250 or not t or not timedelta(0)<=now-t<=timedelta(minutes=90):
-            continue
-        gusts.append([round(lon,4),round(lat,4),speed,direction,names.get(str(sid).zfill(8),"")[:40],t.isoformat().replace("+00:00","Z")])
+    # V2: raf10 is the rolling 10-minute maximum, sampled every 6 minutes.
+    # Preserve the hourly maximum separately for records; no average wind substituted.
+    for sid in set(hourly)|set(current):
+        candidates=[]
+        for sub,source in ((True,current),(False,hourly)):
+            if sid not in source:continue
+            lon,lat,p=source[sid]
+            if not (-5.8<=lon<=10 and 41.1<=lat<=51.6):continue
+            t=stamp(p)
+            if not t or not timedelta(0)<=now-t<=timedelta(minutes=90):continue
+            if sub:
+                speed=m.kmh(p.get("raf10"));direction=m.wind_bearing(p.get("ddraf10"))
+                if speed is None:speed=m.kmh(p.get("fxi10"));direction=m.wind_bearing(p.get("dxi10"))
+            else:speed,direction=m.hourly_gust(p)
+            if speed is None or not 0<=speed<=250:continue
+            row=[round(lon,4),round(lat,4),speed,direction,names.get(str(sid).zfill(8),"")[:40],t.isoformat().replace("+00:00","Z")]
+            candidates.append((t,sub,row));gust_candidates.append(row)
+            if sub:gust10.append(row)
+        if candidates:gusts.append(max(candidates,key=lambda v:(v[0],v[1]))[2])
     # True hourly measurements from the existing horaire packet, no extra calls.
     for sid,(lon,lat,p) in hourly.items():
         t=stamp(p)
@@ -71,7 +75,7 @@ def build(current,hourly,names,elevations,now):
         if any(v is not None for v in (temp,gust,rain)):
             hour_rows.append([round(lon,4),round(lat,4),str(sid).zfill(8),t.isoformat().replace("+00:00","Z"),temp,gust,rain])
     if len(rows)<100: raise RuntimeError(f"Insufficient fresh temperature observations: {len(rows)}")
-    return {"schema":1,"observation_utc":max(times).isoformat().replace("+00:00","Z"),"generated_utc":now.isoformat().replace("+00:00","Z"),"rows":rows,"web_weather_schema":1,"web_weather":weather,"web_nowcast_schema":1,"web_nowcast":nowcast,"web_gusts_schema":1,"web_gusts":gusts,"web_hourly_schema":1,"web_hourly":hour_rows}
+    return {"schema":1,"observation_utc":max(times).isoformat().replace("+00:00","Z"),"generated_utc":now.isoformat().replace("+00:00","Z"),"rows":rows,"web_weather_schema":1,"web_weather":weather,"web_nowcast_schema":1,"web_nowcast":nowcast,"web_gusts_schema":1,"web_gusts":gusts,"web_gusts_10m_schema":1,"web_gusts_10m":gust10,"web_gusts_recent_peaks":gust_candidates,"web_hourly_schema":1,"web_hourly":hour_rows}
 
 def retain_recent_gusts(doc, previous, now):
     """Retain actual recent station measurements if a packet is missing or partial."""
@@ -90,6 +94,18 @@ def retain_recent_gusts(doc, previous, now):
         if old is None or stamp({"validity_time":r[5]})>stamp({"validity_time":old[5]}):
             rows[key]=r
     doc["web_gusts"]=list(rows.values())
+    subrows={}
+    for r in previous.get("web_gusts_10m",[])+doc.get("web_gusts_10m",[]):
+        if not valid(r):continue
+        key=tuple(r[:2])+(r[4],)
+        if key not in subrows or stamp({"validity_time":r[5]})>=stamp({"validity_time":subrows[key][5]}):subrows[key]=r
+    doc["web_gusts_10m"]=list(subrows.values())
+    peaks={}
+    for r in previous.get("web_gusts_recent_peaks",[])+previous.get("web_gusts",[])+doc.get("web_gusts_recent_peaks",[])+doc["web_gusts"]:
+        if not valid(r):continue
+        key=tuple(r[:2])+(r[4],)
+        if key not in peaks or (r[2],r[5])>(peaks[key][2],peaks[key][5]):peaks[key]=r
+    doc["web_gusts_recent_peaks"]=list(peaks.values())
     return doc
 
 def retain_recent_hours(doc,previous,now):
@@ -142,6 +158,10 @@ def main():
         assert d["web_hourly"]==[[2,48,"00000123",h0.isoformat().replace("+00:00","Z"),7,72,1.5]]
         assert retain_recent_hours({"web_hourly":[]},d,now)["web_hourly"]==d["web_hourly"]
         assert not retain_recent_hours({"web_hourly":[]},d,now+timedelta(hours=4))["web_hourly"]
+        new=dict(p,raf10=22,ddraf10=245,fxi10=None,dxi10=None,validity_time=now.isoformat())
+        d=build({str(i):(2,48,new) for i in range(100)},{"0":(2,48,h)}, {}, {},now)
+        assert len(d["web_gusts_10m"])==100 and d["web_gusts_10m"][0][2:4]==[79.2,245]
+        assert len(d["web_gusts"])==100 and all(r[2]==79.2 for r in d["web_gusts"])
         print("Compact live observations tests passed")
         return
     auth=m.token()
@@ -202,7 +222,7 @@ def main():
     fresh=len(doc["web_gusts"])
     previous=previous_snapshot(now)
     doc=retain_recent_hours(retain_recent_gusts(doc,previous,now),previous,now)
-    print("LIVE_GUSTS",fresh,"received,",len(doc["web_gusts"]),"published",flush=True)
+    print("LIVE_GUSTS",fresh,"received,",len(doc["web_gusts"]),"published;",len(doc["web_gusts_10m"]),"10-minute readings",flush=True)
     out=Path("station-live");out.mkdir(exist_ok=True)
     (out/"live-temperatures.json").write_text(json.dumps(doc,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
     print("LIVE_STATIONS",doc["observation_utc"],len(doc["rows"]),len(doc["web_weather"]),flush=True)
