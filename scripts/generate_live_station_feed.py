@@ -257,8 +257,8 @@ def main():
     attempted=set()
     extra={};gap=None
     # Météo-France publishes six-minute packets at six-minute cadence.
-    # Try the most recent normal slot, falling back only when unavailable.
-    base=now-timedelta(minutes=6)
+    # Try at H+3; an early unavailable packet falls back to actual older data.
+    base=now-timedelta(minutes=3)
     base=base.replace(minute=(base.minute//6)*6,second=0,microsecond=0)
     # Hourly packets are nominally published at H+10, independently of the 6m feed.
     end=(now-timedelta(minutes=10)).replace(minute=0,second=0,microsecond=0)
@@ -294,7 +294,7 @@ def main():
         hourly_future=pool.submit(recent_hourly)
         current=packet("infrahoraire-6m",base)
         if count_fresh(current)<100:
-            for offset in (6,18,30):
+            for offset in (6,12,24):
                 candidate=packet("infrahoraire-6m",base-timedelta(minutes=offset))
                 if count_fresh(candidate)>count_fresh(current):
                     current=candidate
