@@ -61,6 +61,42 @@ def build(current,hourly,names,elevations,now):
     if len(rows)<100: raise RuntimeError(f"Insufficient fresh temperature observations: {len(rows)}")
     return {"schema":1,"observation_utc":max(times).isoformat().replace("+00:00","Z"),"generated_utc":now.isoformat().replace("+00:00","Z"),"rows":rows,"web_weather_schema":1,"web_weather":weather,"web_nowcast_schema":1,"web_nowcast":nowcast,"web_gusts_schema":1,"web_gusts":gusts}
 
+def retain_recent_gusts(doc, previous, now):
+    """Retain actual recent station measurements if a packet is missing or partial."""
+    def valid(row):
+        if not isinstance(row,list) or len(row)!=6 or not isinstance(row[4],str):
+            return False
+        t=stamp({"validity_time":row[5]})
+        return (t is not None and timedelta(0)<=now-t<=timedelta(minutes=90)
+                and isinstance(row[2],(int,float)) and math.isfinite(row[2]) and 0<=row[2]<=250)
+    rows={tuple(r[:2])+ (r[4],):r for r in doc["web_gusts"] if valid(r)}
+    for r in previous.get("web_gusts",[]):
+        if not valid(r) or not r[4]:
+            continue
+        key=tuple(r[:2])+(r[4],)
+        old=rows.get(key)
+        if old is None or stamp({"validity_time":r[5]})>stamp({"validity_time":old[5]}):
+            rows[key]=r
+    doc["web_gusts"]=list(rows.values())
+    return doc
+
+def previous_snapshot(now):
+    from urllib.request import urlopen
+    base="https://raw.githubusercontent.com/almet27/kfs-meteo-cartes/"
+    # The initial recovery reference is a verified observed snapshot, never a forecast.
+    refs=["kfs-live-stations-snapshot"]
+    if now<datetime(2027,1,1,11,30,tzinfo=timezone.utc):
+        refs.append("8d760bcff787f99f9a150d99b9078cbb38ca86ac")
+    for ref in refs:
+        try:
+            with urlopen(base+ref+"/live-temperatures.json?v="+str(int(now.timestamp())//60),timeout=5) as response:
+                d=json.load(response)
+            if d.get("web_gusts_schema")==1 and isinstance(d.get("web_gusts"),list) and d["web_gusts"]:
+                return d
+        except (OSError,ValueError,TypeError):
+            pass
+    return {}
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--self-test",action="store_true")
@@ -128,7 +164,11 @@ def main():
                  for sid,(lon,lat,p) in hourly.items()}
     elevations={}
     names=m.station_names(elevations)
-    doc=build(current,hourly,names,elevations,datetime.now(timezone.utc))
+    now=datetime.now(timezone.utc)
+    doc=build(current,hourly,names,elevations,now)
+    fresh=len(doc["web_gusts"])
+    doc=retain_recent_gusts(doc,previous_snapshot(now),now)
+    print("LIVE_GUSTS",fresh,"received,",len(doc["web_gusts"]),"published",flush=True)
     out=Path("station-live");out.mkdir(exist_ok=True)
     (out/"live-temperatures.json").write_text(json.dumps(doc,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
     print("LIVE_STATIONS",doc["observation_utc"],len(doc["rows"]),len(doc["web_weather"]),flush=True)
