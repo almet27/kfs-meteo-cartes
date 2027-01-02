@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_utc": "2027-01-01T23:19:32.512513+00:00",
+  "generated_utc": "2027-01-02T00:59:16.494642+00:00",
   "atlas_generated_utc": "2027-01-01T22:55:17.688345+00:00",
   "reference": "ECMWF Open Data, Copernicus DEM GLO-90 via Open-Meteo — champs géoréférencés",
   "stages": [
@@ -13,8 +13,15 @@
       "background_path": "forecast-maps/tendance/tendance-risques-fond-j3.png",
       "risks": {
         "neige": {
-          "status": "indisponible",
-          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
+          "status": "marque",
+          "max": 3.9,
+          "unit": "mm équiv. eau/6h",
+          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 57 zones échantillonnées",
+          "mountain_signal": true,
+          "mountain_max": 6.3,
+          "lowland_sample_count": 57,
+          "highland_sample_count": 57,
+          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
         },
         "verglas": {
           "status": "indisponible",
@@ -66,10 +73,26 @@
           "kind": "gel"
         },
         {
+          "lon": 6.0,
+          "lat": 47.0,
+          "value": 3.9,
+          "kind": "neige",
+          "altitude_m": 404,
+          "terrain_context": "hors relief marqué"
+        },
+        {
           "lon": 10.5,
           "lat": 44.25,
           "value": -9.804937744140602,
           "kind": "gel"
+        },
+        {
+          "lon": 2.25,
+          "lat": 44.75,
+          "value": 1.9,
+          "kind": "neige",
+          "altitude_m": 388,
+          "terrain_context": "hors relief marqué"
         },
         {
           "lon": 1.75,
@@ -99,18 +122,6 @@
           "lon": 9.0,
           "lat": 42.25,
           "value": -7.054937744140602,
-          "kind": "gel"
-        },
-        {
-          "lon": -3.75,
-          "lat": 41.0,
-          "value": 69.8,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": 10.5,
-          "lat": 51.75,
-          "value": -6.804937744140602,
           "kind": "gel"
         }
       ],
@@ -806,14 +817,14 @@
                 "geopotential_height_500hpa": 5581.1226
               },
               "gfs": {
-                "pressure_msl": 1026.6554,
-                "temperature_850hpa": 5.8717,
-                "geopotential_height_500hpa": 5757.4624
+                "pressure_msl": 1020.9264,
+                "temperature_850hpa": 1.2836,
+                "geopotential_height_500hpa": 5619.3584
               },
               "kfs": {
-                "pressure_msl": 1022.6368,
-                "temperature_850hpa": -0.5487,
-                "geopotential_height_500hpa": 5620.804
+                "pressure_msl": 1021.491,
+                "temperature_850hpa": -1.4664,
+                "geopotential_height_500hpa": 5593.1832
               }
             }
           },
@@ -832,14 +843,14 @@
                 "geopotential_height_500hpa": 5346.1226
               },
               "gfs": {
-                "pressure_msl": 1026.1354,
-                "temperature_850hpa": -1.4182,
-                "geopotential_height_500hpa": 5610.2227
+                "pressure_msl": 1017.816,
+                "temperature_850hpa": -3.8364,
+                "geopotential_height_500hpa": 5481.7383
               },
               "kfs": {
-                "pressure_msl": 1015.0448,
-                "temperature_850hpa": -4.4067,
-                "geopotential_height_500hpa": 5396.5561
+                "pressure_msl": 1013.3809,
+                "temperature_850hpa": -4.8904,
+                "geopotential_height_500hpa": 5370.8592
               }
             }
           },
@@ -858,14 +869,14 @@
                 "geopotential_height_500hpa": 5434.1226
               },
               "gfs": {
-                "pressure_msl": 1026.569,
-                "temperature_850hpa": 3.3917,
-                "geopotential_height_500hpa": 5697.4424
+                "pressure_msl": 1020.2896,
+                "temperature_850hpa": -2.6564,
+                "geopotential_height_500hpa": 5554.0186
               },
               "kfs": {
-                "pressure_msl": 1017.7875,
-                "temperature_850hpa": -2.2447,
-                "geopotential_height_500hpa": 5490.6
+                "pressure_msl": 1016.5316,
+                "temperature_850hpa": -3.4544,
+                "geopotential_height_500hpa": 5461.9152
               }
             }
           },
@@ -884,14 +895,14 @@
                 "geopotential_height_500hpa": 5373.6226
               },
               "gfs": {
-                "pressure_msl": 1025.5002,
-                "temperature_850hpa": 2.3617,
-                "geopotential_height_500hpa": 5648.4023
+                "pressure_msl": 1019.0944,
+                "temperature_850hpa": -3.0764,
+                "geopotential_height_500hpa": 5518.1782
               },
               "kfs": {
-                "pressure_msl": 1015.6537,
-                "temperature_850hpa": -3.3507,
-                "geopotential_height_500hpa": 5418.392
+                "pressure_msl": 1014.3726,
+                "temperature_850hpa": -4.4384,
+                "geopotential_height_500hpa": 5392.3472
               }
             }
           },
@@ -910,14 +921,14 @@
                 "geopotential_height_500hpa": 5582.1226
               },
               "gfs": {
-                "pressure_msl": 1028.6346,
-                "temperature_850hpa": 6.3517,
-                "geopotential_height_500hpa": 5778.0425
+                "pressure_msl": 1021.2736,
+                "temperature_850hpa": 3.0036,
+                "geopotential_height_500hpa": 5631.1582
               },
               "kfs": {
-                "pressure_msl": 1022.2006,
-                "temperature_850hpa": -0.1527,
-                "geopotential_height_500hpa": 5621.32
+                "pressure_msl": 1020.7284,
+                "temperature_850hpa": -0.8224,
+                "geopotential_height_500hpa": 5591.9432
               }
             }
           },
@@ -936,14 +947,14 @@
                 "geopotential_height_500hpa": 5466.6226
               },
               "gfs": {
-                "pressure_msl": 1028.1978,
-                "temperature_850hpa": 4.7718,
-                "geopotential_height_500hpa": 5727.4624
+                "pressure_msl": 1020.5328,
+                "temperature_850hpa": -0.6564,
+                "geopotential_height_500hpa": 5574.1782
               },
               "kfs": {
-                "pressure_msl": 1018.4493,
-                "temperature_850hpa": -1.5687,
-                "geopotential_height_500hpa": 5509.204
+                "pressure_msl": 1016.9162,
+                "temperature_850hpa": -2.6544,
+                "geopotential_height_500hpa": 5478.5472
               }
             }
           },
@@ -962,14 +973,14 @@
                 "geopotential_height_500hpa": 5564.6226
               },
               "gfs": {
-                "pressure_msl": 1029.7098,
-                "temperature_850hpa": 6.5617,
-                "geopotential_height_500hpa": 5783.9824
+                "pressure_msl": 1020.928,
+                "temperature_850hpa": 1.5536,
+                "geopotential_height_500hpa": 5627.5586
               },
               "kfs": {
-                "pressure_msl": 1020.9276,
-                "temperature_850hpa": -0.0107,
-                "geopotential_height_500hpa": 5601.308
+                "pressure_msl": 1019.1713,
+                "temperature_850hpa": -1.0124,
+                "geopotential_height_500hpa": 5570.0232
               }
             }
           },
@@ -988,14 +999,14 @@
                 "geopotential_height_500hpa": 5537.1226
               },
               "gfs": {
-                "pressure_msl": 1029.7402,
-                "temperature_850hpa": 5.0518,
-                "geopotential_height_500hpa": 5771.5024
+                "pressure_msl": 1019.8016,
+                "temperature_850hpa": 1.4036,
+                "geopotential_height_500hpa": 5608.9785
               },
               "kfs": {
-                "pressure_msl": 1020.1817,
-                "temperature_850hpa": -0.6127,
-                "geopotential_height_500hpa": 5569.812
+                "pressure_msl": 1018.194,
+                "temperature_850hpa": -1.3424,
+                "geopotential_height_500hpa": 5537.3072
               }
             }
           },
@@ -1014,14 +1025,14 @@
                 "geopotential_height_500hpa": 5658.6226
               },
               "gfs": {
-                "pressure_msl": 1031.7098,
-                "temperature_850hpa": 9.2917,
-                "geopotential_height_500hpa": 5825.1426
+                "pressure_msl": 1021.5744,
+                "temperature_850hpa": 5.8836,
+                "geopotential_height_500hpa": 5698.0386
               },
               "kfs": {
-                "pressure_msl": 1023.7596,
-                "temperature_850hpa": 3.0353,
-                "geopotential_height_500hpa": 5687.34
+                "pressure_msl": 1021.7326,
+                "temperature_850hpa": 2.3536,
+                "geopotential_height_500hpa": 5661.9192
               }
             }
           },
@@ -1040,14 +1051,14 @@
                 "geopotential_height_500hpa": 5676.6226
               },
               "gfs": {
-                "pressure_msl": 1032.0314,
-                "temperature_850hpa": 10.0917,
-                "geopotential_height_500hpa": 5829.9023
+                "pressure_msl": 1022.152,
+                "temperature_850hpa": 5.6536,
+                "geopotential_height_500hpa": 5706.1387
               },
               "kfs": {
-                "pressure_msl": 1023.024,
-                "temperature_850hpa": 4.1953,
-                "geopotential_height_500hpa": 5697.292
+                "pressure_msl": 1021.0481,
+                "temperature_850hpa": 3.3076,
+                "geopotential_height_500hpa": 5672.5393
               }
             }
           },
@@ -1066,14 +1077,14 @@
                 "geopotential_height_500hpa": 5629.6226
               },
               "gfs": {
-                "pressure_msl": 1025.1386,
-                "temperature_850hpa": 12.2017,
-                "geopotential_height_500hpa": 5807.3223
+                "pressure_msl": 1016.6016,
+                "temperature_850hpa": 5.4436,
+                "geopotential_height_500hpa": 5661.5986
               },
               "kfs": {
-                "pressure_msl": 1016.8294,
-                "temperature_850hpa": 4.3173,
-                "geopotential_height_500hpa": 5650.776
+                "pressure_msl": 1015.122,
+                "temperature_850hpa": 2.9656,
+                "geopotential_height_500hpa": 5621.6313
               }
             }
           },
@@ -1092,14 +1103,14 @@
                 "geopotential_height_500hpa": 5641.6226
               },
               "gfs": {
-                "pressure_msl": 1025.5338,
-                "temperature_850hpa": 7.6917,
-                "geopotential_height_500hpa": 5798.3223
+                "pressure_msl": 1016.1024,
+                "temperature_850hpa": 4.4136,
+                "geopotential_height_500hpa": 5638.3984
               },
               "kfs": {
-                "pressure_msl": 1014.3805,
-                "temperature_850hpa": 5.0153,
-                "geopotential_height_500hpa": 5645.776
+                "pressure_msl": 1012.4942,
+                "temperature_850hpa": 4.3596,
+                "geopotential_height_500hpa": 5613.7912
               }
             }
           },
@@ -1118,14 +1129,14 @@
                 "geopotential_height_500hpa": 5368.1226
               },
               "gfs": {
-                "pressure_msl": 1010.2058,
-                "temperature_850hpa": -13.8483,
-                "geopotential_height_500hpa": 5147.8423
+                "pressure_msl": 1013.2144,
+                "temperature_850hpa": -9.5764,
+                "geopotential_height_500hpa": 5237.8784
               },
               "kfs": {
-                "pressure_msl": 1021.4108,
-                "temperature_850hpa": -11.5927,
-                "geopotential_height_500hpa": 5354.88
+                "pressure_msl": 1022.0126,
+                "temperature_850hpa": -10.7384,
+                "geopotential_height_500hpa": 5372.8872
               }
             }
           },
@@ -1144,14 +1155,14 @@
                 "geopotential_height_500hpa": 5204.6226
               },
               "gfs": {
-                "pressure_msl": 1003.8858,
-                "temperature_850hpa": -10.6383,
-                "geopotential_height_500hpa": 5165.5825
+                "pressure_msl": 1000.856,
+                "temperature_850hpa": -9.4564,
+                "geopotential_height_500hpa": 5129.9785
               },
               "kfs": {
-                "pressure_msl": 1019.4908,
-                "temperature_850hpa": -12.9507,
-                "geopotential_height_500hpa": 5265.228
+                "pressure_msl": 1018.8849,
+                "temperature_850hpa": -12.7144,
+                "geopotential_height_500hpa": 5258.1072
               }
             }
           },
@@ -1170,14 +1181,14 @@
                 "geopotential_height_500hpa": 5778.1226
               },
               "gfs": {
-                "pressure_msl": 1017.4938,
-                "temperature_850hpa": 9.9917,
-                "geopotential_height_500hpa": 5749.8823
+                "pressure_msl": 1023.0352,
+                "temperature_850hpa": 6.5236,
+                "geopotential_height_500hpa": 5796.1982
               },
               "kfs": {
-                "pressure_msl": 1020.9805,
-                "temperature_850hpa": 9.5753,
-                "geopotential_height_500hpa": 5765.688
+                "pressure_msl": 1022.0887,
+                "temperature_850hpa": 8.8816,
+                "geopotential_height_500hpa": 5774.9512
               }
             }
           },
@@ -1196,14 +1207,14 @@
                 "geopotential_height_500hpa": 5635.1226
               },
               "gfs": {
-                "pressure_msl": 1013.0762,
-                "temperature_850hpa": 2.1317,
-                "geopotential_height_500hpa": 5574.7827
+                "pressure_msl": 1018.7344,
+                "temperature_850hpa": 2.1136,
+                "geopotential_height_500hpa": 5588.6187
               },
               "kfs": {
-                "pressure_msl": 1016.2729,
-                "temperature_850hpa": 4.6033,
-                "geopotential_height_500hpa": 5629.0681
+                "pressure_msl": 1017.4046,
+                "temperature_850hpa": 4.5996,
+                "geopotential_height_500hpa": 5631.8353
               }
             }
           },
@@ -1222,14 +1233,14 @@
                 "geopotential_height_500hpa": 5179.6226
               },
               "gfs": {
-                "pressure_msl": 999.0874,
-                "temperature_850hpa": -7.6682,
-                "geopotential_height_500hpa": 5175.6626
+                "pressure_msl": 998.6112,
+                "temperature_850hpa": -6.3364,
+                "geopotential_height_500hpa": 5162.8984
               },
               "kfs": {
-                "pressure_msl": 994.7072,
-                "temperature_850hpa": -7.6567,
-                "geopotential_height_500hpa": 5166.444
+                "pressure_msl": 994.6119,
+                "temperature_850hpa": -7.3904,
+                "geopotential_height_500hpa": 5163.8912
               }
             }
           },
@@ -1248,14 +1259,14 @@
                 "geopotential_height_500hpa": 5337.6226
               },
               "gfs": {
-                "pressure_msl": 997.657,
-                "temperature_850hpa": -7.1483,
-                "geopotential_height_500hpa": 5227.5425
+                "pressure_msl": 1006.168,
+                "temperature_850hpa": -6.6064,
+                "geopotential_height_500hpa": 5320.8384
               },
               "kfs": {
-                "pressure_msl": 1004.6931,
-                "temperature_850hpa": -7.1527,
-                "geopotential_height_500hpa": 5279.82
+                "pressure_msl": 1006.3953,
+                "temperature_850hpa": -7.0444,
+                "geopotential_height_500hpa": 5298.4792
               }
             }
           },
@@ -1274,14 +1285,14 @@
                 "geopotential_height_500hpa": 5317.6226
               },
               "gfs": {
-                "pressure_msl": 1024.2218,
-                "temperature_850hpa": -4.3783,
-                "geopotential_height_500hpa": 5535.0825
+                "pressure_msl": 1011.904,
+                "temperature_850hpa": -3.9164,
+                "geopotential_height_500hpa": 5373.1782
               },
               "kfs": {
-                "pressure_msl": 1015.846,
-                "temperature_850hpa": -5.6987,
-                "geopotential_height_500hpa": 5367.328
+                "pressure_msl": 1013.3825,
+                "temperature_850hpa": -5.6064,
+                "geopotential_height_500hpa": 5334.9472
               }
             }
           },
@@ -1300,14 +1311,14 @@
                 "geopotential_height_500hpa": 5812.6226
               },
               "gfs": {
-                "pressure_msl": 1031.6554,
-                "temperature_850hpa": 10.9817,
-                "geopotential_height_500hpa": 5851.5625
+                "pressure_msl": 1029.2368,
+                "temperature_850hpa": 10.3536,
+                "geopotential_height_500hpa": 5823.8984
               },
               "kfs": {
-                "pressure_msl": 1029.6528,
-                "temperature_850hpa": 9.4733,
-                "geopotential_height_500hpa": 5819.824
+                "pressure_msl": 1029.169,
+                "temperature_850hpa": 9.3476,
+                "geopotential_height_500hpa": 5814.2912
               }
             }
           }
@@ -1323,16 +1334,16 @@
           "gfs": 0.2
         },
         "bonus_model": null,
-        "normalized_spread": 0.762,
+        "normalized_spread": 0.697,
         "excluded": {},
         "valid_utc": "2027-01-08T12:00:00+00:00",
         "runs_utc": {
           "ifs": "2027-01-01T12:00:00+00:00",
           "aifs": "2027-01-01T12:00:00+00:00",
-          "gfs": "2027-01-01T12:00:00+00:00"
+          "gfs": "2027-01-01T18:00:00+00:00"
         },
-        "t850_france": 0.33,
-        "msl_france": 1020.5,
+        "t850_france": -0.62,
+        "msl_france": 1018.86,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -1361,8 +1372,15 @@
       "background_path": "forecast-maps/tendance/tendance-risques-fond-j10.png",
       "risks": {
         "neige": {
-          "status": "indisponible",
-          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
+          "status": "marque",
+          "max": 6.6,
+          "unit": "mm équiv. eau/6h",
+          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 5 zones échantillonnées",
+          "mountain_signal": true,
+          "mountain_max": 2.8,
+          "lowland_sample_count": 69,
+          "highland_sample_count": 5,
+          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
         },
         "verglas": {
           "status": "indisponible",
@@ -1402,6 +1420,14 @@
       },
       "markers": [
         {
+          "lon": 4.75,
+          "lat": 52.5,
+          "value": 6.6,
+          "kind": "neige",
+          "altitude_m": 2,
+          "terrain_context": "hors relief marqué"
+        },
+        {
           "lon": 10.25,
           "lat": 46.75,
           "value": -25.350363159179665,
@@ -1418,12 +1444,6 @@
           "lat": 42.75,
           "value": -8.100378417968727,
           "kind": "gel"
-        },
-        {
-          "lon": 2.0,
-          "lat": 51.75,
-          "value": 70.3,
-          "kind": "vent_fort"
         },
         {
           "lon": -2.0,
@@ -1456,10 +1476,12 @@
           "kind": "vent_fort"
         },
         {
-          "lon": 8.75,
-          "lat": 51.25,
-          "value": -5.350378417968727,
-          "kind": "gel"
+          "lon": 1.75,
+          "lat": 49.75,
+          "value": 1.1,
+          "kind": "neige",
+          "altitude_m": 198,
+          "terrain_context": "hors relief marqué"
         }
       ],
       "synoptic_consensus": {
@@ -1480,14 +1502,14 @@
                 "geopotential_height_500hpa": 5684.4189
               },
               "gfs": {
-                "pressure_msl": 1021.582,
-                "temperature_850hpa": 6.9395,
-                "geopotential_height_500hpa": 5687.0938
+                "pressure_msl": 1033.4582,
+                "temperature_850hpa": 0.519,
+                "geopotential_height_500hpa": 5674.7822
               },
               "kfs": {
-                "pressure_msl": 1017.956,
-                "temperature_850hpa": 3.9316,
-                "geopotential_height_500hpa": 5605.1447
+                "pressure_msl": 1021.5189,
+                "temperature_850hpa": 2.0054,
+                "geopotential_height_500hpa": 5601.4513
               }
             }
           },
@@ -1506,14 +1528,14 @@
                 "geopotential_height_500hpa": 5564.4189
               },
               "gfs": {
-                "pressure_msl": 1021.48,
-                "temperature_850hpa": 4.9095,
-                "geopotential_height_500hpa": 5674.6738
+                "pressure_msl": 1026.2502,
+                "temperature_850hpa": -7.371,
+                "geopotential_height_500hpa": 5420.9824
               },
               "kfs": {
-                "pressure_msl": 1018.2694,
-                "temperature_850hpa": 0.9226,
-                "geopotential_height_500hpa": 5558.4187
+                "pressure_msl": 1019.7005,
+                "temperature_850hpa": -2.7616,
+                "geopotential_height_500hpa": 5482.3113
               }
             }
           },
@@ -1532,14 +1554,14 @@
                 "geopotential_height_500hpa": 5610.9189
               },
               "gfs": {
-                "pressure_msl": 1024.278,
-                "temperature_850hpa": 6.8095,
-                "geopotential_height_500hpa": 5715.6738
+                "pressure_msl": 1029.6622,
+                "temperature_850hpa": -5.461,
+                "geopotential_height_500hpa": 5528.7622
               },
               "kfs": {
-                "pressure_msl": 1021.0128,
-                "temperature_850hpa": 1.5426,
-                "geopotential_height_500hpa": 5602.5188
+                "pressure_msl": 1022.6281,
+                "temperature_850hpa": -2.1386,
+                "geopotential_height_500hpa": 5546.4453
               }
             }
           },
@@ -1558,14 +1580,14 @@
                 "geopotential_height_500hpa": 5512.4189
               },
               "gfs": {
-                "pressure_msl": 1025.274,
-                "temperature_850hpa": 5.0595,
-                "geopotential_height_500hpa": 5722.0337
+                "pressure_msl": 1024.3882,
+                "temperature_850hpa": -8.161,
+                "geopotential_height_500hpa": 5396.7222
               },
               "kfs": {
-                "pressure_msl": 1023.2076,
-                "temperature_850hpa": -0.3574,
-                "geopotential_height_500hpa": 5576.4767
+                "pressure_msl": 1022.9419,
+                "temperature_850hpa": -4.3236,
+                "geopotential_height_500hpa": 5478.8833
               }
             }
           },
@@ -1584,14 +1606,14 @@
                 "geopotential_height_500hpa": 5677.4189
               },
               "gfs": {
-                "pressure_msl": 1024.462,
-                "temperature_850hpa": 7.4895,
-                "geopotential_height_500hpa": 5724.0537
+                "pressure_msl": 1031.7922,
+                "temperature_850hpa": -0.331,
+                "geopotential_height_500hpa": 5650.1821
               },
               "kfs": {
-                "pressure_msl": 1020.356,
-                "temperature_850hpa": 4.5716,
-                "geopotential_height_500hpa": 5631.8327
+                "pressure_msl": 1022.5551,
+                "temperature_850hpa": 2.2254,
+                "geopotential_height_500hpa": 5609.6712
               }
             }
           },
@@ -1610,14 +1632,14 @@
                 "geopotential_height_500hpa": 5590.4189
               },
               "gfs": {
-                "pressure_msl": 1025.72,
-                "temperature_850hpa": 7.4395,
-                "geopotential_height_500hpa": 5740.314
+                "pressure_msl": 1027.7262,
+                "temperature_850hpa": -5.171,
+                "geopotential_height_500hpa": 5519.6021
               },
               "kfs": {
-                "pressure_msl": 1023.0654,
-                "temperature_850hpa": 2.8816,
-                "geopotential_height_500hpa": 5620.5608
+                "pressure_msl": 1023.6673,
+                "temperature_850hpa": -0.9016,
+                "geopotential_height_500hpa": 5554.3472
               }
             }
           },
@@ -1636,14 +1658,14 @@
                 "geopotential_height_500hpa": 5644.9189
               },
               "gfs": {
-                "pressure_msl": 1023.956,
-                "temperature_850hpa": 8.5295,
-                "geopotential_height_500hpa": 5749.2939
+                "pressure_msl": 1027.6362,
+                "temperature_850hpa": -4.611,
+                "geopotential_height_500hpa": 5602.7021
               },
               "kfs": {
-                "pressure_msl": 1021.2202,
-                "temperature_850hpa": 5.4336,
-                "geopotential_height_500hpa": 5654.6548
+                "pressure_msl": 1022.3243,
+                "temperature_850hpa": 1.4914,
+                "geopotential_height_500hpa": 5610.6772
               }
             }
           },
@@ -1662,14 +1684,14 @@
                 "geopotential_height_500hpa": 5621.4189
               },
               "gfs": {
-                "pressure_msl": 1025.894,
-                "temperature_850hpa": 8.7995,
-                "geopotential_height_500hpa": 5752.2739
+                "pressure_msl": 1026.3242,
+                "temperature_850hpa": -4.721,
+                "geopotential_height_500hpa": 5568.8223
               },
               "kfs": {
-                "pressure_msl": 1023.1296,
-                "temperature_850hpa": 4.7146,
-                "geopotential_height_500hpa": 5647.5988
+                "pressure_msl": 1023.2587,
+                "temperature_850hpa": 0.6584,
+                "geopotential_height_500hpa": 5592.5633
               }
             }
           },
@@ -1688,14 +1710,14 @@
                 "geopotential_height_500hpa": 5694.4189
               },
               "gfs": {
-                "pressure_msl": 1024.734,
-                "temperature_850hpa": 9.0595,
-                "geopotential_height_500hpa": 5742.9736
+                "pressure_msl": 1027.5462,
+                "temperature_850hpa": 3.909,
+                "geopotential_height_500hpa": 5682.1021
               },
               "kfs": {
-                "pressure_msl": 1022.3056,
-                "temperature_850hpa": 4.9676,
-                "geopotential_height_500hpa": 5679.6587
+                "pressure_msl": 1023.1493,
+                "temperature_850hpa": 3.4224,
+                "geopotential_height_500hpa": 5661.3972
               }
             }
           },
@@ -1714,14 +1736,14 @@
                 "geopotential_height_500hpa": 5693.9189
               },
               "gfs": {
-                "pressure_msl": 1024.612,
-                "temperature_850hpa": 10.0695,
-                "geopotential_height_500hpa": 5756.1138
+                "pressure_msl": 1024.6482,
+                "temperature_850hpa": 3.639,
+                "geopotential_height_500hpa": 5674.6621
               },
               "kfs": {
-                "pressure_msl": 1022.849,
-                "temperature_850hpa": 6.5456,
-                "geopotential_height_500hpa": 5692.5007
+                "pressure_msl": 1022.8599,
+                "temperature_850hpa": 4.6164,
+                "geopotential_height_500hpa": 5668.0652
               }
             }
           },
@@ -1740,14 +1762,14 @@
                 "geopotential_height_500hpa": 5650.9189
               },
               "gfs": {
-                "pressure_msl": 1026.646,
-                "temperature_850hpa": 7.1695,
-                "geopotential_height_500hpa": 5768.4736
+                "pressure_msl": 1017.9022,
+                "temperature_850hpa": 5.599,
+                "geopotential_height_500hpa": 5631.562
               },
               "kfs": {
-                "pressure_msl": 1022.5632,
-                "temperature_850hpa": 6.2506,
-                "geopotential_height_500hpa": 5681.8587
+                "pressure_msl": 1019.9401,
+                "temperature_850hpa": 5.7794,
+                "geopotential_height_500hpa": 5640.7852
               }
             }
           },
@@ -1766,14 +1788,14 @@
                 "geopotential_height_500hpa": 5628.4189
               },
               "gfs": {
-                "pressure_msl": 1025.778,
-                "temperature_850hpa": 6.0895,
-                "geopotential_height_500hpa": 5768.7739
+                "pressure_msl": 1014.8702,
+                "temperature_850hpa": 2.599,
+                "geopotential_height_500hpa": 5609.4224
               },
               "kfs": {
-                "pressure_msl": 1022.3748,
-                "temperature_850hpa": 2.4766,
-                "geopotential_height_500hpa": 5674.1988
+                "pressure_msl": 1019.1025,
+                "temperature_850hpa": 1.4294,
+                "geopotential_height_500hpa": 5626.3933
               }
             }
           },
@@ -1792,14 +1814,14 @@
                 "geopotential_height_500hpa": 5421.9189
               },
               "gfs": {
-                "pressure_msl": 1020.656,
-                "temperature_850hpa": -11.4505,
-                "geopotential_height_500hpa": 5292.5137
+                "pressure_msl": 1001.8822,
+                "temperature_850hpa": -5.171,
+                "geopotential_height_500hpa": 5360.9824
               },
               "kfs": {
-                "pressure_msl": 1019.1462,
-                "temperature_850hpa": -7.7604,
-                "geopotential_height_500hpa": 5392.2707
+                "pressure_msl": 1013.5141,
+                "temperature_850hpa": -5.8766,
+                "geopotential_height_500hpa": 5412.8113
               }
             }
           },
@@ -1818,14 +1840,14 @@
                 "geopotential_height_500hpa": 5473.4189
               },
               "gfs": {
-                "pressure_msl": 1017.2,
-                "temperature_850hpa": -15.0105,
-                "geopotential_height_500hpa": 5167.814
+                "pressure_msl": 1022.2222,
+                "temperature_850hpa": -3.321,
+                "geopotential_height_500hpa": 5522.1621
               },
               "kfs": {
-                "pressure_msl": 1019.8414,
-                "temperature_850hpa": -8.2034,
-                "geopotential_height_500hpa": 5375.6608
+                "pressure_msl": 1021.3481,
+                "temperature_850hpa": -4.6966,
+                "geopotential_height_500hpa": 5481.9652
               }
             }
           },
@@ -1844,14 +1866,14 @@
                 "geopotential_height_500hpa": 5607.4189
               },
               "gfs": {
-                "pressure_msl": 1016.01,
-                "temperature_850hpa": 4.1395,
-                "geopotential_height_500hpa": 5613.1938
+                "pressure_msl": 1019.8982,
+                "temperature_850hpa": 7.889,
+                "geopotential_height_500hpa": 5711.6021
               },
               "kfs": {
-                "pressure_msl": 1019.5644,
-                "temperature_850hpa": 6.7166,
-                "geopotential_height_500hpa": 5685.5748
+                "pressure_msl": 1020.7309,
+                "temperature_850hpa": 7.8414,
+                "geopotential_height_500hpa": 5715.0972
               }
             }
           },
@@ -1870,14 +1892,14 @@
                 "geopotential_height_500hpa": 5494.9189
               },
               "gfs": {
-                "pressure_msl": 993.632,
-                "temperature_850hpa": 1.5895,
-                "geopotential_height_500hpa": 5362.1938
+                "pressure_msl": 1012.9142,
+                "temperature_850hpa": 5.259,
+                "geopotential_height_500hpa": 5597.7222
               },
               "kfs": {
-                "pressure_msl": 1008.903,
-                "temperature_850hpa": 2.4516,
-                "geopotential_height_500hpa": 5502.0248
+                "pressure_msl": 1014.6877,
+                "temperature_850hpa": 3.5524,
+                "geopotential_height_500hpa": 5572.6833
               }
             }
           },
@@ -1896,14 +1918,14 @@
                 "geopotential_height_500hpa": 5266.4189
               },
               "gfs": {
-                "pressure_msl": 998.894,
-                "temperature_850hpa": -7.5505,
-                "geopotential_height_500hpa": 5178.314
+                "pressure_msl": 1019.3582,
+                "temperature_850hpa": -8.761,
+                "geopotential_height_500hpa": 5290.2822
               },
               "kfs": {
-                "pressure_msl": 1010.9776,
-                "temperature_850hpa": -10.1404,
-                "geopotential_height_500hpa": 5237.4108
+                "pressure_msl": 1017.1169,
+                "temperature_850hpa": -10.5036,
+                "geopotential_height_500hpa": 5271.0013
               }
             }
           },
@@ -1922,14 +1944,14 @@
                 "geopotential_height_500hpa": 5352.4189
               },
               "gfs": {
-                "pressure_msl": 1001.432,
-                "temperature_850hpa": -6.9305,
-                "geopotential_height_500hpa": 5234.1938
+                "pressure_msl": 1021.1782,
+                "temperature_850hpa": -9.321,
+                "geopotential_height_500hpa": 5348.042
               },
               "kfs": {
-                "pressure_msl": 1009.287,
-                "temperature_850hpa": -6.4544,
-                "geopotential_height_500hpa": 5287.8748
+                "pressure_msl": 1015.2109,
+                "temperature_850hpa": -7.1716,
+                "geopotential_height_500hpa": 5322.0292
               }
             }
           },
@@ -1948,14 +1970,14 @@
                 "geopotential_height_500hpa": 5563.9189
               },
               "gfs": {
-                "pressure_msl": 1009.438,
-                "temperature_850hpa": 3.5595,
-                "geopotential_height_500hpa": 5523.6538
+                "pressure_msl": 1034.7142,
+                "temperature_850hpa": -7.851,
+                "geopotential_height_500hpa": 5549.9023
               },
               "kfs": {
-                "pressure_msl": 1008.9568,
-                "temperature_850hpa": 1.0176,
-                "geopotential_height_500hpa": 5487.0127
+                "pressure_msl": 1016.5397,
+                "temperature_850hpa": -2.4056,
+                "geopotential_height_500hpa": 5494.8873
               }
             }
           },
@@ -1974,14 +1996,14 @@
                 "geopotential_height_500hpa": 5742.4189
               },
               "gfs": {
-                "pressure_msl": 1023.86,
-                "temperature_850hpa": 6.0995,
-                "geopotential_height_500hpa": 5718.6938
+                "pressure_msl": 1026.7722,
+                "temperature_850hpa": 10.069,
+                "geopotential_height_500hpa": 5793.1621
               },
               "kfs": {
-                "pressure_msl": 1024.5194,
-                "temperature_850hpa": 7.4296,
-                "geopotential_height_500hpa": 5725.7248
+                "pressure_msl": 1025.3931,
+                "temperature_850hpa": 8.6204,
+                "geopotential_height_500hpa": 5748.0652
               }
             }
           }
@@ -1997,16 +2019,16 @@
           "gfs": 0.3
         },
         "bonus_model": "ifs",
-        "normalized_spread": 1.008,
+        "normalized_spread": 0.915,
         "excluded": {},
         "valid_utc": "2027-01-11T12:00:00+00:00",
         "runs_utc": {
           "ifs": "2027-01-01T12:00:00+00:00",
           "aifs": "2027-01-01T12:00:00+00:00",
-          "gfs": "2027-01-01T12:00:00+00:00"
+          "gfs": "2027-01-01T18:00:00+00:00"
         },
-        "t850_france": 4.02,
-        "msl_france": 1021.47,
+        "t850_france": 1.38,
+        "msl_france": 1022.4,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -2035,8 +2057,15 @@
       "background_path": "forecast-maps/tendance/tendance-risques-fond-j15.png",
       "risks": {
         "neige": {
-          "status": "indisponible",
-          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
+          "status": "possible",
+          "max": 0.9,
+          "unit": "mm équiv. eau/6h",
+          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 26 zones échantillonnées",
+          "mountain_signal": true,
+          "mountain_max": 8.3,
+          "lowland_sample_count": 3,
+          "highland_sample_count": 26,
+          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
         },
         "verglas": {
           "status": "indisponible",
@@ -2154,14 +2183,14 @@
                 "geopotential_height_500hpa": 5484.4014
               },
               "gfs": {
-                "pressure_msl": 1012.7304,
-                "temperature_850hpa": -3.8164,
-                "geopotential_height_500hpa": 5374.0127
+                "pressure_msl": 1031.8791,
+                "temperature_850hpa": 1.8012,
+                "geopotential_height_500hpa": 5650.0508
               },
               "kfs": {
-                "pressure_msl": 1011.332,
-                "temperature_850hpa": -2.8268,
-                "geopotential_height_500hpa": 5401.5627
+                "pressure_msl": 1020.9064,
+                "temperature_850hpa": -0.018,
+                "geopotential_height_500hpa": 5539.5817
               }
             }
           },
@@ -2180,14 +2209,14 @@
                 "geopotential_height_500hpa": 5386.9014
               },
               "gfs": {
-                "pressure_msl": 1007.4104,
-                "temperature_850hpa": -0.9863,
-                "geopotential_height_500hpa": 5394.1528
+                "pressure_msl": 1033.3811,
+                "temperature_850hpa": -0.4288,
+                "geopotential_height_500hpa": 5606.6509
               },
               "kfs": {
-                "pressure_msl": 1008.856,
-                "temperature_850hpa": -2.8118,
-                "geopotential_height_500hpa": 5373.0828
+                "pressure_msl": 1021.8414,
+                "temperature_850hpa": -2.533,
+                "geopotential_height_500hpa": 5479.3318
               }
             }
           },
@@ -2206,14 +2235,14 @@
                 "geopotential_height_500hpa": 5423.9014
               },
               "gfs": {
-                "pressure_msl": 1013.4144,
-                "temperature_850hpa": -2.0863,
-                "geopotential_height_500hpa": 5427.0928
+                "pressure_msl": 1031.4111,
+                "temperature_850hpa": 0.7912,
+                "geopotential_height_500hpa": 5612.4312
               },
               "kfs": {
-                "pressure_msl": 1013.126,
-                "temperature_850hpa": -2.8118,
-                "geopotential_height_500hpa": 5420.9527
+                "pressure_msl": 1022.1244,
+                "temperature_850hpa": -1.373,
+                "geopotential_height_500hpa": 5513.6219
               }
             }
           },
@@ -2232,14 +2261,14 @@
                 "geopotential_height_500hpa": 5389.9014
               },
               "gfs": {
-                "pressure_msl": 1017.6484,
-                "temperature_850hpa": 0.8336,
-                "geopotential_height_500hpa": 5566.0728
+                "pressure_msl": 1031.4552,
+                "temperature_850hpa": -0.9588,
+                "geopotential_height_500hpa": 5607.8311
               },
               "kfs": {
-                "pressure_msl": 1015.163,
-                "temperature_850hpa": -1.5268,
-                "geopotential_height_500hpa": 5493.0427
+                "pressure_msl": 1022.0664,
+                "temperature_850hpa": -2.423,
+                "geopotential_height_500hpa": 5513.9219
               }
             }
           },
@@ -2258,14 +2287,14 @@
                 "geopotential_height_500hpa": 5481.9014
               },
               "gfs": {
-                "pressure_msl": 1017.7723,
-                "temperature_850hpa": -3.1763,
-                "geopotential_height_500hpa": 5429.1729
+                "pressure_msl": 1030.9611,
+                "temperature_850hpa": 0.2312,
+                "geopotential_height_500hpa": 5624.4907
               },
               "kfs": {
-                "pressure_msl": 1015.113,
-                "temperature_850hpa": -2.0818,
-                "geopotential_height_500hpa": 5448.9928
+                "pressure_msl": 1021.7074,
+                "temperature_850hpa": -0.378,
+                "geopotential_height_500hpa": 5546.6517
               }
             }
           },
@@ -2284,14 +2313,14 @@
                 "geopotential_height_500hpa": 5422.9014
               },
               "gfs": {
-                "pressure_msl": 1018.7184,
-                "temperature_850hpa": 1.3737,
-                "geopotential_height_500hpa": 5569.0728
+                "pressure_msl": 1029.8611,
+                "temperature_850hpa": -1.7588,
+                "geopotential_height_500hpa": 5604.1309
               },
               "kfs": {
-                "pressure_msl": 1016.066,
-                "temperature_850hpa": -0.5068,
-                "geopotential_height_500hpa": 5512.3427
+                "pressure_msl": 1021.6374,
+                "temperature_850hpa": -2.073,
+                "geopotential_height_500hpa": 5529.8718
               }
             }
           },
@@ -2310,14 +2339,14 @@
                 "geopotential_height_500hpa": 5466.9014
               },
               "gfs": {
-                "pressure_msl": 1022.6423,
-                "temperature_850hpa": -0.5664,
-                "geopotential_height_500hpa": 5609.6729
+                "pressure_msl": 1027.7511,
+                "temperature_850hpa": 0.4912,
+                "geopotential_height_500hpa": 5589.0908
               },
               "kfs": {
-                "pressure_msl": 1017.94,
-                "temperature_850hpa": -0.4518,
-                "geopotential_height_500hpa": 5558.3428
+                "pressure_msl": 1020.4944,
+                "temperature_850hpa": 0.077,
+                "geopotential_height_500hpa": 5548.0518
               }
             }
           },
@@ -2336,14 +2365,14 @@
                 "geopotential_height_500hpa": 5454.4014
               },
               "gfs": {
-                "pressure_msl": 1020.4684,
-                "temperature_850hpa": 3.2237,
-                "geopotential_height_500hpa": 5634.4927
+                "pressure_msl": 1029.0991,
+                "temperature_850hpa": -0.4088,
+                "geopotential_height_500hpa": 5586.311
               },
               "kfs": {
-                "pressure_msl": 1017.345,
-                "temperature_850hpa": 1.2682,
-                "geopotential_height_500hpa": 5568.3027
+                "pressure_msl": 1021.6604,
+                "temperature_850hpa": -0.548,
+                "geopotential_height_500hpa": 5544.2119
               }
             }
           },
@@ -2362,14 +2391,14 @@
                 "geopotential_height_500hpa": 5529.4014
               },
               "gfs": {
-                "pressure_msl": 1024.8404,
-                "temperature_850hpa": -0.5364,
-                "geopotential_height_500hpa": 5616.1729
+                "pressure_msl": 1028.9291,
+                "temperature_850hpa": -1.6588,
+                "geopotential_height_500hpa": 5591.1909
               },
               "kfs": {
-                "pressure_msl": 1018.875,
-                "temperature_850hpa": 1.1882,
-                "geopotential_height_500hpa": 5582.0428
+                "pressure_msl": 1020.9194,
+                "temperature_850hpa": 0.627,
+                "geopotential_height_500hpa": 5569.5518
               }
             }
           },
@@ -2388,14 +2417,14 @@
                 "geopotential_height_500hpa": 5546.9014
               },
               "gfs": {
-                "pressure_msl": 1025.8344,
-                "temperature_850hpa": 2.1337,
-                "geopotential_height_500hpa": 5682.353
+                "pressure_msl": 1028.3611,
+                "temperature_850hpa": -1.7888,
+                "geopotential_height_500hpa": 5560.731
               },
               "kfs": {
-                "pressure_msl": 1019.468,
-                "temperature_850hpa": 3.2482,
-                "geopotential_height_500hpa": 5632.2829
+                "pressure_msl": 1020.7314,
+                "temperature_850hpa": 1.287,
+                "geopotential_height_500hpa": 5571.4718
               }
             }
           },
@@ -2414,14 +2443,14 @@
                 "geopotential_height_500hpa": 5516.4014
               },
               "gfs": {
-                "pressure_msl": 1022.9544,
-                "temperature_850hpa": 7.1736,
-                "geopotential_height_500hpa": 5705.2529
+                "pressure_msl": 1024.7971,
+                "temperature_850hpa": -0.6188,
+                "geopotential_height_500hpa": 5560.3511
               },
               "kfs": {
-                "pressure_msl": 1017.424,
-                "temperature_850hpa": 6.0682,
-                "geopotential_height_500hpa": 5638.9828
+                "pressure_msl": 1018.3454,
+                "temperature_850hpa": 2.172,
+                "geopotential_height_500hpa": 5566.5319
               }
             }
           },
@@ -2440,14 +2469,14 @@
                 "geopotential_height_500hpa": 5539.4014
               },
               "gfs": {
-                "pressure_msl": 1025.3164,
-                "temperature_850hpa": 8.1136,
-                "geopotential_height_500hpa": 5726.4126
+                "pressure_msl": 1021.9752,
+                "temperature_850hpa": -0.5188,
+                "geopotential_height_500hpa": 5537.8511
               },
               "kfs": {
-                "pressure_msl": 1019.6291,
-                "temperature_850hpa": 5.3382,
-                "geopotential_height_500hpa": 5663.1626
+                "pressure_msl": 1017.9584,
+                "temperature_850hpa": 1.022,
+                "geopotential_height_500hpa": 5568.8819
               }
             }
           },
@@ -2466,14 +2495,14 @@
                 "geopotential_height_500hpa": 5605.9014
               },
               "gfs": {
-                "pressure_msl": 1014.0284,
-                "temperature_850hpa": -10.5064,
-                "geopotential_height_500hpa": 5269.313
+                "pressure_msl": 996.9631,
+                "temperature_850hpa": -10.5488,
+                "geopotential_height_500hpa": 5085.1509
               },
               "kfs": {
-                "pressure_msl": 1017.997,
-                "temperature_850hpa": -7.4718,
-                "geopotential_height_500hpa": 5370.1628
+                "pressure_msl": 1009.4644,
+                "temperature_850hpa": -7.493,
+                "geopotential_height_500hpa": 5278.0818
               }
             }
           },
@@ -2492,14 +2521,14 @@
                 "geopotential_height_500hpa": 5451.4014
               },
               "gfs": {
-                "pressure_msl": 1006.4684,
-                "temperature_850hpa": -14.5764,
-                "geopotential_height_500hpa": 5134.7729
+                "pressure_msl": 1006.2411,
+                "temperature_850hpa": -4.1788,
+                "geopotential_height_500hpa": 5427.6909
               },
               "kfs": {
-                "pressure_msl": 1013.481,
-                "temperature_850hpa": -11.8318,
-                "geopotential_height_500hpa": 5252.6428
+                "pressure_msl": 1013.3674,
+                "temperature_850hpa": -6.633,
+                "geopotential_height_500hpa": 5399.1018
               }
             }
           },
@@ -2518,14 +2547,14 @@
                 "geopotential_height_500hpa": 5393.9014
               },
               "gfs": {
-                "pressure_msl": 1022.9704,
-                "temperature_850hpa": 5.4336,
-                "geopotential_height_500hpa": 5714.1128
+                "pressure_msl": 1023.4031,
+                "temperature_850hpa": 9.5312,
+                "geopotential_height_500hpa": 5773.6709
               },
               "kfs": {
-                "pressure_msl": 1014.328,
-                "temperature_850hpa": 3.7482,
-                "geopotential_height_500hpa": 5608.7627
+                "pressure_msl": 1014.5444,
+                "temperature_850hpa": 5.797,
+                "geopotential_height_500hpa": 5638.5418
               }
             }
           },
@@ -2544,14 +2573,14 @@
                 "geopotential_height_500hpa": 5486.9014
               },
               "gfs": {
-                "pressure_msl": 1016.5323,
-                "temperature_850hpa": -6.4863,
-                "geopotential_height_500hpa": 5422.9927
+                "pressure_msl": 1004.0771,
+                "temperature_850hpa": 6.9212,
+                "geopotential_height_500hpa": 5576.1309
               },
               "kfs": {
-                "pressure_msl": 1012.105,
-                "temperature_850hpa": -3.7368,
-                "geopotential_height_500hpa": 5428.7027
+                "pressure_msl": 1005.8774,
+                "temperature_850hpa": 2.967,
+                "geopotential_height_500hpa": 5505.2718
               }
             }
           },
@@ -2570,14 +2599,14 @@
                 "geopotential_height_500hpa": 5166.4014
               },
               "gfs": {
-                "pressure_msl": 999.7264,
-                "temperature_850hpa": -2.6763,
-                "geopotential_height_500hpa": 5262.8926
+                "pressure_msl": 1037.0911,
+                "temperature_850hpa": 0.5112,
+                "geopotential_height_500hpa": 5662.6309
               },
               "kfs": {
-                "pressure_msl": 998.0861,
-                "temperature_850hpa": -5.7568,
-                "geopotential_height_500hpa": 5208.5026
+                "pressure_msl": 1016.7684,
+                "temperature_850hpa": -4.163,
+                "geopotential_height_500hpa": 5408.3718
               }
             }
           },
@@ -2596,14 +2625,14 @@
                 "geopotential_height_500hpa": 5261.4014
               },
               "gfs": {
-                "pressure_msl": 1001.5864,
-                "temperature_850hpa": -0.9764,
-                "geopotential_height_500hpa": 5417.0928
+                "pressure_msl": 1027.8211,
+                "temperature_850hpa": -2.6688,
+                "geopotential_height_500hpa": 5531.8511
               },
               "kfs": {
-                "pressure_msl": 1005.3921,
-                "temperature_850hpa": -6.0568,
-                "geopotential_height_500hpa": 5327.0027
+                "pressure_msl": 1018.5094,
+                "temperature_850hpa": -6.903,
+                "geopotential_height_500hpa": 5384.3819
               }
             }
           },
@@ -2622,14 +2651,14 @@
                 "geopotential_height_500hpa": 5364.4014
               },
               "gfs": {
-                "pressure_msl": 1001.6523,
-                "temperature_850hpa": -4.0664,
-                "geopotential_height_500hpa": 5307.6128
+                "pressure_msl": 1034.0111,
+                "temperature_850hpa": -1.2488,
+                "geopotential_height_500hpa": 5664.3711
               },
               "kfs": {
-                "pressure_msl": 1003.089,
-                "temperature_850hpa": -4.2518,
-                "geopotential_height_500hpa": 5299.9627
+                "pressure_msl": 1019.2684,
+                "temperature_850hpa": -2.843,
+                "geopotential_height_500hpa": 5478.3419
               }
             }
           },
@@ -2648,14 +2677,14 @@
                 "geopotential_height_500hpa": 5602.4014
               },
               "gfs": {
-                "pressure_msl": 1029.5344,
-                "temperature_850hpa": -0.7463,
-                "geopotential_height_500hpa": 5716.833
+                "pressure_msl": 1023.6271,
+                "temperature_850hpa": 5.7812,
+                "geopotential_height_500hpa": 5679.6309
               },
               "kfs": {
-                "pressure_msl": 1019.182,
-                "temperature_850hpa": 3.0832,
-                "geopotential_height_500hpa": 5662.2729
+                "pressure_msl": 1016.2284,
+                "temperature_850hpa": 6.347,
+                "geopotential_height_500hpa": 5643.6718
               }
             }
           }
@@ -2671,16 +2700,16 @@
           "gfs": 0.5
         },
         "bonus_model": "gfs",
-        "normalized_spread": 1.193,
+        "normalized_spread": 1.285,
         "excluded": {},
         "valid_utc": "2027-01-16T12:00:00+00:00",
         "runs_utc": {
           "ifs": "2027-01-01T12:00:00+00:00",
           "aifs": "2027-01-01T12:00:00+00:00",
-          "gfs": "2027-01-01T12:00:00+00:00"
+          "gfs": "2027-01-01T18:00:00+00:00"
         },
-        "t850_france": -0.25,
-        "msl_france": 1015.77,
+        "t850_france": -0.35,
+        "msl_france": 1020.93,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -2711,8 +2740,15 @@
       "background_path": "forecast-maps/tendance/tendance-risques-fond-france-j3.png",
       "risks": {
         "neige": {
-          "status": "indisponible",
-          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
+          "status": "marque",
+          "max": 3.9,
+          "unit": "mm équiv. eau/6h",
+          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 46 zones échantillonnées",
+          "mountain_signal": true,
+          "mountain_max": 6.3,
+          "lowland_sample_count": 43,
+          "highland_sample_count": 46,
+          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
         },
         "verglas": {
           "status": "indisponible",
@@ -2758,10 +2794,34 @@
           "kind": "gel"
         },
         {
+          "lon": 6.0,
+          "lat": 47.0,
+          "value": 3.9,
+          "kind": "neige",
+          "altitude_m": 404,
+          "terrain_context": "hors relief marqué"
+        },
+        {
+          "lon": 6.5,
+          "lat": 48.75,
+          "value": 3.8,
+          "kind": "neige",
+          "altitude_m": 268,
+          "terrain_context": "hors relief marqué"
+        },
+        {
           "lon": 4.0,
           "lat": 44.75,
           "value": -10.804937744140602,
           "kind": "gel"
+        },
+        {
+          "lon": 2.25,
+          "lat": 44.75,
+          "value": 1.9,
+          "kind": "neige",
+          "altitude_m": 388,
+          "terrain_context": "hors relief marqué"
         },
         {
           "lon": 1.75,
@@ -2776,12 +2836,6 @@
           "kind": "vent_fort"
         },
         {
-          "lon": 6.5,
-          "lat": 47.0,
-          "value": -7.804937744140602,
-          "kind": "gel"
-        },
-        {
           "lon": 9.0,
           "lat": 42.25,
           "value": -7.054937744140602,
@@ -2792,12 +2846,6 @@
           "lat": 43.25,
           "value": 55.4,
           "kind": "vent_fort"
-        },
-        {
-          "lon": 7.75,
-          "lat": 49.0,
-          "value": -2.0549377441406023,
-          "kind": "gel"
         },
         {
           "lon": 2.5,
@@ -3522,14 +3570,14 @@
                 "geopotential_height_500hpa": 5581.1226
               },
               "gfs": {
-                "pressure_msl": 1026.6554,
-                "temperature_850hpa": 5.8717,
-                "geopotential_height_500hpa": 5757.4624
+                "pressure_msl": 1020.9264,
+                "temperature_850hpa": 1.2836,
+                "geopotential_height_500hpa": 5619.3584
               },
               "kfs": {
-                "pressure_msl": 1022.6368,
-                "temperature_850hpa": -0.5487,
-                "geopotential_height_500hpa": 5620.804
+                "pressure_msl": 1021.491,
+                "temperature_850hpa": -1.4664,
+                "geopotential_height_500hpa": 5593.1832
               }
             }
           },
@@ -3548,14 +3596,14 @@
                 "geopotential_height_500hpa": 5346.1226
               },
               "gfs": {
-                "pressure_msl": 1026.1354,
-                "temperature_850hpa": -1.4182,
-                "geopotential_height_500hpa": 5610.2227
+                "pressure_msl": 1017.816,
+                "temperature_850hpa": -3.8364,
+                "geopotential_height_500hpa": 5481.7383
               },
               "kfs": {
-                "pressure_msl": 1015.0448,
-                "temperature_850hpa": -4.4067,
-                "geopotential_height_500hpa": 5396.5561
+                "pressure_msl": 1013.3809,
+                "temperature_850hpa": -4.8904,
+                "geopotential_height_500hpa": 5370.8592
               }
             }
           },
@@ -3574,14 +3622,14 @@
                 "geopotential_height_500hpa": 5434.1226
               },
               "gfs": {
-                "pressure_msl": 1026.569,
-                "temperature_850hpa": 3.3917,
-                "geopotential_height_500hpa": 5697.4424
+                "pressure_msl": 1020.2896,
+                "temperature_850hpa": -2.6564,
+                "geopotential_height_500hpa": 5554.0186
               },
               "kfs": {
-                "pressure_msl": 1017.7875,
-                "temperature_850hpa": -2.2447,
-                "geopotential_height_500hpa": 5490.6
+                "pressure_msl": 1016.5316,
+                "temperature_850hpa": -3.4544,
+                "geopotential_height_500hpa": 5461.9152
               }
             }
           },
@@ -3600,14 +3648,14 @@
                 "geopotential_height_500hpa": 5373.6226
               },
               "gfs": {
-                "pressure_msl": 1025.5002,
-                "temperature_850hpa": 2.3617,
-                "geopotential_height_500hpa": 5648.4023
+                "pressure_msl": 1019.0944,
+                "temperature_850hpa": -3.0764,
+                "geopotential_height_500hpa": 5518.1782
               },
               "kfs": {
-                "pressure_msl": 1015.6537,
-                "temperature_850hpa": -3.3507,
-                "geopotential_height_500hpa": 5418.392
+                "pressure_msl": 1014.3726,
+                "temperature_850hpa": -4.4384,
+                "geopotential_height_500hpa": 5392.3472
               }
             }
           },
@@ -3626,14 +3674,14 @@
                 "geopotential_height_500hpa": 5582.1226
               },
               "gfs": {
-                "pressure_msl": 1028.6346,
-                "temperature_850hpa": 6.3517,
-                "geopotential_height_500hpa": 5778.0425
+                "pressure_msl": 1021.2736,
+                "temperature_850hpa": 3.0036,
+                "geopotential_height_500hpa": 5631.1582
               },
               "kfs": {
-                "pressure_msl": 1022.2006,
-                "temperature_850hpa": -0.1527,
-                "geopotential_height_500hpa": 5621.32
+                "pressure_msl": 1020.7284,
+                "temperature_850hpa": -0.8224,
+                "geopotential_height_500hpa": 5591.9432
               }
             }
           },
@@ -3652,14 +3700,14 @@
                 "geopotential_height_500hpa": 5466.6226
               },
               "gfs": {
-                "pressure_msl": 1028.1978,
-                "temperature_850hpa": 4.7718,
-                "geopotential_height_500hpa": 5727.4624
+                "pressure_msl": 1020.5328,
+                "temperature_850hpa": -0.6564,
+                "geopotential_height_500hpa": 5574.1782
               },
               "kfs": {
-                "pressure_msl": 1018.4493,
-                "temperature_850hpa": -1.5687,
-                "geopotential_height_500hpa": 5509.204
+                "pressure_msl": 1016.9162,
+                "temperature_850hpa": -2.6544,
+                "geopotential_height_500hpa": 5478.5472
               }
             }
           },
@@ -3678,14 +3726,14 @@
                 "geopotential_height_500hpa": 5564.6226
               },
               "gfs": {
-                "pressure_msl": 1029.7098,
-                "temperature_850hpa": 6.5617,
-                "geopotential_height_500hpa": 5783.9824
+                "pressure_msl": 1020.928,
+                "temperature_850hpa": 1.5536,
+                "geopotential_height_500hpa": 5627.5586
               },
               "kfs": {
-                "pressure_msl": 1020.9276,
-                "temperature_850hpa": -0.0107,
-                "geopotential_height_500hpa": 5601.308
+                "pressure_msl": 1019.1713,
+                "temperature_850hpa": -1.0124,
+                "geopotential_height_500hpa": 5570.0232
               }
             }
           },
@@ -3704,14 +3752,14 @@
                 "geopotential_height_500hpa": 5537.1226
               },
               "gfs": {
-                "pressure_msl": 1029.7402,
-                "temperature_850hpa": 5.0518,
-                "geopotential_height_500hpa": 5771.5024
+                "pressure_msl": 1019.8016,
+                "temperature_850hpa": 1.4036,
+                "geopotential_height_500hpa": 5608.9785
               },
               "kfs": {
-                "pressure_msl": 1020.1817,
-                "temperature_850hpa": -0.6127,
-                "geopotential_height_500hpa": 5569.812
+                "pressure_msl": 1018.194,
+                "temperature_850hpa": -1.3424,
+                "geopotential_height_500hpa": 5537.3072
               }
             }
           },
@@ -3730,14 +3778,14 @@
                 "geopotential_height_500hpa": 5658.6226
               },
               "gfs": {
-                "pressure_msl": 1031.7098,
-                "temperature_850hpa": 9.2917,
-                "geopotential_height_500hpa": 5825.1426
+                "pressure_msl": 1021.5744,
+                "temperature_850hpa": 5.8836,
+                "geopotential_height_500hpa": 5698.0386
               },
               "kfs": {
-                "pressure_msl": 1023.7596,
-                "temperature_850hpa": 3.0353,
-                "geopotential_height_500hpa": 5687.34
+                "pressure_msl": 1021.7326,
+                "temperature_850hpa": 2.3536,
+                "geopotential_height_500hpa": 5661.9192
               }
             }
           },
@@ -3756,14 +3804,14 @@
                 "geopotential_height_500hpa": 5676.6226
               },
               "gfs": {
-                "pressure_msl": 1032.0314,
-                "temperature_850hpa": 10.0917,
-                "geopotential_height_500hpa": 5829.9023
+                "pressure_msl": 1022.152,
+                "temperature_850hpa": 5.6536,
+                "geopotential_height_500hpa": 5706.1387
               },
               "kfs": {
-                "pressure_msl": 1023.024,
-                "temperature_850hpa": 4.1953,
-                "geopotential_height_500hpa": 5697.292
+                "pressure_msl": 1021.0481,
+                "temperature_850hpa": 3.3076,
+                "geopotential_height_500hpa": 5672.5393
               }
             }
           },
@@ -3782,14 +3830,14 @@
                 "geopotential_height_500hpa": 5629.6226
               },
               "gfs": {
-                "pressure_msl": 1025.1386,
-                "temperature_850hpa": 12.2017,
-                "geopotential_height_500hpa": 5807.3223
+                "pressure_msl": 1016.6016,
+                "temperature_850hpa": 5.4436,
+                "geopotential_height_500hpa": 5661.5986
               },
               "kfs": {
-                "pressure_msl": 1016.8294,
-                "temperature_850hpa": 4.3173,
-                "geopotential_height_500hpa": 5650.776
+                "pressure_msl": 1015.122,
+                "temperature_850hpa": 2.9656,
+                "geopotential_height_500hpa": 5621.6313
               }
             }
           },
@@ -3808,14 +3856,14 @@
                 "geopotential_height_500hpa": 5641.6226
               },
               "gfs": {
-                "pressure_msl": 1025.5338,
-                "temperature_850hpa": 7.6917,
-                "geopotential_height_500hpa": 5798.3223
+                "pressure_msl": 1016.1024,
+                "temperature_850hpa": 4.4136,
+                "geopotential_height_500hpa": 5638.3984
               },
               "kfs": {
-                "pressure_msl": 1014.3805,
-                "temperature_850hpa": 5.0153,
-                "geopotential_height_500hpa": 5645.776
+                "pressure_msl": 1012.4942,
+                "temperature_850hpa": 4.3596,
+                "geopotential_height_500hpa": 5613.7912
               }
             }
           },
@@ -3834,14 +3882,14 @@
                 "geopotential_height_500hpa": 5368.1226
               },
               "gfs": {
-                "pressure_msl": 1010.2058,
-                "temperature_850hpa": -13.8483,
-                "geopotential_height_500hpa": 5147.8423
+                "pressure_msl": 1013.2144,
+                "temperature_850hpa": -9.5764,
+                "geopotential_height_500hpa": 5237.8784
               },
               "kfs": {
-                "pressure_msl": 1021.4108,
-                "temperature_850hpa": -11.5927,
-                "geopotential_height_500hpa": 5354.88
+                "pressure_msl": 1022.0126,
+                "temperature_850hpa": -10.7384,
+                "geopotential_height_500hpa": 5372.8872
               }
             }
           },
@@ -3860,14 +3908,14 @@
                 "geopotential_height_500hpa": 5204.6226
               },
               "gfs": {
-                "pressure_msl": 1003.8858,
-                "temperature_850hpa": -10.6383,
-                "geopotential_height_500hpa": 5165.5825
+                "pressure_msl": 1000.856,
+                "temperature_850hpa": -9.4564,
+                "geopotential_height_500hpa": 5129.9785
               },
               "kfs": {
-                "pressure_msl": 1019.4908,
-                "temperature_850hpa": -12.9507,
-                "geopotential_height_500hpa": 5265.228
+                "pressure_msl": 1018.8849,
+                "temperature_850hpa": -12.7144,
+                "geopotential_height_500hpa": 5258.1072
               }
             }
           },
@@ -3886,14 +3934,14 @@
                 "geopotential_height_500hpa": 5778.1226
               },
               "gfs": {
-                "pressure_msl": 1017.4938,
-                "temperature_850hpa": 9.9917,
-                "geopotential_height_500hpa": 5749.8823
+                "pressure_msl": 1023.0352,
+                "temperature_850hpa": 6.5236,
+                "geopotential_height_500hpa": 5796.1982
               },
               "kfs": {
-                "pressure_msl": 1020.9805,
-                "temperature_850hpa": 9.5753,
-                "geopotential_height_500hpa": 5765.688
+                "pressure_msl": 1022.0887,
+                "temperature_850hpa": 8.8816,
+                "geopotential_height_500hpa": 5774.9512
               }
             }
           },
@@ -3912,14 +3960,14 @@
                 "geopotential_height_500hpa": 5635.1226
               },
               "gfs": {
-                "pressure_msl": 1013.0762,
-                "temperature_850hpa": 2.1317,
-                "geopotential_height_500hpa": 5574.7827
+                "pressure_msl": 1018.7344,
+                "temperature_850hpa": 2.1136,
+                "geopotential_height_500hpa": 5588.6187
               },
               "kfs": {
-                "pressure_msl": 1016.2729,
-                "temperature_850hpa": 4.6033,
-                "geopotential_height_500hpa": 5629.0681
+                "pressure_msl": 1017.4046,
+                "temperature_850hpa": 4.5996,
+                "geopotential_height_500hpa": 5631.8353
               }
             }
           },
@@ -3938,14 +3986,14 @@
                 "geopotential_height_500hpa": 5179.6226
               },
               "gfs": {
-                "pressure_msl": 999.0874,
-                "temperature_850hpa": -7.6682,
-                "geopotential_height_500hpa": 5175.6626
+                "pressure_msl": 998.6112,
+                "temperature_850hpa": -6.3364,
+                "geopotential_height_500hpa": 5162.8984
               },
               "kfs": {
-                "pressure_msl": 994.7072,
-                "temperature_850hpa": -7.6567,
-                "geopotential_height_500hpa": 5166.444
+                "pressure_msl": 994.6119,
+                "temperature_850hpa": -7.3904,
+                "geopotential_height_500hpa": 5163.8912
               }
             }
           },
@@ -3964,14 +4012,14 @@
                 "geopotential_height_500hpa": 5337.6226
               },
               "gfs": {
-                "pressure_msl": 997.657,
-                "temperature_850hpa": -7.1483,
-                "geopotential_height_500hpa": 5227.5425
+                "pressure_msl": 1006.168,
+                "temperature_850hpa": -6.6064,
+                "geopotential_height_500hpa": 5320.8384
               },
               "kfs": {
-                "pressure_msl": 1004.6931,
-                "temperature_850hpa": -7.1527,
-                "geopotential_height_500hpa": 5279.82
+                "pressure_msl": 1006.3953,
+                "temperature_850hpa": -7.0444,
+                "geopotential_height_500hpa": 5298.4792
               }
             }
           },
@@ -3990,14 +4038,14 @@
                 "geopotential_height_500hpa": 5317.6226
               },
               "gfs": {
-                "pressure_msl": 1024.2218,
-                "temperature_850hpa": -4.3783,
-                "geopotential_height_500hpa": 5535.0825
+                "pressure_msl": 1011.904,
+                "temperature_850hpa": -3.9164,
+                "geopotential_height_500hpa": 5373.1782
               },
               "kfs": {
-                "pressure_msl": 1015.846,
-                "temperature_850hpa": -5.6987,
-                "geopotential_height_500hpa": 5367.328
+                "pressure_msl": 1013.3825,
+                "temperature_850hpa": -5.6064,
+                "geopotential_height_500hpa": 5334.9472
               }
             }
           },
@@ -4016,14 +4064,14 @@
                 "geopotential_height_500hpa": 5812.6226
               },
               "gfs": {
-                "pressure_msl": 1031.6554,
-                "temperature_850hpa": 10.9817,
-                "geopotential_height_500hpa": 5851.5625
+                "pressure_msl": 1029.2368,
+                "temperature_850hpa": 10.3536,
+                "geopotential_height_500hpa": 5823.8984
               },
               "kfs": {
-                "pressure_msl": 1029.6528,
-                "temperature_850hpa": 9.4733,
-                "geopotential_height_500hpa": 5819.824
+                "pressure_msl": 1029.169,
+                "temperature_850hpa": 9.3476,
+                "geopotential_height_500hpa": 5814.2912
               }
             }
           }
@@ -4039,16 +4087,16 @@
           "gfs": 0.2
         },
         "bonus_model": null,
-        "normalized_spread": 0.762,
+        "normalized_spread": 0.697,
         "excluded": {},
         "valid_utc": "2027-01-08T12:00:00+00:00",
         "runs_utc": {
           "ifs": "2027-01-01T12:00:00+00:00",
           "aifs": "2027-01-01T12:00:00+00:00",
-          "gfs": "2027-01-01T12:00:00+00:00"
+          "gfs": "2027-01-01T18:00:00+00:00"
         },
-        "t850_france": 0.33,
-        "msl_france": 1020.5,
+        "t850_france": -0.62,
+        "msl_france": 1018.86,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -4077,8 +4125,15 @@
       "background_path": "forecast-maps/tendance/tendance-risques-fond-france-j10.png",
       "risks": {
         "neige": {
-          "status": "indisponible",
-          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
+          "status": "possible",
+          "max": 1.1,
+          "unit": "mm équiv. eau/6h",
+          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 0 zones échantillonnées",
+          "mountain_signal": false,
+          "mountain_max": 0,
+          "lowland_sample_count": 13,
+          "highland_sample_count": 0,
+          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
         },
         "verglas": {
           "status": "indisponible",
@@ -4142,15 +4197,17 @@
           "kind": "gel"
         },
         {
+          "lon": 1.75,
+          "lat": 49.75,
+          "value": 1.1,
+          "kind": "neige",
+          "altitude_m": 198,
+          "terrain_context": "hors relief marqué"
+        },
+        {
           "lon": -4.5,
           "lat": 48.25,
           "value": 53.4,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": 1.75,
-          "lat": 50.75,
-          "value": 52.7,
           "kind": "vent_fort"
         },
         {
@@ -4164,6 +4221,14 @@
           "lat": 45.5,
           "value": -4.850378417968727,
           "kind": "gel"
+        },
+        {
+          "lon": 4.75,
+          "lat": 50.0,
+          "value": 0.9,
+          "kind": "neige",
+          "altitude_m": 284,
+          "terrain_context": "hors relief marqué"
         },
         {
           "lon": 5.75,
@@ -4220,14 +4285,14 @@
                 "geopotential_height_500hpa": 5684.4189
               },
               "gfs": {
-                "pressure_msl": 1021.582,
-                "temperature_850hpa": 6.9395,
-                "geopotential_height_500hpa": 5687.0938
+                "pressure_msl": 1033.4582,
+                "temperature_850hpa": 0.519,
+                "geopotential_height_500hpa": 5674.7822
               },
               "kfs": {
-                "pressure_msl": 1017.956,
-                "temperature_850hpa": 3.9316,
-                "geopotential_height_500hpa": 5605.1447
+                "pressure_msl": 1021.5189,
+                "temperature_850hpa": 2.0054,
+                "geopotential_height_500hpa": 5601.4513
               }
             }
           },
@@ -4246,14 +4311,14 @@
                 "geopotential_height_500hpa": 5564.4189
               },
               "gfs": {
-                "pressure_msl": 1021.48,
-                "temperature_850hpa": 4.9095,
-                "geopotential_height_500hpa": 5674.6738
+                "pressure_msl": 1026.2502,
+                "temperature_850hpa": -7.371,
+                "geopotential_height_500hpa": 5420.9824
               },
               "kfs": {
-                "pressure_msl": 1018.2694,
-                "temperature_850hpa": 0.9226,
-                "geopotential_height_500hpa": 5558.4187
+                "pressure_msl": 1019.7005,
+                "temperature_850hpa": -2.7616,
+                "geopotential_height_500hpa": 5482.3113
               }
             }
           },
@@ -4272,14 +4337,14 @@
                 "geopotential_height_500hpa": 5610.9189
               },
               "gfs": {
-                "pressure_msl": 1024.278,
-                "temperature_850hpa": 6.8095,
-                "geopotential_height_500hpa": 5715.6738
+                "pressure_msl": 1029.6622,
+                "temperature_850hpa": -5.461,
+                "geopotential_height_500hpa": 5528.7622
               },
               "kfs": {
-                "pressure_msl": 1021.0128,
-                "temperature_850hpa": 1.5426,
-                "geopotential_height_500hpa": 5602.5188
+                "pressure_msl": 1022.6281,
+                "temperature_850hpa": -2.1386,
+                "geopotential_height_500hpa": 5546.4453
               }
             }
           },
@@ -4298,14 +4363,14 @@
                 "geopotential_height_500hpa": 5512.4189
               },
               "gfs": {
-                "pressure_msl": 1025.274,
-                "temperature_850hpa": 5.0595,
-                "geopotential_height_500hpa": 5722.0337
+                "pressure_msl": 1024.3882,
+                "temperature_850hpa": -8.161,
+                "geopotential_height_500hpa": 5396.7222
               },
               "kfs": {
-                "pressure_msl": 1023.2076,
-                "temperature_850hpa": -0.3574,
-                "geopotential_height_500hpa": 5576.4767
+                "pressure_msl": 1022.9419,
+                "temperature_850hpa": -4.3236,
+                "geopotential_height_500hpa": 5478.8833
               }
             }
           },
@@ -4324,14 +4389,14 @@
                 "geopotential_height_500hpa": 5677.4189
               },
               "gfs": {
-                "pressure_msl": 1024.462,
-                "temperature_850hpa": 7.4895,
-                "geopotential_height_500hpa": 5724.0537
+                "pressure_msl": 1031.7922,
+                "temperature_850hpa": -0.331,
+                "geopotential_height_500hpa": 5650.1821
               },
               "kfs": {
-                "pressure_msl": 1020.356,
-                "temperature_850hpa": 4.5716,
-                "geopotential_height_500hpa": 5631.8327
+                "pressure_msl": 1022.5551,
+                "temperature_850hpa": 2.2254,
+                "geopotential_height_500hpa": 5609.6712
               }
             }
           },
@@ -4350,14 +4415,14 @@
                 "geopotential_height_500hpa": 5590.4189
               },
               "gfs": {
-                "pressure_msl": 1025.72,
-                "temperature_850hpa": 7.4395,
-                "geopotential_height_500hpa": 5740.314
+                "pressure_msl": 1027.7262,
+                "temperature_850hpa": -5.171,
+                "geopotential_height_500hpa": 5519.6021
               },
               "kfs": {
-                "pressure_msl": 1023.0654,
-                "temperature_850hpa": 2.8816,
-                "geopotential_height_500hpa": 5620.5608
+                "pressure_msl": 1023.6673,
+                "temperature_850hpa": -0.9016,
+                "geopotential_height_500hpa": 5554.3472
               }
             }
           },
@@ -4376,14 +4441,14 @@
                 "geopotential_height_500hpa": 5644.9189
               },
               "gfs": {
-                "pressure_msl": 1023.956,
-                "temperature_850hpa": 8.5295,
-                "geopotential_height_500hpa": 5749.2939
+                "pressure_msl": 1027.6362,
+                "temperature_850hpa": -4.611,
+                "geopotential_height_500hpa": 5602.7021
               },
               "kfs": {
-                "pressure_msl": 1021.2202,
-                "temperature_850hpa": 5.4336,
-                "geopotential_height_500hpa": 5654.6548
+                "pressure_msl": 1022.3243,
+                "temperature_850hpa": 1.4914,
+                "geopotential_height_500hpa": 5610.6772
               }
             }
           },
@@ -4402,14 +4467,14 @@
                 "geopotential_height_500hpa": 5621.4189
               },
               "gfs": {
-                "pressure_msl": 1025.894,
-                "temperature_850hpa": 8.7995,
-                "geopotential_height_500hpa": 5752.2739
+                "pressure_msl": 1026.3242,
+                "temperature_850hpa": -4.721,
+                "geopotential_height_500hpa": 5568.8223
               },
               "kfs": {
-                "pressure_msl": 1023.1296,
-                "temperature_850hpa": 4.7146,
-                "geopotential_height_500hpa": 5647.5988
+                "pressure_msl": 1023.2587,
+                "temperature_850hpa": 0.6584,
+                "geopotential_height_500hpa": 5592.5633
               }
             }
           },
@@ -4428,14 +4493,14 @@
                 "geopotential_height_500hpa": 5694.4189
               },
               "gfs": {
-                "pressure_msl": 1024.734,
-                "temperature_850hpa": 9.0595,
-                "geopotential_height_500hpa": 5742.9736
+                "pressure_msl": 1027.5462,
+                "temperature_850hpa": 3.909,
+                "geopotential_height_500hpa": 5682.1021
               },
               "kfs": {
-                "pressure_msl": 1022.3056,
-                "temperature_850hpa": 4.9676,
-                "geopotential_height_500hpa": 5679.6587
+                "pressure_msl": 1023.1493,
+                "temperature_850hpa": 3.4224,
+                "geopotential_height_500hpa": 5661.3972
               }
             }
           },
@@ -4454,14 +4519,14 @@
                 "geopotential_height_500hpa": 5693.9189
               },
               "gfs": {
-                "pressure_msl": 1024.612,
-                "temperature_850hpa": 10.0695,
-                "geopotential_height_500hpa": 5756.1138
+                "pressure_msl": 1024.6482,
+                "temperature_850hpa": 3.639,
+                "geopotential_height_500hpa": 5674.6621
               },
               "kfs": {
-                "pressure_msl": 1022.849,
-                "temperature_850hpa": 6.5456,
-                "geopotential_height_500hpa": 5692.5007
+                "pressure_msl": 1022.8599,
+                "temperature_850hpa": 4.6164,
+                "geopotential_height_500hpa": 5668.0652
               }
             }
           },
@@ -4480,14 +4545,14 @@
                 "geopotential_height_500hpa": 5650.9189
               },
               "gfs": {
-                "pressure_msl": 1026.646,
-                "temperature_850hpa": 7.1695,
-                "geopotential_height_500hpa": 5768.4736
+                "pressure_msl": 1017.9022,
+                "temperature_850hpa": 5.599,
+                "geopotential_height_500hpa": 5631.562
               },
               "kfs": {
-                "pressure_msl": 1022.5632,
-                "temperature_850hpa": 6.2506,
-                "geopotential_height_500hpa": 5681.8587
+                "pressure_msl": 1019.9401,
+                "temperature_850hpa": 5.7794,
+                "geopotential_height_500hpa": 5640.7852
               }
             }
           },
@@ -4506,14 +4571,14 @@
                 "geopotential_height_500hpa": 5628.4189
               },
               "gfs": {
-                "pressure_msl": 1025.778,
-                "temperature_850hpa": 6.0895,
-                "geopotential_height_500hpa": 5768.7739
+                "pressure_msl": 1014.8702,
+                "temperature_850hpa": 2.599,
+                "geopotential_height_500hpa": 5609.4224
               },
               "kfs": {
-                "pressure_msl": 1022.3748,
-                "temperature_850hpa": 2.4766,
-                "geopotential_height_500hpa": 5674.1988
+                "pressure_msl": 1019.1025,
+                "temperature_850hpa": 1.4294,
+                "geopotential_height_500hpa": 5626.3933
               }
             }
           },
@@ -4532,14 +4597,14 @@
                 "geopotential_height_500hpa": 5421.9189
               },
               "gfs": {
-                "pressure_msl": 1020.656,
-                "temperature_850hpa": -11.4505,
-                "geopotential_height_500hpa": 5292.5137
+                "pressure_msl": 1001.8822,
+                "temperature_850hpa": -5.171,
+                "geopotential_height_500hpa": 5360.9824
               },
               "kfs": {
-                "pressure_msl": 1019.1462,
-                "temperature_850hpa": -7.7604,
-                "geopotential_height_500hpa": 5392.2707
+                "pressure_msl": 1013.5141,
+                "temperature_850hpa": -5.8766,
+                "geopotential_height_500hpa": 5412.8113
               }
             }
           },
@@ -4558,14 +4623,14 @@
                 "geopotential_height_500hpa": 5473.4189
               },
               "gfs": {
-                "pressure_msl": 1017.2,
-                "temperature_850hpa": -15.0105,
-                "geopotential_height_500hpa": 5167.814
+                "pressure_msl": 1022.2222,
+                "temperature_850hpa": -3.321,
+                "geopotential_height_500hpa": 5522.1621
               },
               "kfs": {
-                "pressure_msl": 1019.8414,
-                "temperature_850hpa": -8.2034,
-                "geopotential_height_500hpa": 5375.6608
+                "pressure_msl": 1021.3481,
+                "temperature_850hpa": -4.6966,
+                "geopotential_height_500hpa": 5481.9652
               }
             }
           },
@@ -4584,14 +4649,14 @@
                 "geopotential_height_500hpa": 5607.4189
               },
               "gfs": {
-                "pressure_msl": 1016.01,
-                "temperature_850hpa": 4.1395,
-                "geopotential_height_500hpa": 5613.1938
+                "pressure_msl": 1019.8982,
+                "temperature_850hpa": 7.889,
+                "geopotential_height_500hpa": 5711.6021
               },
               "kfs": {
-                "pressure_msl": 1019.5644,
-                "temperature_850hpa": 6.7166,
-                "geopotential_height_500hpa": 5685.5748
+                "pressure_msl": 1020.7309,
+                "temperature_850hpa": 7.8414,
+                "geopotential_height_500hpa": 5715.0972
               }
             }
           },
@@ -4610,14 +4675,14 @@
                 "geopotential_height_500hpa": 5494.9189
               },
               "gfs": {
-                "pressure_msl": 993.632,
-                "temperature_850hpa": 1.5895,
-                "geopotential_height_500hpa": 5362.1938
+                "pressure_msl": 1012.9142,
+                "temperature_850hpa": 5.259,
+                "geopotential_height_500hpa": 5597.7222
               },
               "kfs": {
-                "pressure_msl": 1008.903,
-                "temperature_850hpa": 2.4516,
-                "geopotential_height_500hpa": 5502.0248
+                "pressure_msl": 1014.6877,
+                "temperature_850hpa": 3.5524,
+                "geopotential_height_500hpa": 5572.6833
               }
             }
           },
@@ -4636,14 +4701,14 @@
                 "geopotential_height_500hpa": 5266.4189
               },
               "gfs": {
-                "pressure_msl": 998.894,
-                "temperature_850hpa": -7.5505,
-                "geopotential_height_500hpa": 5178.314
+                "pressure_msl": 1019.3582,
+                "temperature_850hpa": -8.761,
+                "geopotential_height_500hpa": 5290.2822
               },
               "kfs": {
-                "pressure_msl": 1010.9776,
-                "temperature_850hpa": -10.1404,
-                "geopotential_height_500hpa": 5237.4108
+                "pressure_msl": 1017.1169,
+                "temperature_850hpa": -10.5036,
+                "geopotential_height_500hpa": 5271.0013
               }
             }
           },
@@ -4662,14 +4727,14 @@
                 "geopotential_height_500hpa": 5352.4189
               },
               "gfs": {
-                "pressure_msl": 1001.432,
-                "temperature_850hpa": -6.9305,
-                "geopotential_height_500hpa": 5234.1938
+                "pressure_msl": 1021.1782,
+                "temperature_850hpa": -9.321,
+                "geopotential_height_500hpa": 5348.042
               },
               "kfs": {
-                "pressure_msl": 1009.287,
-                "temperature_850hpa": -6.4544,
-                "geopotential_height_500hpa": 5287.8748
+                "pressure_msl": 1015.2109,
+                "temperature_850hpa": -7.1716,
+                "geopotential_height_500hpa": 5322.0292
               }
             }
           },
@@ -4688,14 +4753,14 @@
                 "geopotential_height_500hpa": 5563.9189
               },
               "gfs": {
-                "pressure_msl": 1009.438,
-                "temperature_850hpa": 3.5595,
-                "geopotential_height_500hpa": 5523.6538
+                "pressure_msl": 1034.7142,
+                "temperature_850hpa": -7.851,
+                "geopotential_height_500hpa": 5549.9023
               },
               "kfs": {
-                "pressure_msl": 1008.9568,
-                "temperature_850hpa": 1.0176,
-                "geopotential_height_500hpa": 5487.0127
+                "pressure_msl": 1016.5397,
+                "temperature_850hpa": -2.4056,
+                "geopotential_height_500hpa": 5494.8873
               }
             }
           },
@@ -4714,14 +4779,14 @@
                 "geopotential_height_500hpa": 5742.4189
               },
               "gfs": {
-                "pressure_msl": 1023.86,
-                "temperature_850hpa": 6.0995,
-                "geopotential_height_500hpa": 5718.6938
+                "pressure_msl": 1026.7722,
+                "temperature_850hpa": 10.069,
+                "geopotential_height_500hpa": 5793.1621
               },
               "kfs": {
-                "pressure_msl": 1024.5194,
-                "temperature_850hpa": 7.4296,
-                "geopotential_height_500hpa": 5725.7248
+                "pressure_msl": 1025.3931,
+                "temperature_850hpa": 8.6204,
+                "geopotential_height_500hpa": 5748.0652
               }
             }
           }
@@ -4737,16 +4802,16 @@
           "gfs": 0.3
         },
         "bonus_model": "ifs",
-        "normalized_spread": 1.008,
+        "normalized_spread": 0.915,
         "excluded": {},
         "valid_utc": "2027-01-11T12:00:00+00:00",
         "runs_utc": {
           "ifs": "2027-01-01T12:00:00+00:00",
           "aifs": "2027-01-01T12:00:00+00:00",
-          "gfs": "2027-01-01T12:00:00+00:00"
+          "gfs": "2027-01-01T18:00:00+00:00"
         },
-        "t850_france": 4.02,
-        "msl_france": 1021.47,
+        "t850_france": 1.38,
+        "msl_france": 1022.4,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
@@ -4775,8 +4840,15 @@
       "background_path": "forecast-maps/tendance/tendance-risques-fond-france-j15.png",
       "risks": {
         "neige": {
-          "status": "indisponible",
-          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
+          "status": "relief_uniquement",
+          "max": 0,
+          "unit": "mm équiv. eau/6h",
+          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 11 zones échantillonnées",
+          "mountain_signal": true,
+          "mountain_max": 8.3,
+          "lowland_sample_count": 0,
+          "highland_sample_count": 11,
+          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
         },
         "verglas": {
           "status": "indisponible",
@@ -4906,14 +4978,14 @@
                 "geopotential_height_500hpa": 5484.4014
               },
               "gfs": {
-                "pressure_msl": 1012.7304,
-                "temperature_850hpa": -3.8164,
-                "geopotential_height_500hpa": 5374.0127
+                "pressure_msl": 1031.8791,
+                "temperature_850hpa": 1.8012,
+                "geopotential_height_500hpa": 5650.0508
               },
               "kfs": {
-                "pressure_msl": 1011.332,
-                "temperature_850hpa": -2.8268,
-                "geopotential_height_500hpa": 5401.5627
+                "pressure_msl": 1020.9064,
+                "temperature_850hpa": -0.018,
+                "geopotential_height_500hpa": 5539.5817
               }
             }
           },
@@ -4932,14 +5004,14 @@
                 "geopotential_height_500hpa": 5386.9014
               },
               "gfs": {
-                "pressure_msl": 1007.4104,
-                "temperature_850hpa": -0.9863,
-                "geopotential_height_500hpa": 5394.1528
+                "pressure_msl": 1033.3811,
+                "temperature_850hpa": -0.4288,
+                "geopotential_height_500hpa": 5606.6509
               },
               "kfs": {
-                "pressure_msl": 1008.856,
-                "temperature_850hpa": -2.8118,
-                "geopotential_height_500hpa": 5373.0828
+                "pressure_msl": 1021.8414,
+                "temperature_850hpa": -2.533,
+                "geopotential_height_500hpa": 5479.3318
               }
             }
           },
@@ -4958,14 +5030,14 @@
                 "geopotential_height_500hpa": 5423.9014
               },
               "gfs": {
-                "pressure_msl": 1013.4144,
-                "temperature_850hpa": -2.0863,
-                "geopotential_height_500hpa": 5427.0928
+                "pressure_msl": 1031.4111,
+                "temperature_850hpa": 0.7912,
+                "geopotential_height_500hpa": 5612.4312
               },
               "kfs": {
-                "pressure_msl": 1013.126,
-                "temperature_850hpa": -2.8118,
-                "geopotential_height_500hpa": 5420.9527
+                "pressure_msl": 1022.1244,
+                "temperature_850hpa": -1.373,
+                "geopotential_height_500hpa": 5513.6219
               }
             }
           },
@@ -4984,14 +5056,14 @@
                 "geopotential_height_500hpa": 5389.9014
               },
               "gfs": {
-                "pressure_msl": 1017.6484,
-                "temperature_850hpa": 0.8336,
-                "geopotential_height_500hpa": 5566.0728
+                "pressure_msl": 1031.4552,
+                "temperature_850hpa": -0.9588,
+                "geopotential_height_500hpa": 5607.8311
               },
               "kfs": {
-                "pressure_msl": 1015.163,
-                "temperature_850hpa": -1.5268,
-                "geopotential_height_500hpa": 5493.0427
+                "pressure_msl": 1022.0664,
+                "temperature_850hpa": -2.423,
+                "geopotential_height_500hpa": 5513.9219
               }
             }
           },
@@ -5010,14 +5082,14 @@
                 "geopotential_height_500hpa": 5481.9014
               },
               "gfs": {
-                "pressure_msl": 1017.7723,
-                "temperature_850hpa": -3.1763,
-                "geopotential_height_500hpa": 5429.1729
+                "pressure_msl": 1030.9611,
+                "temperature_850hpa": 0.2312,
+                "geopotential_height_500hpa": 5624.4907
               },
               "kfs": {
-                "pressure_msl": 1015.113,
-                "temperature_850hpa": -2.0818,
-                "geopotential_height_500hpa": 5448.9928
+                "pressure_msl": 1021.7074,
+                "temperature_850hpa": -0.378,
+                "geopotential_height_500hpa": 5546.6517
               }
             }
           },
@@ -5036,14 +5108,14 @@
                 "geopotential_height_500hpa": 5422.9014
               },
               "gfs": {
-                "pressure_msl": 1018.7184,
-                "temperature_850hpa": 1.3737,
-                "geopotential_height_500hpa": 5569.0728
+                "pressure_msl": 1029.8611,
+                "temperature_850hpa": -1.7588,
+                "geopotential_height_500hpa": 5604.1309
               },
               "kfs": {
-                "pressure_msl": 1016.066,
-                "temperature_850hpa": -0.5068,
-                "geopotential_height_500hpa": 5512.3427
+                "pressure_msl": 1021.6374,
+                "temperature_850hpa": -2.073,
+                "geopotential_height_500hpa": 5529.8718
               }
             }
           },
@@ -5062,14 +5134,14 @@
                 "geopotential_height_500hpa": 5466.9014
               },
               "gfs": {
-                "pressure_msl": 1022.6423,
-                "temperature_850hpa": -0.5664,
-                "geopotential_height_500hpa": 5609.6729
+                "pressure_msl": 1027.7511,
+                "temperature_850hpa": 0.4912,
+                "geopotential_height_500hpa": 5589.0908
               },
               "kfs": {
-                "pressure_msl": 1017.94,
-                "temperature_850hpa": -0.4518,
-                "geopotential_height_500hpa": 5558.3428
+                "pressure_msl": 1020.4944,
+                "temperature_850hpa": 0.077,
+                "geopotential_height_500hpa": 5548.0518
               }
             }
           },
@@ -5088,14 +5160,14 @@
                 "geopotential_height_500hpa": 5454.4014
               },
               "gfs": {
-                "pressure_msl": 1020.4684,
-                "temperature_850hpa": 3.2237,
-                "geopotential_height_500hpa": 5634.4927
+                "pressure_msl": 1029.0991,
+                "temperature_850hpa": -0.4088,
+                "geopotential_height_500hpa": 5586.311
               },
               "kfs": {
-                "pressure_msl": 1017.345,
-                "temperature_850hpa": 1.2682,
-                "geopotential_height_500hpa": 5568.3027
+                "pressure_msl": 1021.6604,
+                "temperature_850hpa": -0.548,
+                "geopotential_height_500hpa": 5544.2119
               }
             }
           },
@@ -5114,14 +5186,14 @@
                 "geopotential_height_500hpa": 5529.4014
               },
               "gfs": {
-                "pressure_msl": 1024.8404,
-                "temperature_850hpa": -0.5364,
-                "geopotential_height_500hpa": 5616.1729
+                "pressure_msl": 1028.9291,
+                "temperature_850hpa": -1.6588,
+                "geopotential_height_500hpa": 5591.1909
               },
               "kfs": {
-                "pressure_msl": 1018.875,
-                "temperature_850hpa": 1.1882,
-                "geopotential_height_500hpa": 5582.0428
+                "pressure_msl": 1020.9194,
+                "temperature_850hpa": 0.627,
+                "geopotential_height_500hpa": 5569.5518
               }
             }
           },
@@ -5140,14 +5212,14 @@
                 "geopotential_height_500hpa": 5546.9014
               },
               "gfs": {
-                "pressure_msl": 1025.8344,
-                "temperature_850hpa": 2.1337,
-                "geopotential_height_500hpa": 5682.353
+                "pressure_msl": 1028.3611,
+                "temperature_850hpa": -1.7888,
+                "geopotential_height_500hpa": 5560.731
               },
               "kfs": {
-                "pressure_msl": 1019.468,
-                "temperature_850hpa": 3.2482,
-                "geopotential_height_500hpa": 5632.2829
+                "pressure_msl": 1020.7314,
+                "temperature_850hpa": 1.287,
+                "geopotential_height_500hpa": 5571.4718
               }
             }
           },
@@ -5166,14 +5238,14 @@
                 "geopotential_height_500hpa": 5516.4014
               },
               "gfs": {
-                "pressure_msl": 1022.9544,
-                "temperature_850hpa": 7.1736,
-                "geopotential_height_500hpa": 5705.2529
+                "pressure_msl": 1024.7971,
+                "temperature_850hpa": -0.6188,
+                "geopotential_height_500hpa": 5560.3511
               },
               "kfs": {
-                "pressure_msl": 1017.424,
-                "temperature_850hpa": 6.0682,
-                "geopotential_height_500hpa": 5638.9828
+                "pressure_msl": 1018.3454,
+                "temperature_850hpa": 2.172,
+                "geopotential_height_500hpa": 5566.5319
               }
             }
           },
@@ -5192,14 +5264,14 @@
                 "geopotential_height_500hpa": 5539.4014
               },
               "gfs": {
-                "pressure_msl": 1025.3164,
-                "temperature_850hpa": 8.1136,
-                "geopotential_height_500hpa": 5726.4126
+                "pressure_msl": 1021.9752,
+                "temperature_850hpa": -0.5188,
+                "geopotential_height_500hpa": 5537.8511
               },
               "kfs": {
-                "pressure_msl": 1019.6291,
-                "temperature_850hpa": 5.3382,
-                "geopotential_height_500hpa": 5663.1626
+                "pressure_msl": 1017.9584,
+                "temperature_850hpa": 1.022,
+                "geopotential_height_500hpa": 5568.8819
               }
             }
           },
@@ -5218,14 +5290,14 @@
                 "geopotential_height_500hpa": 5605.9014
               },
               "gfs": {
-                "pressure_msl": 1014.0284,
-                "temperature_850hpa": -10.5064,
-                "geopotential_height_500hpa": 5269.313
+                "pressure_msl": 996.9631,
+                "temperature_850hpa": -10.5488,
+                "geopotential_height_500hpa": 5085.1509
               },
               "kfs": {
-                "pressure_msl": 1017.997,
-                "temperature_850hpa": -7.4718,
-                "geopotential_height_500hpa": 5370.1628
+                "pressure_msl": 1009.4644,
+                "temperature_850hpa": -7.493,
+                "geopotential_height_500hpa": 5278.0818
               }
             }
           },
@@ -5244,14 +5316,14 @@
                 "geopotential_height_500hpa": 5451.4014
               },
               "gfs": {
-                "pressure_msl": 1006.4684,
-                "temperature_850hpa": -14.5764,
-                "geopotential_height_500hpa": 5134.7729
+                "pressure_msl": 1006.2411,
+                "temperature_850hpa": -4.1788,
+                "geopotential_height_500hpa": 5427.6909
               },
               "kfs": {
-                "pressure_msl": 1013.481,
-                "temperature_850hpa": -11.8318,
-                "geopotential_height_500hpa": 5252.6428
+                "pressure_msl": 1013.3674,
+                "temperature_850hpa": -6.633,
+                "geopotential_height_500hpa": 5399.1018
               }
             }
           },
@@ -5270,14 +5342,14 @@
                 "geopotential_height_500hpa": 5393.9014
               },
               "gfs": {
-                "pressure_msl": 1022.9704,
-                "temperature_850hpa": 5.4336,
-                "geopotential_height_500hpa": 5714.1128
+                "pressure_msl": 1023.4031,
+                "temperature_850hpa": 9.5312,
+                "geopotential_height_500hpa": 5773.6709
               },
               "kfs": {
-                "pressure_msl": 1014.328,
-                "temperature_850hpa": 3.7482,
-                "geopotential_height_500hpa": 5608.7627
+                "pressure_msl": 1014.5444,
+                "temperature_850hpa": 5.797,
+                "geopotential_height_500hpa": 5638.5418
               }
             }
           },
@@ -5296,14 +5368,14 @@
                 "geopotential_height_500hpa": 5486.9014
               },
               "gfs": {
-                "pressure_msl": 1016.5323,
-                "temperature_850hpa": -6.4863,
-                "geopotential_height_500hpa": 5422.9927
+                "pressure_msl": 1004.0771,
+                "temperature_850hpa": 6.9212,
+                "geopotential_height_500hpa": 5576.1309
               },
               "kfs": {
-                "pressure_msl": 1012.105,
-                "temperature_850hpa": -3.7368,
-                "geopotential_height_500hpa": 5428.7027
+                "pressure_msl": 1005.8774,
+                "temperature_850hpa": 2.967,
+                "geopotential_height_500hpa": 5505.2718
               }
             }
           },
@@ -5322,14 +5394,14 @@
                 "geopotential_height_500hpa": 5166.4014
               },
               "gfs": {
-                "pressure_msl": 999.7264,
-                "temperature_850hpa": -2.6763,
-                "geopotential_height_500hpa": 5262.8926
+                "pressure_msl": 1037.0911,
+                "temperature_850hpa": 0.5112,
+                "geopotential_height_500hpa": 5662.6309
               },
               "kfs": {
-                "pressure_msl": 998.0861,
-                "temperature_850hpa": -5.7568,
-                "geopotential_height_500hpa": 5208.5026
+                "pressure_msl": 1016.7684,
+                "temperature_850hpa": -4.163,
+                "geopotential_height_500hpa": 5408.3718
               }
             }
           },
@@ -5348,14 +5420,14 @@
                 "geopotential_height_500hpa": 5261.4014
               },
               "gfs": {
-                "pressure_msl": 1001.5864,
-                "temperature_850hpa": -0.9764,
-                "geopotential_height_500hpa": 5417.0928
+                "pressure_msl": 1027.8211,
+                "temperature_850hpa": -2.6688,
+                "geopotential_height_500hpa": 5531.8511
               },
               "kfs": {
-                "pressure_msl": 1005.3921,
-                "temperature_850hpa": -6.0568,
-                "geopotential_height_500hpa": 5327.0027
+                "pressure_msl": 1018.5094,
+                "temperature_850hpa": -6.903,
+                "geopotential_height_500hpa": 5384.3819
               }
             }
           },
@@ -5374,14 +5446,14 @@
                 "geopotential_height_500hpa": 5364.4014
               },
               "gfs": {
-                "pressure_msl": 1001.6523,
-                "temperature_850hpa": -4.0664,
-                "geopotential_height_500hpa": 5307.6128
+                "pressure_msl": 1034.0111,
+                "temperature_850hpa": -1.2488,
+                "geopotential_height_500hpa": 5664.3711
               },
               "kfs": {
-                "pressure_msl": 1003.089,
-                "temperature_850hpa": -4.2518,
-                "geopotential_height_500hpa": 5299.9627
+                "pressure_msl": 1019.2684,
+                "temperature_850hpa": -2.843,
+                "geopotential_height_500hpa": 5478.3419
               }
             }
           },
@@ -5400,14 +5472,14 @@
                 "geopotential_height_500hpa": 5602.4014
               },
               "gfs": {
-                "pressure_msl": 1029.5344,
-                "temperature_850hpa": -0.7463,
-                "geopotential_height_500hpa": 5716.833
+                "pressure_msl": 1023.6271,
+                "temperature_850hpa": 5.7812,
+                "geopotential_height_500hpa": 5679.6309
               },
               "kfs": {
-                "pressure_msl": 1019.182,
-                "temperature_850hpa": 3.0832,
-                "geopotential_height_500hpa": 5662.2729
+                "pressure_msl": 1016.2284,
+                "temperature_850hpa": 6.347,
+                "geopotential_height_500hpa": 5643.6718
               }
             }
           }
@@ -5423,16 +5495,16 @@
           "gfs": 0.5
         },
         "bonus_model": "gfs",
-        "normalized_spread": 1.193,
+        "normalized_spread": 1.285,
         "excluded": {},
         "valid_utc": "2027-01-16T12:00:00+00:00",
         "runs_utc": {
           "ifs": "2027-01-01T12:00:00+00:00",
           "aifs": "2027-01-01T12:00:00+00:00",
-          "gfs": "2027-01-01T12:00:00+00:00"
+          "gfs": "2027-01-01T18:00:00+00:00"
         },
-        "t850_france": -0.25,
-        "msl_france": 1015.77,
+        "t850_france": -0.35,
+        "msl_france": 1020.93,
         "risk_source": "ifs",
         "weight_method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel"
       },
