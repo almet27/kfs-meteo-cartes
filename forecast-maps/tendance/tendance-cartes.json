@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "status": "illustrative_model_maps",
-  "generated_utc": "2027-01-02T01:02:18.850724+00:00",
-  "source_generated_utc": "2027-01-02T00:58:12.875204+00:00",
+  "generated_utc": "2027-01-02T01:19:55.000417+00:00",
+  "source_generated_utc": "2027-01-02T01:09:36.286517+00:00",
   "charts_generated_utc": "2027-01-01T22:55:17.688345+00:00",
   "source": "ECMWF Open Data (CC BY 4.0), NOAA GFS si disponible",
   "not_weekly_anomalies": true,
@@ -784,7 +784,7 @@
       "risks": {
         "neige": {
           "status": "indisponible",
-          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
+          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : <urlopen error _ssl.c:1001: The handshake operation timed out>"
         },
         "verglas": {
           "status": "indisponible",
@@ -3780,7 +3780,7 @@
       "step_h": 168,
       "path": "forecast-maps/tendance/tendance-carte-france-j7.png",
       "image_url": "https://almet27.github.io/kfs-meteo-cartes/forecast-maps/tendance/tendance-carte-france-j7.png",
-      "size_bytes": 441581,
+      "size_bytes": 453386,
       "run_utc": {
         "ifs": "2027-01-01T12:00:00+00:00",
         "aifs": "2027-01-01T12:00:00+00:00",
@@ -3791,6 +3791,7 @@
       "zone": "france",
       "confidence_label": "Limitée (indicative)",
       "marked_phenomena": [
+        "neige",
         "tempete",
         "gel"
       ],
@@ -3799,8 +3800,15 @@
       "risk_status": "altitude_filtered_georeferenced",
       "risks": {
         "neige": {
-          "status": "indisponible",
-          "reason": "Filtre altitude indisponible : Altitude Copernicus non accessible : HTTP Error 429: Too Many Requests"
+          "status": "marque",
+          "max": 2.4,
+          "unit": "mm équiv. eau/6h",
+          "reason": "Neige hors relief ≤ 500 m, hors vallée de montagne (Copernicus GLO-90) ; relief : 26 zones échantillonnées",
+          "mountain_signal": true,
+          "mountain_max": 5.6,
+          "lowland_sample_count": 21,
+          "highland_sample_count": 26,
+          "terrain_source": "Copernicus DEM GLO-90 via Open-Meteo"
         },
         "verglas": {
           "status": "indisponible",
@@ -3840,6 +3848,22 @@
       },
       "risk_markers": [
         {
+          "lon": 7.0,
+          "lat": 47.75,
+          "value": 2.4,
+          "kind": "neige",
+          "altitude_m": 459,
+          "terrain_context": "hors relief marqué"
+        },
+        {
+          "lon": 2.0,
+          "lat": 50.0,
+          "value": 2.3,
+          "kind": "neige",
+          "altitude_m": 76,
+          "terrain_context": "hors relief marqué"
+        },
+        {
           "lon": 6.75,
           "lat": 45.25,
           "value": -11.436376953124977,
@@ -3876,33 +3900,23 @@
           "kind": "vent_fort"
         },
         {
+          "lon": 4.5,
+          "lat": 48.75,
+          "value": 1.1,
+          "kind": "neige",
+          "altitude_m": 106,
+          "terrain_context": "hors relief marqué"
+        },
+        {
           "lon": 4.25,
           "lat": 45.0,
           "value": 54.9,
           "kind": "vent_fort"
         },
         {
-          "lon": 2.25,
-          "lat": 51.0,
-          "value": 54.4,
-          "kind": "vent_fort"
-        },
-        {
           "lon": 0.25,
           "lat": 49.5,
           "value": 54.0,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": 7.0,
-          "lat": 48.0,
-          "value": 52.4,
-          "kind": "vent_fort"
-        },
-        {
-          "lon": 4.0,
-          "lat": 49.25,
-          "value": 52.2,
           "kind": "vent_fort"
         }
       ],
@@ -3919,9 +3933,9 @@
         "description": "Température à 850 hPa modélisée, pas température au sol"
       },
       "style": "kfs-editorial-lambert-consensus-v14",
-      "summary": "La circulation reste intermédiaire sur la France, avec air froid à 850 hpa (-0.6 °C). Signaux possibles : rafales jusqu’à 105 km/h, gel jusqu’à -11 °C.",
+      "summary": "La circulation reste intermédiaire sur la France, avec air froid à 850 hpa (-0.6 °C). Signaux possibles : rafales jusqu’à 105 km/h, neige hors relief.",
       "analysis": {
-        "summary": "La circulation reste intermédiaire sur la France, avec air froid à 850 hpa (-0.6 °C). Signaux possibles : rafales jusqu’à 105 km/h, gel jusqu’à -11 °C.",
+        "summary": "La circulation reste intermédiaire sur la France, avec air froid à 850 hpa (-0.6 °C). Signaux possibles : rafales jusqu’à 105 km/h, neige hors relief.",
         "method": "Poids KFS configurés ; bonus de 10 points selon accord synoptique actuel",
         "models": {
           "ifs": {
